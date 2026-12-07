@@ -9,3 +9,4 @@ Append-only. Statuses: `open` · `decided` · `superseded`. Only Vashira moves a
 | D3 | 2026-12-07 | Release v0.1.0 as it stands? | open | Ready but never tagged or published |
 | D4 | 2026-12-07 | Steering output lives in `docs/agent/` on `features/steering-2026` | decided | Vashira, 2026-12-07 |
 | D5 | 2026-12-07 | Does the architecture still stand for a blog in late 2026? | open | Review in [architecture-2026.md](architecture-2026.md) |
+| D6 | 2026-12-07 | Focus: the best visual blog — taste (storytelling, parallax), not features | open | Vashira's reason: people now get stunning sites from AI; success is taste. Railway check (volume, analytics) deferred to next session, guided |
