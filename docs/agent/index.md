@@ -14,6 +14,7 @@ changes what Agent-Tale is for.
 | [project-state.md](project-state.md) | What Agent-Tale is, what's built, what's unfinished, branches — as of Dec 2026 |
 | [sathana-relationship.md](sathana-relationship.md) | How Agent-Tale relates to Sathana, where they overlap, proof memory vs meaning memory |
 | [architecture-2026.md](architecture-2026.md) | The system as built (Apr 2026 code), drawn and reviewed in Dec 2026 — what still stands, what has aged |
+| [visual-direction.md](visual-direction.md) | Taste board, the three visual directions, and what each risks |
 | [steering-options.md](steering-options.md) | The directions on the table and the Orchestrator's first recommendation |
 | [decision-log.md](decision-log.md) | What has been decided, what is open. Only Vashira moves an entry to `decided` |
 | [steering-2026-explainer.pdf](steering-2026-explainer.pdf) | 4-page PDF of the explainer design (for reading on a phone) |
