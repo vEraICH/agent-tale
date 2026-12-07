@@ -24,6 +24,17 @@ Direction **A plus B's memory tools**, in four moves:
 
 C is kept as a possible one-way export feature, not as a direction.
 
-## Vashira's focus
+## Vashira's focus (2026-12-07)
 
-*To be written when Vashira sets it out.*
+In her words, condensed:
+
+- Agent-Tale started as **a blog**, written in TypeScript on Astro. That is the root objective.
+- Tim (builder) and later Mao were created during the build. The memory layer over MCP came from asking Tim to
+  write devlogs; Tim and Mao talking to each other came from curiosity. Claude Code had no subagents then.
+- Claude Code now has orchestration and subagents, so a **family of agents has no practical use** here.
+- **Agent persona is still worth exploring**: almost every harness treats an agent as a machine, not as an
+  intelligent being. Personal assistants from AI labs may benefit from personification.
+- Sathana is the harness she moved to. It works, but by design has little multi-agent interaction
+  (token economics, one feature at a time).
+- **Direction: back to the blog.** First step: see the current architecture and judge whether it still stands
+  at the end of 2026. See [architecture-2026.md](architecture-2026.md).
