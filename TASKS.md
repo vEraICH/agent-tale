@@ -48,8 +48,8 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 | rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | completed | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old. Pinned 11.29.0 (2026-11-22); build scripts proven blocked (`ERR_PNPM_IGNORED_BUILDS`) |
 | rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | completed | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking. `trustPolicy` rejected 3 lockfile entries; exact-version exclusions approved by Vashira (option A) |
 | rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | completed | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed. Pull requests only, standard Linux runner, free on a public repo (D11). `pnpm audit` reports only, until the Stage 2 upgrades clear today's advisories |
-| rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Merlin guides. Both are off today |
-| rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Merlin guides |
+| rl-08 | Turn on Dependabot alerts and malware alerts in GitHub settings | Vashira | completed | — | — | Done 2026-12-16: dependency graph, Dependabot alerts and malware alerts are on. Security updates moved to rl-34 |
+| rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | completed | rl-07 | — | Done 2026-12-16: the `check` job is required on pull requests into `main`; "up to date before merging" is off |
 | rl-33 | Bump pnpm 11.29.0 → 11.29.1 (security release: tarball reading, symlinks, patched `tar`/`glob`) | Tim | pending | rl-05 | `docs/agent/supply-chain.md` | Not before 2026-12-17 19:51 UTC, when it is 7 days old. Can run alongside Stage 2 |
 
 ## Stage 2 — Library updates, in steps
@@ -64,6 +64,7 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 | rl-13 | Step C — Zod 3 → 4, Vitest 3 → 5, satori 0.26 → current | Tim | pending | rl-11 | — | Zod: frontmatter, analytic, MCP inputs. satori: compare OG images by eye before and after |
 | rl-14 | TypeScript 7: check that Astro and Vitest tooling support it, then recommend upgrade or hold | Tim | pending | rl-11 | — | Hold at 5.x until checked |
 | rl-15 | Housekeeping: move `react` and `d3-force` to `dependencies` in `theme-default`; decision on lint (add it, or rename `pnpm check` honestly) | Tim | pending | rl-10 | — | — |
+| rl-34 | Turn on Dependabot security updates and grouped security updates | Vashira | pending | rl-13 | — | Merlin guides. Left off on purpose until the Stage 2 upgrades clear most of the 175 advisories; before that the pull requests would collide with Tim's work |
 
 ## Stage 3 — Architecture and docs (Merlin)
 
