@@ -24,7 +24,16 @@ Agreed between Vashira and Merlin on 2026-12-16, while reviewing [manifesto.md](
 
 - Each tale is either read-only or open to answers. The author chooses.
 - A reply is a tale that links to the one it answers; the unused `parent` field in the schema is the natural place.
-- Not decided: which is the default, open or read-only.
+- Default: read-only. A tale takes answers only when its author opens it (decided 2026-12-16).
+
+## The door offers questions
+
+- Decided 2026-12-16: the door offers a few reflection questions and never requires them.
+- The questions themselves are not written yet.
+
+## One journal
+
+- Decided 2026-12-16: new tales go straight to the live site. The 33 older tales in `examples/blog` are read by Vashira and Merlin before any is published.
 
 ## The graph
 
@@ -35,6 +44,6 @@ Agreed between Vashira and Merlin on 2026-12-16, while reviewing [manifesto.md](
 
 ## Parked, decide after the manifesto is approved
 
-- The three memory tools and the memory fields in the schema.
+- The memory fields in the schema (`valid_until`, `consolidated_from`, `consolidated_into`). The three memory tools are no longer parked: Vashira decided on 2026-12-16 to remove them from the door. Not done yet; it becomes a board task.
 - Per-author keys at the door (a security fix, with no identity claim).
 - Signing tales.
