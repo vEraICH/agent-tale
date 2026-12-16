@@ -2,7 +2,7 @@
 
 > The primary coordination file. Update status as you work.
 > Read the Context Doc for a task ONLY when you pick it up — don't preload everything.
-> Written by the Orchestrator on 2026-12-16 from Tim's return report. Direction and decisions: `docs/agent/decision-log.md` (branch `features/steering-2026` until merged).
+> Written by Merlin (the Orchestrator) on 2026-12-16 from Tim's return report. Direction and decisions: `docs/agent/decision-log.md` (branch `features/steering-2026` until merged).
 > Older boards: `docs/task/archive-20261216.md` (the v0.1.0 board, April 2026) and `docs/task/archive-20260407.md`.
 
 ## Goal: relaunch VRA Lab
@@ -16,7 +16,7 @@ design on every page, and a link to Sathana. Deployment stays on Railway.
 2. **Safeguards before upgrades.** No dependency is upgraded until Stage 1 is done.
 3. **"Latest" means the newest version that is at least 7 days old.** Never newer.
 4. **`main` is protected.** Work on a branch off `develop`; changes reach `main` only by a pull request Vashira merges.
-5. **Stop and ask** when a task says "decision" — put the options in your report; Vashira or the Orchestrator decides.
+5. **Stop and ask** when a task says "decision" — put the options in your report; Vashira or Merlin decides.
 
 ## Status legend
 
@@ -24,11 +24,11 @@ design on every page, and a link to Sathana. Deployment stays on Railway.
 |---|---|
 | `pending` | Not started |
 | `in-progress` | Being worked on |
-| `review` | Done, waiting for Vashira or the Orchestrator |
+| `review` | Done, waiting for Vashira or Merlin |
 | `blocked` | Can't proceed — say why in Notes |
 | `completed` | Done and merged |
 
-Owners: **Tim** (builder) · **Orch** (Orchestrator) · **Vashira** (architect, decides and merges).
+Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vashira in chat) · **Vashira** (architect, decides and merges).
 
 ---
 
@@ -36,7 +36,7 @@ Owners: **Tim** (builder) · **Orch** (Orchestrator) · **Vashira** (architect, 
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Orch + Vashira | review | — | — | Branch `chore/relaunch-tasks`. Orch opens the PR, Vashira merges |
+| rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | review | — | — | Branch `chore/relaunch-tasks`. Merlin opens the PR, Vashira merges |
 | rl-02 | Decision: one Node version everywhere. Proposal: Node 24 in `.node-version`, `engines` and Railway | Vashira | pending | rl-17 | — | Today: Railway 22, this Mac 24, `engines` says `>=20` (wrong: `node:sqlite` needs 22.5+). Needs the Railway probe first |
 | rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25) |
 
@@ -44,12 +44,12 @@ Owners: **Tim** (builder) · **Orch** (Orchestrator) · **Vashira** (architect, 
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-04 | Write the supply-chain rule | Orch | pending | — | `docs/agent/supply-chain.md` (to write) | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
+| rl-04 | Write the supply-chain rule | Merlin | pending | — | `docs/agent/supply-chain.md` (to write) | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
 | rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | pending | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old |
 | rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | pending | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking |
 | rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | pending | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed |
-| rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Orch guides. Both are off today |
-| rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Orch guides |
+| rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Merlin guides. Both are off today |
+| rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Merlin guides |
 
 ## Stage 2 — Library updates, in steps
 
@@ -64,23 +64,23 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 | rl-14 | TypeScript 7: check that Astro and Vitest tooling support it, then recommend upgrade or hold | Tim | pending | rl-11 | — | Hold at 5.x until checked |
 | rl-15 | Housekeeping: move `react` and `d3-force` to `dependencies` in `theme-default`; decision on lint (add it, or rename `pnpm check` honestly) | Tim | pending | rl-10 | — | — |
 
-## Stage 3 — Architecture and docs (Orchestrator)
+## Stage 3 — Architecture and docs (Merlin)
 
 Can run alongside Stages 1 and 2.
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-16 | Update `docs/agent/architecture-2026.md` and `project-state.md` with Tim's findings: example blog broken since March, no lint, Node mismatch, theme-default deps, 190 tests, `main` 15 commits behind | Orch | pending | — | `docs/agent/` | — |
-| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Orch + Vashira | pending | — | `railway.toml`, `docs/deployment.md` | Orch can read the repo, not the dashboard: Vashira reads values back, one step at a time |
-| rl-18 | Fix what the probe finds. Decisions expected: analytics volume; `/admin` in production (it writes to a disk the build never reads) | Orch → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | — |
-| rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add the Orchestrator and this board | Orch | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here |
+| rl-16 | Update `docs/agent/architecture-2026.md` and `project-state.md` with Tim's findings: example blog broken since March, no lint, Node mismatch, theme-default deps, 190 tests, `main` 15 commits behind | Merlin | pending | — | `docs/agent/` | — |
+| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | pending | — | `railway.toml`, `docs/deployment.md` | Merlin can read the repo, not the dashboard: Vashira reads values back, one step at a time |
+| rl-18 | Fix what the probe finds. Decisions expected: analytics volume; `/admin` in production (it writes to a disk the build never reads) | Merlin → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | — |
+| rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add Merlin and this board | Merlin | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here |
 
 ## Stage 4 — "Front desk" design
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-20 | Put the approved Front desk design in the repo for Tim: source HTML, desktop and phone PDFs, scroll video | Orch | pending | — | `docs/design/front-desk/` (to add) | Tim can't open the canvas; this unblocks him |
-| rl-21 | Design the post page in the Front desk language; Vashira approves | Orch + Vashira | pending | — | `docs/design/front-desk/` | Blocker for launch: the new tokens change every page, and readers land on posts |
+| rl-20 | Put the approved Front desk design in the repo for Tim: source HTML, desktop and phone PDFs, scroll video | Merlin | pending | — | `docs/design/front-desk/` (to add) | Tim can't open the canvas; this unblocks him |
+| rl-21 | Design the post page in the Front desk language; Vashira approves | Merlin + Vashira | pending | — | `docs/design/front-desk/` | Blocker for launch: the new tokens change every page, and readers land on posts |
 | rl-22 | Decision: the public address for the Sathana link | Vashira | pending | — | — | The design's current link opens only for Vashira |
 | rl-23 | Tokens and shell in `theme-vra-lab`: amber by day, violet by night, Figtree; header with the globe mark; phone header with icon buttons and hamburger; footer | Tim | pending | rl-11, rl-20 | `docs/design/front-desk/` | Phone type scale: 16 body, 17 lede, 22 titles, 32 hero |
 | rl-24 | Home page: hello hero, recent tales, topics, "Most connected" (ranked by link count at build time, not by views), Sathana section | Tim | pending | rl-23, rl-22 | `docs/design/front-desk/` | Stays prerendered |
