@@ -38,18 +38,19 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 |---|---|---|---|---|---|---|
 | rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | completed | — | — | Merged 2026-12-16, PR #1 |
 | rl-02 | Decision: one Node version everywhere. Proposal: Node 24 in `.node-version`, `engines` and Railway | Vashira | pending | rl-17 | — | Today: Railway 22, this Mac 24, `engines` says `>=20` (wrong: `node:sqlite` needs 22.5+). Needs the Railway probe first |
-| rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25) |
+| rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25). Remove the `undici-types@6.21.0` entry from `trustPolicyExclude` once `@types/node` 22 is gone |
 
 ## Stage 1 — Supply-chain safeguards (before any upgrade)
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-04 | Write the supply-chain rule | Merlin | review | — | `docs/agent/supply-chain.md` | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
-| rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | pending | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old |
-| rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | pending | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking |
+| rl-04 | Write the supply-chain rule | Merlin | completed | — | `docs/agent/supply-chain.md` | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
+| rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | review | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old. Pinned 11.29.0 (2026-11-22); build scripts proven blocked (`ERR_PNPM_IGNORED_BUILDS`) |
+| rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | review | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking. `trustPolicy` rejected 3 lockfile entries; exact-version exclusions approved by Vashira (option A) |
 | rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | pending | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed |
 | rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Merlin guides. Both are off today |
 | rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Merlin guides |
+| rl-33 | Bump pnpm 11.29.0 → 11.29.1 (security release: tarball reading, symlinks, patched `tar`/`glob`) | Tim | pending | rl-05 | `docs/agent/supply-chain.md` | Not before 2026-12-17 19:51 UTC, when it is 7 days old |
 
 ## Stage 2 — Library updates, in steps
 
@@ -58,7 +59,7 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-10 | Step A — minors and patches: MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist utils, `d3-force` | Tim | pending | Stage 1 | — | Lowest risk; proves the safeguards work |
-| rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | pending | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye |
+| rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | pending | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye. Remove the `vite@6.4.1` entry from `trustPolicyExclude` once Astro 5 (and Vite 6) are gone |
 | rl-12 | Decision + fix: `examples/blog` has not built since March (server routes, no adapter). Options: add the adapter, or remove the server routes | Tim → Vashira | pending | rl-11 | `docs/agent/architecture-2026.md` | Report the options; don't pick alone |
 | rl-13 | Step C — Zod 3 → 4, Vitest 3 → 5, satori 0.26 → current | Tim | pending | rl-11 | — | Zod: frontmatter, analytic, MCP inputs. satori: compare OG images by eye before and after |
 | rl-14 | TypeScript 7: check that Astro and Vitest tooling support it, then recommend upgrade or hold | Tim | pending | rl-11 | — | Hold at 5.x until checked |
@@ -71,7 +72,7 @@ Can run alongside Stages 1 and 2.
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-16 | Update `docs/agent/architecture-2026.md` and `project-state.md` with Tim's findings: example blog broken since March, no lint, Node mismatch, theme-default deps, 190 tests, `main` 15 commits behind | Merlin | pending | — | `docs/agent/` | — |
-| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | pending | — | `railway.toml`, `docs/deployment.md` | Merlin can read the repo, not the dashboard: Vashira reads values back, one step at a time |
+| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | pending | — | `railway.toml`, `docs/deployment.md` | Merlin can read the repo, not the dashboard: Vashira reads values back, one step at a time. Check that Railway runs Node 22.13 or later: pnpm 11 requires it |
 | rl-18 | Fix what the probe finds. Decisions expected: analytics volume; `/admin` in production (it writes to a disk the build never reads) | Merlin → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | — |
 | rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add Merlin and this board | Merlin | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here |
 
