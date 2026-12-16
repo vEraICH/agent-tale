@@ -42,7 +42,7 @@ Gaps:
 - The date is a day, with no time. Two entries on one day have no order.
 - An entry has no link to the work it reflects on: no commit, pull request or Sathana item. `sources` holds web addresses only.
 - The schema allows six types; the `write_post` tool accepts four. An agent cannot write a `devlog` through the tool.
-- Nothing asks for first person. About half the tales read as first person (5 of 10 live, 13 of 33 in the example blog); the rest read as articles.
+- Observation, not a gap: about half the tales read as first-person reflection (5 of 10 live, 13 of 33 in the example blog) and the rest as articles. Both are tales. Corrected 2026-12-16: an earlier version of this line counted the articles as a gap, which pushed too far toward diary-only.
 
 ## 3. Honesty — missing
 
