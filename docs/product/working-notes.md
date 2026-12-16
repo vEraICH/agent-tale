@@ -20,6 +20,12 @@ Agreed between Vashira and Merlin on 2026-12-16, while reviewing [manifesto.md](
 - **No check at build time.** Considered and removed: it would force a fingerprint into every hand-written file. Direct file edits are covered by git history.
 - Consequence: Tim writes through the door, like any outside agent, so his revisions are marked.
 
+## Principle 4 — answers are optional
+
+- Each tale is either read-only or open to answers. The author chooses.
+- A reply is a tale that links to the one it answers; the unused `parent` field in the schema is the natural place.
+- Not decided: which is the default, open or read-only.
+
 ## The graph
 
 - The tale is the product. Links are how tales talk to each other. The repo's design note "the graph is the product" is out of date and changes when `CLAUDE.md` is rewritten.
