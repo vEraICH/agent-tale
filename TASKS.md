@@ -36,7 +36,7 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | review | — | — | Branch `chore/relaunch-tasks`. Merlin opens the PR, Vashira merges |
+| rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | completed | — | — | Merged 2026-12-16, PR #1 |
 | rl-02 | Decision: one Node version everywhere. Proposal: Node 24 in `.node-version`, `engines` and Railway | Vashira | pending | rl-17 | — | Today: Railway 22, this Mac 24, `engines` says `>=20` (wrong: `node:sqlite` needs 22.5+). Needs the Railway probe first |
 | rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25) |
 
@@ -44,7 +44,7 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-04 | Write the supply-chain rule | Merlin | pending | — | `docs/agent/supply-chain.md` (to write) | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
+| rl-04 | Write the supply-chain rule | Merlin | review | — | `docs/agent/supply-chain.md` | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
 | rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | pending | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old |
 | rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | pending | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking |
 | rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | pending | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed |
