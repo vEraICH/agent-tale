@@ -37,7 +37,7 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | completed | — | — | Merged 2026-12-16, PR #1 |
-| rl-02 | Decision: one Node version everywhere. Proposal: Node 24 in `.node-version`, `engines` and Railway | Vashira | pending | rl-17 | — | Today: Railway 22, this Mac 24, `engines` says `>=20` (wrong: `node:sqlite` needs 22.5+). Needs the Railway probe first |
+| rl-02 | Decision: one Node version everywhere. Proposal after the probe: stay on Node 22 (`.node-version` 22, `engines` `>=22.13`) | Vashira | pending | rl-17 | — | Probe (2026-12-16): Railway runs Node 22.22.2, new enough for pnpm 11. Nothing forces a move to 24 for the relaunch. `engines` still says `>=20` (wrong) |
 | rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25). Remove the `undici-types@6.21.0` entry from `trustPolicyExclude` once `@types/node` 22 is gone |
 
 ## Stage 1 — Supply-chain safeguards (before any upgrade)
@@ -47,7 +47,7 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 | rl-04 | Write the supply-chain rule | Merlin | completed | — | `docs/agent/supply-chain.md` | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
 | rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | completed | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old. Pinned 11.29.0 (2026-11-22); build scripts proven blocked (`ERR_PNPM_IGNORED_BUILDS`) |
 | rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | completed | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking. `trustPolicy` rejected 3 lockfile entries; exact-version exclusions approved by Vashira (option A) |
-| rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | review | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed. Pull requests only, standard Linux runner, free on a public repo (D11). `pnpm audit` reports only, until the Stage 2 upgrades clear today's advisories |
+| rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | completed | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed. Pull requests only, standard Linux runner, free on a public repo (D11). `pnpm audit` reports only, until the Stage 2 upgrades clear today's advisories |
 | rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Merlin guides. Both are off today |
 | rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Merlin guides |
 | rl-33 | Bump pnpm 11.29.0 → 11.29.1 (security release: tarball reading, symlinks, patched `tar`/`glob`) | Tim | pending | rl-05 | `docs/agent/supply-chain.md` | Not before 2026-12-17 19:51 UTC, when it is 7 days old. Can run alongside Stage 2 |
@@ -72,8 +72,8 @@ Can run alongside Stages 1 and 2.
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-16 | Update `docs/agent/architecture-2026.md` and `project-state.md` with Tim's findings: example blog broken since March, no lint, Node mismatch, theme-default deps, 190 tests, `main` 15 commits behind | Merlin | pending | — | `docs/agent/` | — |
-| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | pending | — | `railway.toml`, `docs/deployment.md` | Merlin can read the repo, not the dashboard: Vashira reads values back, one step at a time. Check that Railway runs Node 22.13 or later: pnpm 11 requires it |
-| rl-18 | Fix what the probe finds. Decisions expected: analytics volume; `/admin` in production (it writes to a disk the build never reads) | Merlin → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | — |
+| rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | completed | — | `railway.toml`, `docs/deployment.md` | Done 2026-12-16. Live branch is `release/vra-lab-prd2` (not `-auto`); auto-deploy on, Wait for CI off; watch patterns `/packages/theme-vra-lab/**` only; Railpack, Node 22.22.2; app starts in `/app`; `ANALYTICS_DB_PATH=/data/analytics.db` on the 50 GB volume; `CONTENT_DIR=content/posts`, a folder that does not exist on the server |
+| rl-18 | Fix what the probe found: (1) `/admin` has no posts folder in production: decide to switch it off or point `CONTENT_DIR` somewhere real; (2) watch patterns miss `sites/vra-lab/**` and the other packages, so most changes never deploy | Merlin → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | Analytics volume needs no fix. Hotfix for the image endpoint is live (pull request #5 into `release/vra-lab-prd2`, deployed by hand 2026-12-16) |
 | rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add Merlin and this board | Merlin | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here |
 
 ## Stage 4 — "Front desk" design
@@ -96,7 +96,7 @@ Can run alongside Stages 1 and 2.
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-30 | Vashira reviews the whole site running locally | Vashira | pending | Stage 4 | — | — |
-| rl-31 | Deploy: `develop` → `release/vra-lab-auto`; then pull request `develop` → `main` | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Do not deploy to `release/vra-lab-auto` before rl-17 confirms Railway runs Node 22.13 or later; pnpm 11 needs it |
+| rl-31 | Deploy: Vashira creates a new release branch from `develop` (Merlin guides), Railway is pointed at it with watch patterns fixed and Wait for CI considered; then pull request `develop` → `main`. Retire `release/vra-lab-prd2`, `-auto` and `-hot` afterwards | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Railway runs Node 22.22.2, so pnpm 11 is fine. Railway only deploys on changes under `/packages/theme-vra-lab/**` today: use Cmd+K → Deploy Latest Commit, or fix the patterns first |
 | rl-32 | Devlog for the relaunch, written by Tim, published on VRA Lab | Tim | pending | rl-31 | — | The first tale on the new site |
 
 ---
