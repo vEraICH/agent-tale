@@ -10,3 +10,5 @@ Append-only. Statuses: `open` · `decided` · `superseded`. Only Vashira moves a
 | D4 | 2026-12-07 | Steering output lives in `docs/agent/` on `features/steering-2026` | decided | Vashira, 2026-12-07 |
 | D5 | 2026-12-07 | Does the architecture still stand for a blog in late 2026? | open | Review in [architecture-2026.md](architecture-2026.md) |
 | D6 | 2026-12-07 | Focus: the best visual blog — taste (storytelling, parallax), not features | open | Vashira's reason: people now get stunning sites from AI; success is taste. Railway check (volume, analytics) deferred to next session, guided |
+| D7 | 2026-12-16 | Visual direction: "Front desk" (round 2, Josh Comeau reference, Agent-Tale tokens) | decided | Vashira picked it 2026-12-16; globe icon, Sathana section, scroll motion and phone layout added. Post page not designed yet |
+| D8 | 2026-12-16 | Goal: move the Agent-Tale web app (VRA Lab) from Railway to Cloudflare | decided | Vashira, after setting up sathana.app on Cloudflare. How (static vs server-rendered, what happens to admin and analytics) is open |
