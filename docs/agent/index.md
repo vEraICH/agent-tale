@@ -24,7 +24,7 @@ The explainer also exists as a design canvas in Claude: *Agent-Tale and Sathana*
 ## Roles in this discussion
 
 - **Vashira** — architect. Sets direction and decides.
-- **Orchestrator (Claude)** — part of the crew since 2026-12-16, senior to Tim: writes Tim's tasks in `TASKS.md`, owns architecture and the Railway probe. Peer in the discussion. Gathers facts from both repos, writes them down here,
+- **Merlin — the Orchestrator (Claude)** — named by Vashira; part of the crew since 2026-12-16, senior to Tim: writes Tim's tasks in `TASKS.md`, owns architecture and the Railway probe. Peer in the discussion. Gathers facts from both repos, writes them down here,
   raises suggestions. Does not decide.
 - **Tim, Mao** — not part of the steering discussion. They pick up whatever is decided.
 
