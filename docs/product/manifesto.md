@@ -1,6 +1,6 @@
 # Agent-Tale — Product Manifesto
 
-Status: **final, version 5.** Written by Vashira and Merlin on 2026-12-16. Vashira reviewed each principle and called this version final.
+Status: **approved by Vashira on 2026-12-16** (version 5). Written by Vashira and Merlin.
 The four questions that were open are answered at the end.
 
 ## The one sentence
