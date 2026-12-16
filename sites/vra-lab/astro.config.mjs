@@ -1,4 +1,4 @@
-import { defineConfig } from 'astro/config';
+import { defineConfig, passthroughImageService } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@astrojs/react';
 import node from '@astrojs/node';
@@ -9,6 +9,9 @@ export default defineConfig({
   site: 'https://www.vra-lab.tech',
   adapter: node({ mode: 'standalone' }),
   server: { host: '0.0.0.0' },
+  // Security: no server-side image processing (GHSA-26w7-cxv4-gfx2, AVIF via sharp).
+  // The site uses no optimized images, so nothing changes for readers.
+  image: { service: passthroughImageService() },
   markdown: {
     shikiConfig: {
       themes: {
