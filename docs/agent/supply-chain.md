@@ -27,19 +27,41 @@ These rules make that hard, and keep it visible when it is attempted.
 
 ## How the rules are enforced
 
-In `pnpm-workspace.yaml` (pnpm 10.16 or later; task rl-06):
+pnpm is pinned to 11.x through `packageManager` in `package.json` (task rl-05). A different local pnpm
+switches to the pinned one by itself. The settings live in `pnpm-workspace.yaml` (task rl-06):
 
 ```yaml
 minimumReleaseAge: 10080        # minutes = 7 days
 allowBuilds:                    # the only packages that may run build scripts
   esbuild: true
   sharp: true
-trustPolicy: no-downgrade       # refuse a version published with weaker provenance than earlier ones
+trustPolicy: no-downgrade       # refuse a version published with weaker trust evidence than earlier ones
+trustPolicyExclude:             # exact versions only — see Exceptions
+  - semver@6.3.1
+  - undici-types@6.21.0
+  - vite@6.4.1
 blockExoticSubdeps: true        # no git or tarball sources for transitive dependencies
 ```
 
-Setting names change between pnpm versions (older 10.x uses `onlyBuiltDependencies` for the allowlist).
-Check them against pnpm.io/settings for the version installed, and report any that don't apply.
+How pnpm 11 applies them (checked against pnpm.io/settings for pnpm 11.29.0):
+
+- **The committed lockfile is checked too.** Every install verifies each entry already in `pnpm-lock.yaml`
+  against `minimumReleaseAge` and `trustPolicy`, not only newly resolved versions. A policy can therefore
+  fail an install even when no dependency changed.
+- **The cooldown is strict.** Because `minimumReleaseAge` is set explicitly, `minimumReleaseAgeStrict` is on:
+  when no version in the requested range is old enough, the install fails instead of falling back to a
+  younger version.
+- **Some safeguards are already pnpm 11 defaults.** `blockExoticSubdeps: true` is the default; it is written
+  out so the rule stays visible. `strictDepBuilds: true` is also the default: a package with a build script
+  that is not in `allowBuilds` fails the install with `ERR_PNPM_IGNORED_BUILDS`, rather than being skipped
+  with a warning.
+- **Names and places changed in pnpm 11.** `onlyBuiltDependencies`, `neverBuiltDependencies` and
+  `ignoredBuiltDependencies` were removed; use `allowBuilds`. pnpm no longer reads its own settings from
+  `.npmrc` (only registry and auth settings) or from the `pnpm` field in `package.json`; they belong in
+  `pnpm-workspace.yaml`.
+
+When pnpm moves to a new major, check the setting names against pnpm.io/settings again and report any that
+don't apply.
 
 Elsewhere:
 
@@ -54,6 +76,11 @@ Elsewhere:
   the pull request. Remove the exclusion once the version is 7 days old.
 - **A new package that needs a build script.** Ask first. If approved, add that one package to
   `allowBuilds` in the same pull request.
+- **A trust-policy exclusion.** When `trustPolicy` rejects a version (`ERR_PNPM_TRUST_DOWNGRADE`), stop and
+  report it with the evidence: who published it, and which earlier version had stronger trust evidence.
+  If Vashira approves, add that exact version (for example `vite@6.4.1`) to `trustPolicyExclude`, with the
+  reason in the pull request. Nothing broader: no package name without a version, no
+  `trustPolicyIgnoreAfter` (Vashira, rl-06). Remove the entry once nothing depends on that version.
 
 ## If something looks wrong
 
