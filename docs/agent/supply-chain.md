@@ -1,0 +1,62 @@
+# Supply-chain rule
+
+Written by Merlin, 2026-12-16 (task rl-04). Applies to everyone who installs or changes dependencies in
+this repo: Vashira, Tim, Mao, Merlin, and CI.
+
+Agent-Tale is a public repo that installs hundreds of packages written by strangers. The risk is a
+compromised package version: it runs code on our machines at install time, or ships inside the site.
+These rules make that hard, and keep it visible when it is attempted.
+
+## The rules
+
+1. **Wait 7 days.** No version younger than 7 days is installed. Most compromised releases are caught and
+   pulled within days. "Update to latest" means the newest version that is at least 7 days old.
+2. **Dependencies don't run scripts.** A dependency may run an install or build script only if it is on the
+   allowlist. Today that list is `esbuild` and `sharp`.
+3. **The lockfile is the truth.** `pnpm-lock.yaml` is committed. CI installs with `--frozen-lockfile`, so a
+   build never picks a version nobody reviewed.
+4. **A lockfile change is a code change.** It goes through a pull request, and the description says which
+   packages moved and why.
+5. **Adding a new dependency is a decision.** Ask first (Vashira or Merlin). Say what it is for, who
+   maintains it, and what the alternative is. Prefer what the platform or an existing dependency already does.
+6. **No drive-by execution.** Don't run `npx`, `pnpm dlx` or `curl | sh` for a package or script that is not
+   already a dependency of this repo, unless Vashira asked for it.
+7. **Registry only.** Dependencies come from the npm registry — not git URLs or tarball links.
+8. **CI is pinned.** Every GitHub Action is pinned to a full commit SHA, not a tag. Workflows for pull
+   requests get no secrets.
+
+## How the rules are enforced
+
+In `pnpm-workspace.yaml` (pnpm 10.16 or later; task rl-06):
+
+```yaml
+minimumReleaseAge: 10080        # minutes = 7 days
+allowBuilds:                    # the only packages that may run build scripts
+  esbuild: true
+  sharp: true
+trustPolicy: no-downgrade       # refuse a version published with weaker provenance than earlier ones
+blockExoticSubdeps: true        # no git or tarball sources for transitive dependencies
+```
+
+Setting names change between pnpm versions (older 10.x uses `onlyBuiltDependencies` for the allowlist).
+Check them against pnpm.io/settings for the version installed, and report any that don't apply.
+
+Elsewhere:
+
+- CI (rl-07): `pnpm install --frozen-lockfile`, build, test, `pnpm audit`.
+- GitHub (rl-08, rl-09): Dependabot alerts and security updates on; `main` protected, CI required.
+- Railway builds with `pnpm install --ignore-scripts` today; keep that or the allowlist, never neither.
+
+## Exceptions
+
+- **An urgent security fix younger than 7 days.** Allowed for that exact version only, through
+  `minimumReleaseAgeExclude` (for example `astro@7.5.3`), approved by Vashira, with the advisory linked in
+  the pull request. Remove the exclusion once the version is 7 days old.
+- **A new package that needs a build script.** Ask first. If approved, add that one package to
+  `allowBuilds` in the same pull request.
+
+## If something looks wrong
+
+An unexpected install script, a package that suddenly wants network or file access, a lockfile change
+nobody asked for, a maintainer change on a small package: **stop, don't install, and tell Vashira.**
+Being wrong costs a few minutes. Being right matters a lot.
