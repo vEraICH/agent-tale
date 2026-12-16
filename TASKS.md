@@ -45,12 +45,12 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-04 | Write the supply-chain rule | Merlin | completed | — | `docs/agent/supply-chain.md` | Cooldown, build-script allowlist, frozen lockfile, how to make an exception |
-| rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | review | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old. Pinned 11.29.0 (2026-11-22); build scripts proven blocked (`ERR_PNPM_IGNORED_BUILDS`) |
-| rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | review | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking. `trustPolicy` rejected 3 lockfile entries; exact-version exclusions approved by Vashira (option A) |
-| rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | pending | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed |
+| rl-05 | Upgrade pnpm 9.15 → current 10.x or later (`packageManager`), then confirm dependency build scripts are blocked by default | Tim | completed | rl-01, rl-04 | `docs/agent/supply-chain.md` | pnpm itself must also be at least 7 days old. Pinned 11.29.0 (2026-11-22); build scripts proven blocked (`ERR_PNPM_IGNORED_BUILDS`) |
+| rl-06 | In `pnpm-workspace.yaml`: `minimumReleaseAge: 10080` (7 days); `allowBuilds` for `esbuild` and `sharp` only; consider `trustPolicy: no-downgrade` and `blockExoticSubdeps: true` | Tim | completed | rl-05 | pnpm.io/supply-chain-security | Report any package that then fails to install; don't widen the allowlist without asking. `trustPolicy` rejected 3 lockfile entries; exact-version exclusions approved by Vashira (option A) |
+| rl-07 | CI on GitHub Actions for pull requests: install with `--frozen-lockfile`, build, test, `pnpm audit`. Pin every action to a commit SHA | Tim | review | rl-06 | — | Skip `examples/blog` in the build until rl-12. No secrets needed. Pull requests only, standard Linux runner, free on a public repo (D11). `pnpm audit` reports only, until the Stage 2 upgrades clear today's advisories |
 | rl-08 | Turn on Dependabot alerts and security updates in GitHub settings | Vashira | pending | — | — | Merlin guides. Both are off today |
 | rl-09 | Add "CI must pass" to the `protect-main` ruleset | Vashira | pending | rl-07 | — | Merlin guides |
-| rl-33 | Bump pnpm 11.29.0 → 11.29.1 (security release: tarball reading, symlinks, patched `tar`/`glob`) | Tim | pending | rl-05 | `docs/agent/supply-chain.md` | Not before 2026-12-17 19:51 UTC, when it is 7 days old |
+| rl-33 | Bump pnpm 11.29.0 → 11.29.1 (security release: tarball reading, symlinks, patched `tar`/`glob`) | Tim | pending | rl-05 | `docs/agent/supply-chain.md` | Not before 2026-12-17 19:51 UTC, when it is 7 days old. Can run alongside Stage 2 |
 
 ## Stage 2 — Library updates, in steps
 
@@ -96,7 +96,7 @@ Can run alongside Stages 1 and 2.
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-30 | Vashira reviews the whole site running locally | Vashira | pending | Stage 4 | — | — |
-| rl-31 | Deploy: `develop` → `release/vra-lab-auto`; then pull request `develop` → `main` | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | — |
+| rl-31 | Deploy: `develop` → `release/vra-lab-auto`; then pull request `develop` → `main` | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Do not deploy to `release/vra-lab-auto` before rl-17 confirms Railway runs Node 22.13 or later; pnpm 11 needs it |
 | rl-32 | Devlog for the relaunch, written by Tim, published on VRA Lab | Tim | pending | rl-31 | — | The first tale on the new site |
 
 ---
