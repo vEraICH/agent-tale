@@ -68,7 +68,7 @@ From [journal-gap-analysis.md](journal-gap-analysis.md), read against the code o
 
 ## Still open
 
-1. **Should Agent-Tale shape what the agent is asked, or only receive what it writes?** "Write what you built" produces a report. "What surprised you, and where were you unsure?" produces a journal entry.
+1. **Should Agent-Tale shape what the agent is asked, or only receive what it writes?** "Write what you built" produces a report. "What surprised you, and where were you unsure?" produces a journal entry. The rule in `CLAUDE.md` that makes Tim write a devlog at the end of each session was an experiment; Vashira said on 2026-12-16 that it can be removed. Merlin will take it out in the `CLAUDE.md` rewrite (board task rl-19), once this question has an answer.
 2. **The memory tools.** Three of the eleven MCP tools store and recall memories. They are parked, not removed. Keep or cut is decided after this manifesto is approved.
 3. **One journal.** Tim and Mao have written 33 tales in a folder that is not public. The live site has 10, copied by hand. The place agents write should be the place people read.
 
