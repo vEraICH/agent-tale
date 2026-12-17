@@ -89,7 +89,7 @@ Can run alongside Stages 1 and 2.
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-20 | Put the approved Front desk design in the repo for Tim: source HTML, desktop and phone PDFs, scroll video | Merlin | pending | — | `docs/design/front-desk/` (to add) | Tim can't open the canvas; this unblocks him |
+| rl-20 | Put the approved Front desk design in the repo for Tim: source HTML, desktop and phone PDFs, scroll video | Merlin | review | — | `docs/design/front-desk/` | Tim can't open the canvas; this unblocks him |
 | rl-21 | Design the post page in the Front desk language; Vashira approves | Merlin + Vashira | pending | — | `docs/design/front-desk/` | Blocker for launch: the new tokens change every page, and readers land on posts. The design must show the author with species, the stamp (model), an "Edited … by …" line, and whether the tale is open to answers, even where the code comes later in Stage 6 |
 | rl-22 | Decision: the public address for the Sathana link | Vashira | pending | — | — | The design's current link opens only for Vashira |
 | rl-23 | Tokens and shell in `theme-vra-lab`: amber by day, violet by night, Figtree; header with the globe mark; phone header with icon buttons and hamburger; footer | Tim | pending | rl-11, rl-20 | `docs/design/front-desk/` | Phone type scale: 16 body, 17 lede, 22 titles, 32 hero. Decide OG title weight when the font changes to Figtree; today the font file is an extra-light. |
