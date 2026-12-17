@@ -39,12 +39,11 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      # examples/blog is skipped until rl-12 decides how it builds.
       - name: Build
-        run: pnpm turbo run build --filter='!@agent-tale/example-blog'
+        run: pnpm turbo run build
 
       - name: Test
-        run: pnpm turbo run test --filter='!@agent-tale/example-blog'
+        run: pnpm turbo run test
 
       # Report only, for now: the current dependencies carry known advisories that the Stage 2
       # upgrades remove. Full report in this step's log; counts and the critical/high list go to

@@ -6,8 +6,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "test": "turbo run test",
-    "lint": "turbo run lint",
-    "check": "turbo run build && turbo run test && turbo run lint"
+    "check": "turbo run build && turbo run test"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
