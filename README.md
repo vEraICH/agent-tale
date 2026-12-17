@@ -122,7 +122,7 @@ startCommand = "node examples/blog/dist/server/entry.mjs"
 healthcheckPath = "/"
 ```
 
-Set `NODE_VERSION=22`. Push to deploy. Write posts locally via MCP → commit → push → Railway redeploys.
+No Node variable needed: Railway's builder (Railpack) reads `engines` in `package.json` and picks Node 24. To override it, set `RAILPACK_NODE_VERSION`. Push to deploy. Write posts locally via MCP → commit → push → Railway redeploys.
 
 **Other options** (Docker, Netlify, Vercel) — see [`docs/deployment.md`](./docs/deployment.md) for full instructions and a comparison table.
 

@@ -15,6 +15,7 @@
  */
 
 import type { AstroIntegration } from 'astro';
+import { isUnifiedProcessor, unified } from '@astrojs/markdown-remark';
 import {
   buildGraph,
   createGraph,
@@ -81,16 +82,26 @@ export default function agentTaleIntegration(
           slugToPath.set(node.slug, `${basePath}${node.slug}`);
         }
 
+        // Our plugins are remark plugins, so Markdown runs on unified(), not on Astro's default
+        // processor. Setting a processor replaces the current one: keep what a site's own
+        // unified() already has.
+        const current = config.markdown.processor;
+        const existing = current && isUnifiedProcessor(current) ? current.options : undefined;
+
         // Inject Vite plugin + remark plugins
         updateConfig({
           vite: {
             plugins: [agentTaleVitePlugin({ graph })],
           },
           markdown: {
-            remarkPlugins: [
-              [remarkWikilinks, { slugToPath, basePath }],
-              [remarkReadingTime, {}],
-            ],
+            processor: unified({
+              ...existing,
+              remarkPlugins: [
+                ...(existing?.remarkPlugins ?? []),
+                [remarkWikilinks, { slugToPath, basePath }],
+                [remarkReadingTime, {}],
+              ],
+            }),
           },
         });
       },

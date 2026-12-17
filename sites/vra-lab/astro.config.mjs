@@ -12,6 +12,9 @@ export default defineConfig({
   // Security: no server-side image processing (GHSA-26w7-cxv4-gfx2, AVIF via sharp).
   // The site uses no optimized images, so nothing changes for readers.
   image: { service: passthroughImageService() },
+  // Astro 7 strips whitespace by JSX rules by default, which removes the spaces between inline
+  // elements that the themes rely on (separators, card metadata). Keep HTML rules.
+  compressHTML: true,
   markdown: {
     shikiConfig: {
       themes: {
