@@ -43,6 +43,10 @@ export const GET: APIRoute = async ({ props }) => {
         style: {
           width: '100%',
           height: '100%',
+          // satori's default is content-box now; the padding must stay inside the 1200x630 frame.
+          boxSizing: 'border-box',
+          // The font file is an extra-light. Without this, satori thickens it to fake the bold.
+          fontSynthesis: 'none',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
