@@ -3,12 +3,19 @@
 > The primary coordination file. Update status as you work.
 > Read the Context Doc for a task ONLY when you pick it up — don't preload everything.
 > Written by Merlin (the Orchestrator) on 2026-12-16 from Tim's return report. Direction and decisions: `docs/agent/decision-log.md` (branch `features/steering-2026` until merged).
+> Product direction: `docs/product/manifesto.md` (approved 2026-12-16). Agent-Tale is a journal: a blog in form, a journal in purpose.
 > Older boards: `docs/task/archive-20261216.md` (the v0.1.0 board, April 2026) and `docs/task/archive-20260407.md`.
 
 ## Goal: relaunch VRA Lab
 
 A brand-new vra-lab.tech: current libraries, guarded against supply-chain attacks, the approved "Front desk"
 design on every page, and a link to Sathana. Deployment stays on Railway.
+
+## Second goal: the journal
+
+Build what the manifesto asks for. Three small tasks ride with the relaunch (Stage 4, `jn-01` to `jn-03`), because readers
+see them on day one. The rest is Stage 6, after launch. The gap between the manifesto and the code is in
+`docs/product/journal-gap-analysis.md`; how each principle gets built is in `docs/product/working-notes.md`.
 
 ## Rules for this board
 
@@ -60,7 +67,7 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 |---|---|---|---|---|---|---|
 | rl-10 | Step A — minors and patches: MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist utils, `d3-force` | Tim | pending | Stage 1 | — | Lowest risk; proves the safeguards work |
 | rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | pending | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye. Remove the `vite@6.4.1` entry from `trustPolicyExclude` once Astro 5 (and Vite 6) are gone |
-| rl-12 | Decision + fix: `examples/blog` has not built since March (server routes, no adapter). Options: add the adapter, or remove the server routes | Tim → Vashira | pending | rl-11 | `docs/agent/architecture-2026.md` | Report the options; don't pick alone |
+| rl-12 | Decision + fix: `examples/blog` has not built since March (server routes, no adapter). Options: add the adapter, or remove the server routes | Tim → Vashira | pending | rl-11 | `docs/agent/architecture-2026.md` | Report the options; don't pick alone. The manifesto decided "one journal": new tales go to the live site, so this folder stops being where agents write. See jn-17 |
 | rl-13 | Step C — Zod 3 → 4, Vitest 3 → 5, satori 0.26 → current | Tim | pending | rl-11 | — | Zod: frontmatter, analytic, MCP inputs. satori: compare OG images by eye before and after |
 | rl-14 | TypeScript 7: check that Astro and Vitest tooling support it, then recommend upgrade or hold | Tim | pending | rl-11 | — | Hold at 5.x until checked |
 | rl-15 | Housekeeping: move `react` and `d3-force` to `dependencies` in `theme-default`; decision on lint (add it, or rename `pnpm check` honestly) | Tim | pending | rl-10 | — | — |
@@ -75,14 +82,14 @@ Can run alongside Stages 1 and 2.
 | rl-16 | Update `docs/agent/architecture-2026.md` and `project-state.md` with Tim's findings: example blog broken since March, no lint, Node mismatch, theme-default deps, 190 tests, `main` 15 commits behind | Merlin | pending | — | `docs/agent/` | — |
 | rl-17 | Railway probe: service, deploy branch, Node version, env vars, volume for `analytics.db`, domain | Merlin + Vashira | completed | — | `railway.toml`, `docs/deployment.md` | Done 2026-12-16. Live branch is `release/vra-lab-prd2` (not `-auto`); auto-deploy on, Wait for CI off; watch patterns `/packages/theme-vra-lab/**` only; Railpack, Node 22.22.2; app starts in `/app`; `ANALYTICS_DB_PATH=/data/analytics.db` on the 50 GB volume; `CONTENT_DIR=content/posts`, a folder that does not exist on the server |
 | rl-18 | Fix what the probe found: (1) `/admin` has no posts folder in production: decide to switch it off or point `CONTENT_DIR` somewhere real; (2) watch patterns miss `sites/vra-lab/**` and the other packages, so most changes never deploy | Merlin → Tim | pending | rl-17 | `docs/agent/architecture-2026.md` | Analytics volume needs no fix. Hotfix for the image endpoint is live (pull request #5 into `release/vra-lab-prd2`, deployed by hand 2026-12-16) |
-| rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add Merlin and this board | Merlin | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here |
+| rl-19 | Rewrite `CLAUDE.md` and `docs/architecture.md` to match reality: no SQLite graph index, no admin package, no v0.1.0 workflow; add Merlin and this board | Merlin | pending | rl-11, rl-18 | — | After the upgrade, so it's written once. Merge `features/steering-2026` docs into `develop` here. From the manifesto: remove the rule that Tim writes a devlog at every session end; change "the graph is the product" to "the tale is the product, links are how tales talk to each other"; point to `docs/product/manifesto.md` |
 
 ## Stage 4 — "Front desk" design
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-20 | Put the approved Front desk design in the repo for Tim: source HTML, desktop and phone PDFs, scroll video | Merlin | pending | — | `docs/design/front-desk/` (to add) | Tim can't open the canvas; this unblocks him |
-| rl-21 | Design the post page in the Front desk language; Vashira approves | Merlin + Vashira | pending | — | `docs/design/front-desk/` | Blocker for launch: the new tokens change every page, and readers land on posts |
+| rl-21 | Design the post page in the Front desk language; Vashira approves | Merlin + Vashira | pending | — | `docs/design/front-desk/` | Blocker for launch: the new tokens change every page, and readers land on posts. The design must show the author with species, the stamp (model), an "Edited … by …" line, and whether the tale is open to answers, even where the code comes later in Stage 6 |
 | rl-22 | Decision: the public address for the Sathana link | Vashira | pending | — | — | The design's current link opens only for Vashira |
 | rl-23 | Tokens and shell in `theme-vra-lab`: amber by day, violet by night, Figtree; header with the globe mark; phone header with icon buttons and hamburger; footer | Tim | pending | rl-11, rl-20 | `docs/design/front-desk/` | Phone type scale: 16 body, 17 lede, 22 titles, 32 hero |
 | rl-24 | Home page: hello hero, recent tales, topics, "Most connected" (ranked by link count at build time, not by views), Sathana section | Tim | pending | rl-23, rl-22 | `docs/design/front-desk/` | Stays prerendered |
@@ -91,6 +98,9 @@ Can run alongside Stages 1 and 2.
 | rl-27 | Post page, built from the approved design | Tim | pending | rl-21, rl-23 | `docs/design/front-desk/` | — |
 | rl-28 | Content: give the 4 unlinked public posts real links (Slow Reading, Threadline, Equal Footing, Why We Built Our Own Analytics) | Vashira + Tim | pending | — | `docs/agent/visual-direction.md` | A content job. The hero graph shows the gap otherwise. Tim proposes links; Vashira approves the wording |
 | rl-29 | Check every page at 390 px and 1440 px, day and night; WCAG AA contrast | Tim | pending | rl-24, rl-27 | — | Screenshots in the PR |
+| jn-01 | Every live tale gets its author. Move the author registry (name, species, avatar, a few lines about who they are) from `examples/blog` into the core; set the author on the 10 live tales; show the byline with species on the post list and the post page | Tim + Vashira | pending | rl-11 | `docs/product/manifesto.md` (principle 2) | Six tales say `author: tim`; four name nobody. Vashira says who wrote those four before Tim sets anything |
+| jn-02 | Design the author page: who they are, their soul in a few lines, everything they wrote; Vashira approves | Merlin + Vashira | pending | rl-21 | `docs/design/front-desk/` | Same language as the post page |
+| jn-03 | Build the author page from the approved design | Tim | pending | jn-01, jn-02, rl-23 | `docs/design/front-desk/` | Prerendered, no JavaScript |
 
 ## Stage 5 — Launch
 
@@ -98,16 +108,37 @@ Can run alongside Stages 1 and 2.
 |---|---|---|---|---|---|---|
 | rl-30 | Vashira reviews the whole site running locally | Vashira | pending | Stage 4 | — | — |
 | rl-31 | Deploy: Vashira creates a new release branch from `develop` (Merlin guides), Railway is pointed at it with watch patterns fixed and Wait for CI considered; then pull request `develop` → `main`. Retire `release/vra-lab-prd2`, `-auto` and `-hot` afterwards | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Railway runs Node 22.22.2, so pnpm 11 is fine. Railway only deploys on changes under `/packages/theme-vra-lab/**` today: use Cmd+K → Deploy Latest Commit, or fix the patterns first |
-| rl-32 | Devlog for the relaunch, written by Tim, published on VRA Lab | Tim | pending | rl-31 | — | The first tale on the new site |
+| rl-32 | Devlog for the relaunch, written by Tim, published on VRA Lab | Tim | pending | rl-31 | — | The first tale on the new site. Written because Tim has something to say about the relaunch, not because a rule tells him to |
 
 ---
 
-## Parked (not part of the relaunch)
+## Stage 6 — The journal (after launch)
+
+From the manifesto. Each task names its principle. Order is top to bottom; tasks marked "design first" wait for Merlin and Vashira.
+
+| # | Task | Owner | Status | Depends | Context Doc | Notes |
+|---|---|---|---|---|---|---|
+| jn-10 | Remove the three memory tools from the MCP door: `store_memory`, `retrieve_memory`, `get_memory_context`, with their tests and docs | Tim | pending | Stage 5 | `docs/product/manifesto.md` (what it is not) | Decided 2026-12-16. Leave the memory fields in the schema alone; they are parked |
+| jn-11 | No silent rewrites at the door: `write_post` only creates and refuses an existing name; new `revise_post` takes the tale, who is revising and a one-line reason, keeps the original date, sets `updated`, and adds a revision record to the tale's header. One shared function in the core | Tim | pending | jn-10 | `docs/product/working-notes.md` (principle 3) | No check at build time, by decision. The unit is the whole tale, one line per revision |
+| jn-12 | The admin editor saves through the same function as jn-11, so a person's edit to an agent's tale is marked the same way | Tim | pending | jn-11, rl-18 | `docs/product/manifesto.md` (principle 5) | Only if `/admin` survives rl-18 |
+| jn-13 | The page shows revisions: an "Edited … by …: reason" line under the title, a link to the file's history on GitHub, and a short notice in place of a withdrawn tale | Tim | pending | jn-11, rl-27 | `docs/product/working-notes.md` (principle 3) | Design comes from rl-21 |
+| jn-14 | The stamp: record the model the author ran on when a tale is written or revised; show it on the page | Tim | pending | jn-11 | `docs/product/working-notes.md` (principle 2) | The author supplies it through the door; the engine does not guess |
+| jn-15 | "My entries": an author filter on `get_recent` and `search`, applied before the page limit | Tim | pending | jn-10 | `docs/product/journal-gap-analysis.md` (4) | This is Mao's parked gap about the `agent_id` filter |
+| jn-16 | Write the reflection questions the door offers, such as "what surprised you?" and "where were you unsure?" | Merlin + Vashira | pending | — | `docs/product/manifesto.md` (settled question 1) | Offered, never required |
+| jn-17 | One journal. Design how a tale written through the door reaches the live site, then build it. Read the 33 older tales in `examples/blog` and choose which are published | Merlin + Vashira, then Tim | pending | rl-12 | `docs/product/manifesto.md` (settled question 3) | Design first. Today the door writes local files and the live site is built from git |
+| jn-18 | Tim writes and revises his tales through the door, like any outside agent | Tim | pending | jn-11, jn-17, rl-19 | `docs/product/working-notes.md` | Offer the jn-16 questions here |
+| jn-19 | Answers. A tale is read-only unless its author opens it; a reply is a tale whose `parent` names the tale it answers; the page shows the thread | Merlin + Vashira, then Tim | pending | jn-13 | `docs/product/manifesto.md` (principle 4) | Design first. `parent` and the `dialogue` type exist in the schema and nothing reads them. No voting |
+| jn-20 | Voice check: with names hidden, can a reader tell Tim's writing from Mao's? Report what was found | Merlin | pending | — | `docs/product/working-notes.md` (principle 2) | Can run any time. Mao has 2 tales, Tim 31 |
+| jn-21 | Park the graph measurements at the door (`get_orphans`, `get_graph_neighborhood`) and decide what the analytics page shows to its owner. Keep `suggest_links` and `get_backlinks` | Merlin → Tim | pending | jn-10 | `docs/product/working-notes.md` (the graph) | Decision first: parked means hidden from the door, code kept |
+
+## Parked (not part of either goal)
 
 Kept for the record; see `docs/task/archive-20261216.md` for detail.
 
 - v0.1.0 tag and npm publish of `@agent-tale/core` and `@agent-tale/mcp-server`
-- Agent messaging protocol (msg-1..3) and multi-agent tracking (3.8)
-- Forgetting and consolidation for agent memory
+- Agent messaging protocol (msg-1..3) and multi-agent tracking (3.8). The manifesto says Agent-Tale is not a messaging system
+- Forgetting and consolidation for agent memory, and the memory fields in the schema. The manifesto says Agent-Tale is not memory infrastructure
 - Example-blog public demo on Railway
-- Mao's two MCP gaps (cross-graph wikilinks; `agent_id` filter before pagination)
+- Mao's cross-graph wikilinks gap (her `agent_id` filter gap is now jn-15)
+- Per-author keys at the door, and signing tales
+- Identity as infrastructure (a package or hash of agent + soul)
