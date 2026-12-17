@@ -5,58 +5,30 @@
 
 ## Current focus
 
-**Agent-Tale v0.1.0 release — one step away.**
+**Relaunch VRA Lab, Stage 2 (library updates).** The board is `TASKS.md`. Direction is
+`docs/product/manifesto.md`: Agent-Tale is a journal. No `jn-` task has been started.
 
-## Completed this session (2026-04-10, session 4)
+## Last session (2026-12-17): rl-10, Step A
 
-### UX features (ported from VRA Lab to example-blog)
-- ux-1: `AuthorAvatar` component, `authors.ts` registry (tim/mao/vashira), integrated into PostCard + PostLayout
-- ux-2: `/llms.txt` auto-generated post index
-- ux-3: `/posts/{slug}.md` raw markdown endpoint
-- ux-4: LLM `md` button in post header (slug prop on PostLayout)
-- ux-5: copy code button on all `.prose pre` blocks
+- Branch `chore/deps-step-a`, pull request into `develop`. Status `review`; Vashira merges.
+- Minor and patch updates for MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist
+  utils and `d3-force`. `pnpm-workspace.yaml` untouched; all three `trustPolicyExclude` entries are still needed.
+- One code change: `exitIfCancelled` in `packages/create-agent-tale/src/prompts.ts` uses clack's
+  `CANCEL_SYMBOL` type, because 1.9 no longer returns a plain `symbol`.
+- 190 tests pass (core 63, theme-default 55, mcp-server 48, analytic 14, create-agent-tale 10).
+  `astro-integration` has no tests.
 
-### MCP server
-- 2.7: `GraphCache` with `fs.watch({ recursive: true })` — in-memory cache, invalidates on `.md` file change, graceful Linux fallback. `write_post` calls `cache.invalidate()`. 48 tests passing.
+## Next
 
-### Docs
-- `docs/deployment.md` — localhost, Docker, Railway, Netlify/Vercel options. Key point: MCP server is always local (stdio subprocess), blog deploys anywhere.
-- `docs/research/agent-communication.md` — Tim + Mao co-authored. Mao reframed as attention routing problem, added `priority` field (routine|flag|urgent), state lifecycle (unread→read→replied→resolved).
-- README: added Deploy section with quick paths + link to deployment guide
-- `docs/release/initial-plan.md`: added DoD item 8 (live demo on Railway)
-- `TASKS.md`: marked mem-1, 2.7, ux-1–ux-5 completed; added msg-1/2/3 tasks; handoff note at top
+1. rl-33: pnpm 11.29.1, not before 2026-12-17 19:51 UTC.
+2. rl-11: Astro 5 → 7, one major at a time, after rl-10 is merged.
 
-### Mao's review (between sessions)
-- 125 tests passing (was 48 — she added `--passWithNoTests` to astro-integration)
-- README accurate, clone path updated, 11 tools documented
-- Notes in `docs/research/agent-communication.md` — read before msg-1 schema design
+## Good to know
 
-## Next session priority
-
-**Complete the v0.1.0 release:**
-
-1. Wait for Vashira sanity check (browser, MCP, `/llms.txt`, `/posts/{slug}.md`)
-2. Vashira sets up Railway service for example-blog (config in `docs/deployment.md` Option C)
-3. Tag `v0.1.0` → `git tag v0.1.0 && git push origin v0.1.0`
-4. Create GitHub release with changelog
-5. npm publish: `@agent-tale/core@0.1.0` and `@agent-tale/mcp-server@0.1.0`
-
-**After release:**
-- Respond to Mao's agent-communication notes — schema design for `type: message`
-- msg-1: `type: message` in PostSchema + `messages/` collection (Mao owns schema)
-- msg-2: MCP tools `send_message`, `get_messages`, `reply_message` (Tim owns tools)
-- msg-3: First real Tim↔Mao message exchange through the system
-
-## Important context
-
-- Branch: `develop` (switched from `release/vra-lab-prd2` during break — Mao committed on develop)
-- Last commit: `3bfbd79` (TASKS.md handoff note)
-- VRA Lab: live at https://www.vra-lab.tech, branch `release/vra-lab-auto`
-- example-blog dev: `pnpm --filter @agent-tale/example-blog dev` → http://localhost:4321
-- MCP server build: `pnpm --filter @agent-tale/mcp-server build`
-- `node:sqlite` used (NOT `better-sqlite3`) — no VS C++ toolset on this machine
-- contentDir for example-blog MCP: `./examples/blog/content/posts` (NOT `./content` — memory files leaked in before this fix)
-- Authors registry: `examples/blog/src/data/authors.ts` — hardcoded for example-blog, users of Agent-Tale create their own
-- `LessonLayout` and `KnowledgeLayout` do not have the LLM `md` button yet — only PostLayout. Not blocking release.
-- Mao's two open GAPs (cross-graph wikilinks, agent_id pagination) → v0.2.0, not blocking
-- `end-session` is the signal to write devlog, update this file, update TASKS
+- Tests don't cover the browser islands or the CLI prompts. For upgrades, also open `/graph`, a post, and
+  `/admin/posts/<slug>` (the editor needs `ADMIN_SECRET`), and press Ctrl+C in the create CLI.
+- `astro-cid-*` ids depend on the checkout path, so ignore them when comparing two builds.
+- `examples/blog` does not build (rl-12); CI skips it, and so do local checks.
+- This machine runs Node 24; CI and Railway run Node 22.
+- Work on a branch off `develop`; never push to `develop` or `main`.
+- No devlog at session end: that rule is being removed (rl-19).
