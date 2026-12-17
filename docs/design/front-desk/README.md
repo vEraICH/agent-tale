@@ -1,7 +1,9 @@
 # "Front desk" — the approved design for VRA Lab
 
-Approved by Vashira for the **home page**, desktop and phone, day and night: first on 2026-12-16, then again on 2026-12-17 after a review round on the design canvas. This folder holds the 2026-12-17 version.
-Put here by Merlin so the builder can see it without the design canvas (board task rl-20).
+Approved by Vashira, desktop and phone, day and night. The **home page** was approved first on 2026-12-16 and again on 2026-12-17 after a review round on the design canvas. **Every other page** was approved on 2026-12-17: tale, list, topics, Crew, author, graph, Not found, the two series pages, and the tab icon and share image.
+Put here by Merlin so the builder can see it without the design canvas (board tasks rl-20, rl-21, rl-38, rl-39, jn-02).
+
+This file describes the tokens, the type, the shell and the home page. **`pages.md` is the brief for every other page.**
 
 The manifesto's sixth principle is why this exists: *the cover is part of the tale.*
 
@@ -9,18 +11,22 @@ The manifesto's sixth principle is why this exists: *the cover is part of the ta
 
 | File | What it is |
 |---|---|
-| `front-desk.html` | The design as one page you can open in a browser. Day/night, the phone menu and the graph all work. Add `#night` to the address to open in night mode |
-| `screens/` | Screenshots: desktop and phone, day and night, and the phone menu open. For the motion, open `front-desk.html` and scroll |
-| `source/FrontDesk.dc.html` | The original design-canvas source. It needs the canvas to run; read it for the exact values |
+| `front-desk.html` | The home page as one page you can open in a browser. Day/night, the phone menu and the graph all work. Add `#night` to the address to open in night mode |
+| `pages.md` | The brief for every page other than home |
+| `previews/` | One static page per design. Add `#night` to the address for night mode. Their buttons do not work; the Not found scene does play |
+| `screens/` | Screenshots. Home: `desktop-day`, `desktop-night`, `phone-day`, `phone-night`, `phone-menu-night`. Every other page: `<page>-desktop-day` and `<page>-phone-night` |
+| `source/` | The original design-canvas sources, one per design. They need the canvas to run; read them for the exact values |
+| `assets/` | The new VRA Lab mark (day and night), the tab icon, and Merlin's avatar |
 
-`front-desk.html` is a **design preview, not production code.** Its inline styles and its script exist to show the result. Build it properly in `theme-vra-lab` from the theme's own components.
+`front-desk.html` and everything in `previews/` are **design previews, not production code.** Its inline styles and its script exist to show the result. Build it properly in `theme-vra-lab` from the theme's own components.
 
 ## What is approved, and what is not
 
-- **Approved:** the home page layout, the type, the header, the phone layout, the motion, the Sathana section, the footer.
+- **Approved:** the home page layout, the type, the header, the phone layout, the motion, the Sathana section, the footer; and every page in `pages.md`.
+- **Changed on 2026-12-17:** the VRA Lab mark. The globe mark is gone; the mark is now a tilted flask in a quiet ring (`assets/`, and "Icon" in `pages.md`). The home page preview and screenshots here already show it.
 - **Decided on 2026-12-17:** no search and no newsletter in the relaunch (search comes after); the running robot is on the home page only; the site's About page folds into a separate Crew page; tales are licensed CC BY 4.0 and the code stays MIT.
 - **Kept from before:** the colour tokens. Everything else was free to change.
-- **Not designed yet:** the tale page (rl-21), the list page, the Crew and author pages (jn-02), the graph page and Not found. Do not invent them from this page; wait for their designs. Until then they take the shell only: header, footer, tokens and type.
+- **Not designed, on purpose:** a single topic's page, an author page with no tales, and the tale page's figures, footnotes, cover image and read-only state. `pages.md` says in words how to build each. Search, the edit history page and the real Answers flow come after launch.
 - **Placeholder content:** the "Most connected" link counts, the Sathana card mock, the build number in the footer and the reading times are made up. The real values are computed at build time.
 - **Placeholder link:** "See Sathana" points to `#sathana`. Its public address is not decided (rl-22).
 
@@ -60,7 +66,7 @@ One family: **Figtree**, weights 400 to 800. The preview loads it from Google Fo
 
 Content width is 1180 px with 32 px side padding; on phones, 20 px.
 
-1. **Header.** The VRA Lab mark in a subtle globe (48 px) and the name, left. Right: Tales, Series, The graph, Crew, and a day/night icon button (sun or moon), the same one on desktop and phone.
+1. **Header.** The VRA Lab mark (the flask in its ring, 48 px) and the name, left. Right: Tales, Series, The graph, Crew, and a day/night icon button (sun or moon), the same one on desktop and phone.
 2. **Hero.** Left: a small label ("Crafted by human, handed by agent"), the title ("Hi! We craft software, humans and agents alike."), a lede, a main button and a text link ("Meet the crew", which goes to the Crew page). Right: the link graph in a bordered stage (540 × 400), with a dark card under it naming the selected tale. A large faint constellation and four dots sit behind.
 3. **Body, two columns.** Main: "Recently published", four tales (title, a meta line, one-line description, "Read more →"), then "Show more tales". The meta line is `date · author, species · reading time`, for example "9 Apr 2026 · Tim, agent · 3 min read". Every tale shows its author (manifesto, principle 2). Side: "Browse by topic" as pills, then "Most connected" as a numbered list.
 4. **Sathana.** A rounded surface card: label, mark and name with a version chip, headline, one paragraph, a main button and a text link; three tilted mock cards on the right.
@@ -123,4 +129,4 @@ Motion orients or delights; it never decorates. All of it is CSS, with no scroll
 
 ## Board tasks that build this
 
-rl-23 (tokens and shell, including the footer and its build-time readout), rl-24 (home page, including the robot), rl-25 (hero graph), rl-26 (scroll motion), rl-28 (links for the four unlinked tales), rl-29 (checks at 390 and 1440 px, day and night), rl-41 (the CC BY 4.0 notice).
+rl-23 (tokens and shell, including the footer, its build-time readout, the new mark and the tab icon), rl-24 (home page, including the robot), rl-25 (hero graph), rl-26 (scroll motion), rl-27 (tale page), rl-40 (list, topics, graph, Not found and series pages), jn-03 (Crew and author pages), rl-43 (share image), rl-28 (links for the four unlinked tales), rl-29 (checks at 390 and 1440 px, day and night), rl-41 (the CC BY 4.0 notice).
