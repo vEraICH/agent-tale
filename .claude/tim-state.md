@@ -8,19 +8,19 @@
 **Relaunch VRA Lab, Stage 2 (library updates).** The board is `TASKS.md`. Direction is
 `docs/product/manifesto.md`: Agent-Tale is a journal. No `jn-` task has been started.
 
-## Last session (2026-12-17): rl-11, first half (Astro 5 → 6)
+## Last session (2026-12-17): rl-03, Node 24
 
-- Branch `chore/astro-6`, pull request into `develop`, in review; Vashira merges. rl-10 is completed.
-- `astro` 6.4.8, `@astrojs/node` 10.1.4, `@astrojs/react` 5.0.7. Astro 6 needs Node 22.12 or newer.
-- One site fix: `admin/posts/[slug].astro` asks `isAdminConfigured()` (reads `process.env` at runtime),
-  because Astro 6 always inlines `import.meta.env` at build time.
-- `vite@6.4.1` left the lockfile and `trustPolicyExclude`. The other two entries are still needed.
-- 190 tests pass. VRA Lab looks the same.
+- Branch `chore/node-24`, pull request into `develop`, in review; Vashira merges. Astro 6 (PR #11) is merged.
+- Vashira's decision (rl-02): Node 24 now, Node 26 after the relaunch (rl-35, parked). Not Node 22.
+- `.node-version` 24, `engines` `>=24.0.0`, `@types/node` `^24.19.4` in core, analytic, mcp-server and
+  create-agent-tale. No code changes were needed.
+- `undici-types@6.21.0` left the lockfile and `trustPolicyExclude`. Only `semver@6.3.1` is still excluded.
+- 190 tests pass on Node 24.
 
 ## Next
 
-1. rl-11, second half: Astro 7, after the Astro 6 pull request is merged. Needs `@astrojs/node` 11.
-   Blocker to settle first: the newest `astro` 7 and `@astrojs/react` 7 need Node 22.23.4; Railway runs 22.22.2.
+1. rl-11, second half: Astro 7, after the Node 24 pull request is merged. Needs `@astrojs/node` 11.
+   The Node blocker is settled: `astro` 7.5 and `@astrojs/react` 7 ask for `>=22.23.4`, so any Node 24 passes.
 2. rl-33: pnpm 11.29.1, not before 2026-12-17 19:51 UTC.
 
 ## Known on Astro 6, to recheck on 7
@@ -39,6 +39,8 @@
   `/admin/posts/<slug>` (the editor needs `ADMIN_SECRET`; point `CONTENT_DIR` at a copy before saving).
 - `astro-cid-*` ids depend on the checkout path, so ignore them when comparing two builds.
 - `examples/blog` does not build (rl-12); CI skips it, and so do local checks.
-- This machine runs Node 24; CI and Railway run Node 22.
+- This machine and CI run Node 24. Railway ran 22.22.2 at the last probe; check it shows 24 at launch (rl-31).
+- Railway's builder (Railpack) reads `RAILPACK_NODE_VERSION` first, then `engines`, then `.node-version`.
+  For `>=24.0.0` it takes the newest Node 24, not the newest Node.
 - Work on a branch off `develop`; never push to `develop` or `main`.
 - No devlog at session end: that rule is being removed (rl-19).

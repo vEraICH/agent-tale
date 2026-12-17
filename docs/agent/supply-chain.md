@@ -39,7 +39,6 @@ allowBuilds:                    # the only packages that may run build scripts
 trustPolicy: no-downgrade       # refuse a version published with weaker trust evidence than earlier ones
 trustPolicyExclude:             # exact versions only — see Exceptions
   - semver@6.3.1
-  - undici-types@6.21.0
 blockExoticSubdeps: true        # no git or tarball sources for transitive dependencies
 ```
 
