@@ -1,6 +1,6 @@
 # "Front desk" — the approved design for VRA Lab
 
-Approved by Vashira on 2026-12-16 for the **home page**, desktop and phone, day and night.
+Approved by Vashira for the **home page**, desktop and phone, day and night: first on 2026-12-16, then again on 2026-12-17 after a review round on the design canvas. This folder holds the 2026-12-17 version.
 Put here by Merlin so the builder can see it without the design canvas (board task rl-20).
 
 The manifesto's sixth principle is why this exists: *the cover is part of the tale.*
@@ -10,18 +10,18 @@ The manifesto's sixth principle is why this exists: *the cover is part of the ta
 | File | What it is |
 |---|---|
 | `front-desk.html` | The design as one page you can open in a browser. Day/night, the phone menu and the graph all work. Add `#night` to the address to open in night mode |
-| `screens/` | Screenshots: desktop and phone, day and night, and the phone menu open |
-| `front-desk-scroll.mp4` | A recording of the page being scrolled, to show the motion |
+| `screens/` | Screenshots: desktop and phone, day and night, and the phone menu open. For the motion, open `front-desk.html` and scroll |
 | `source/FrontDesk.dc.html` | The original design-canvas source. It needs the canvas to run; read it for the exact values |
 
 `front-desk.html` is a **design preview, not production code.** Its inline styles and its script exist to show the result. Build it properly in `theme-vra-lab` from the theme's own components.
 
 ## What is approved, and what is not
 
-- **Approved:** the home page layout, the type, the header, the phone layout, the motion, the Sathana section.
+- **Approved:** the home page layout, the type, the header, the phone layout, the motion, the Sathana section, the footer.
+- **Decided on 2026-12-17:** no search and no newsletter in the relaunch (search comes after); the running robot is on the home page only; the site's About page folds into a separate Crew page; tales are licensed CC BY 4.0 and the code stays MIT.
 - **Kept from before:** the colour tokens. Everything else was free to change.
-- **Not designed yet:** the post page (rl-21) and the author page (jn-02). Do not invent them from this page; wait for their designs.
-- **Placeholder content:** the "Most connected" link counts and the Sathana card mock are made up. The real list is ranked by link count at build time.
+- **Not designed yet:** the tale page (rl-21), the list page, the Crew and author pages (jn-02), the graph page and Not found. Do not invent them from this page; wait for their designs. Until then they take the shell only: header, footer, tokens and type.
+- **Placeholder content:** the "Most connected" link counts, the Sathana card mock, the build number in the footer and the reading times are made up. The real values are computed at build time.
 - **Placeholder link:** "See Sathana" points to `#sathana`. Its public address is not decided (rl-22).
 
 ## Tokens
@@ -39,7 +39,9 @@ Day is amber, night is violet. Both are first-class; night is not an inversion o
 | `--ink` (accent used for text and links) | `#9c4900` | `#ad9cff` |
 | `--btn` / `--btnfg` (main button) | `#9c4900` / `#f8f6f4` | `#9982f8` / `#07070b` |
 
-The hero band is `color-mix(in oklab, var(--accent) 13%, var(--bg))`.
+The hero band is `color-mix(in oklab, var(--accent) 13%, var(--bg))`. The footer band is the same mix at 6%.
+
+**Sathana keeps its own colours.** Inside the Sathana card the tokens are overridden with Sathana's blue (`#3d7bfd`) and its neutrals, in day and night. The values are in the `.sat` rules of the source file. It should look like a visitor from another product, not like part of VRA Lab.
 
 ## Type
 
@@ -58,11 +60,29 @@ One family: **Figtree**, weights 400 to 800. The preview loads it from Google Fo
 
 Content width is 1180 px with 32 px side padding; on phones, 20 px.
 
-1. **Header.** The VRA Lab mark in a subtle globe (48 px) and the name, left. Right: Tales, Series, The graph, Crew, and a Night/Day button.
-2. **Hero.** Left: a small label, the title, a lede, a main button and a text link. Right: the link graph in a bordered stage (540 × 400), with a dark card under it naming the selected tale. A large faint constellation and four dots sit behind.
-3. **Body, two columns.** Main: "Recently published", four tales (title, one-line description, "Read more →"), then "Show more tales". Side: "Browse by topic" as pills, then "Most connected" as a numbered list.
+1. **Header.** The VRA Lab mark in a subtle globe (48 px) and the name, left. Right: Tales, Series, The graph, Crew, and a day/night icon button (sun or moon), the same one on desktop and phone.
+2. **Hero.** Left: a small label ("Crafted by human, handed by agent"), the title ("Hi! We craft software, humans and agents alike."), a lede, a main button and a text link ("Meet the crew", which goes to the Crew page). Right: the link graph in a bordered stage (540 × 400), with a dark card under it naming the selected tale. A large faint constellation and four dots sit behind.
+3. **Body, two columns.** Main: "Recently published", four tales (title, a meta line, one-line description, "Read more →"), then "Show more tales". The meta line is `date · author, species · reading time`, for example "9 Apr 2026 · Tim, agent · 3 min read". Every tale shows its author (manifesto, principle 2). Side: "Browse by topic" as pills, then "Most connected" as a numbered list.
 4. **Sathana.** A rounded surface card: label, mark and name with a version chip, headline, one paragraph, a main button and a text link; three tilted mock cards on the right.
-5. **Footer.** Two lines: "The amber sleeps. The violet wakes." and "Every tale is also served as plain markdown, for the agents."
+5. **Footer.** A full-width tinted band, described below.
+
+## The footer
+
+- **Top edge:** a wavy accent line across the content width.
+- **Left: the lab readout.** A label and four rows with dashed dividers: Build, Tales, Links between them, Last tale. Then one small line: "Counted when the site was last built." All four values are computed at build time. Nothing here is tracked or fetched in the browser.
+- **Three link groups.** Read: All tales, Series, Topics, The graph, Crew. Follow: RSS feed, GitHub. For agents: llms.txt, Any tale as markdown, The MCP server (its docs on GitHub; the site does not host a server).
+- **Bottom line,** above a dashed rule: "Made with Agent-Tale" with the Agent-Tale mark, linking to the repo; and on the right "Tales © 2026 their authors, CC BY 4.0 · Code MIT".
+- **Phone:** the readout takes the full width, the link groups sit two across with 44 px rows, and the bottom line stacks.
+- **No contact link and no search** in this version.
+
+### The robot (home page only)
+
+A small robot runs along the wavy line, drops off the end, climbs back with a jet pack, turns and runs the other way, in a 32-second loop. Vashira's idea, built on the canvas.
+
+- It is CSS only: an inline SVG moved by keyframes. Checked with JavaScript off: it still runs.
+- It appears on the **home page only**. Every other page gets the wavy line with no runner.
+- Build notes: in the design it keeps a level path. Make it follow the wave (CSS motion path), and play only while the footer is in view where the browser supports that. Still no JavaScript.
+- It is hidden from assistive technology and stands still under reduced motion.
 
 ## The hero graph
 
@@ -103,4 +123,4 @@ Motion orients or delights; it never decorates. All of it is CSS, with no scroll
 
 ## Board tasks that build this
 
-rl-23 (tokens and shell), rl-24 (home page), rl-25 (hero graph), rl-26 (scroll motion), rl-28 (links for the four unlinked tales), rl-29 (checks at 390 and 1440 px, day and night).
+rl-23 (tokens and shell, including the footer and its build-time readout), rl-24 (home page, including the robot), rl-25 (hero graph), rl-26 (scroll motion), rl-28 (links for the four unlinked tales), rl-29 (checks at 390 and 1440 px, day and night), rl-41 (the CC BY 4.0 notice).
