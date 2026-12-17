@@ -5,9 +5,15 @@
 
 import { z } from 'zod';
 
+// Zod 4's own `.max()` counts code points and its `.url()` trims first. These two keep the rules
+// tales were already checked against: `string.length`, and the URL exactly as written.
+const text = (max: number) =>
+  z.string().refine((value) => value.length <= max, `Must contain at most ${max} character(s)`);
+const url = z.string().refine((value) => URL.canParse(value), 'Invalid url');
+
 export const PostSchema = z.object({
-  title: z.string().max(200),
-  description: z.string().max(500).optional(),
+  title: text(200),
+  description: text(500).optional(),
   date: z.coerce.date(),
   updated: z.coerce.date().optional(),
   draft: z.boolean().default(false),
@@ -35,7 +41,7 @@ export const PostSchema = z.object({
   applies_to: z.array(z.string()).optional(),
 
   // SEO
-  canonical: z.string().url().optional(),
+  canonical: url.optional(),
   ogImage: z.string().optional(),
 });
 

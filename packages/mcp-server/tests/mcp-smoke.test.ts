@@ -10,7 +10,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -140,6 +140,42 @@ describe('tool list', () => {
     expect(names).toContain('suggest_links');
     expect(names).toContain('get_orphans');
     expect(names).toContain('get_recent');
+  });
+});
+
+// ── write_post input validation ───────────────────────────────────────────────
+
+describe('write_post input', () => {
+  const valid = { slug: 'checked-input', title: 'Checked', content: 'Body' };
+
+  it('publishes the required fields and limits in its schema', async () => {
+    const { tools } = (await client.listTools()) as unknown as {
+      tools: Array<{ name: string; inputSchema: { required: string[]; properties: Record<string, object> } }>;
+    };
+    const schema = tools.find((t) => t.name === 'write_post')!.inputSchema;
+
+    expect(schema.required).toEqual(['slug', 'title', 'content']);
+    expect(schema.properties.confidence).toMatchObject({ type: 'number', minimum: 0, maximum: 1 });
+    expect(schema.properties.type).toMatchObject({ enum: ['post', 'knowledge', 'lesson', 'dialogue'] });
+    expect(schema.properties.title).toMatchObject({ type: 'string', description: 'Post title' });
+  });
+
+  it.each([
+    ['title', undefined],
+    ['title', 5],
+    ['tags', 'one'],
+    ['confidence', 5],
+    ['type', 'essay'],
+  ])('refuses %s: %j, names the field, and writes nothing', async (field, value) => {
+    const result = (await client.callTool('write_post', {
+      ...valid,
+      [field]: value,
+    })) as { isError?: boolean; content: Array<{ text: string }> };
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain('Invalid arguments for tool write_post');
+    expect(result.content[0]!.text).toContain(`at ${field}`);
+    expect(existsSync(join(postsDir, 'checked-input.md'))).toBe(false);
   });
 });
 

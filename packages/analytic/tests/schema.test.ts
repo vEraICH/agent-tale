@@ -73,4 +73,42 @@ describe('AnalyticEventSchema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  // The same answers on Zod 3 and Zod 4.
+  const event = {
+    timestamp: '2026-04-09T12:00:00.000Z',
+    event_type: 'post.read',
+    species: 'human',
+    session_id: 'abc',
+    content_node: 'post',
+  };
+
+  it.each(['2026-04-09T12:00:00Z', '2026-04-09T12:00:00.123456Z', '2026-04-09T12:00Z'])(
+    'accepts timestamp %s and keeps it as written',
+    (timestamp) => {
+      expect(AnalyticEventSchema.parse({ ...event, timestamp }).timestamp).toBe(timestamp);
+    },
+  );
+
+  it.each([
+    ['timestamp', '2026-04-09'],
+    ['timestamp', '2026-04-09T12:00:00'],
+    ['timestamp', '2026-04-09T12:00:00+07:00'],
+    ['timestamp', '2026-02-30T12:00:00Z'],
+    ['timestamp', 1775736000000],
+    ['species', 'robot'],
+    ['session_id', ''],
+    ['content_node', ''],
+    ['source_node', null],
+    ['metadata', null],
+    ['metadata', []],
+    ['metadata', 'text'],
+  ])('rejects %s: %j', (field, value) => {
+    expect(AnalyticEventSchema.safeParse({ ...event, [field]: value }).success).toBe(false);
+  });
+
+  it('keeps any metadata values', () => {
+    const metadata = { tool: 'read_post', depth: 2, nested: { a: [1, null] } };
+    expect(AnalyticEventSchema.parse({ ...event, metadata }).metadata).toEqual(metadata);
+  });
 });
