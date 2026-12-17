@@ -25,7 +25,6 @@ trustPolicy: no-downgrade
 trustPolicyExclude:
   - semver@6.3.1         # 6.x backport, no provenance, after 7.5.x had it. Via @babel/core.
   - undici-types@6.21.0  # same maintainer, no provenance, after 6.13–6.19.2 had it. Via @types/node 22; goes with rl-03.
-  - vite@6.4.1           # 6.x backport with provenance, after 7.x moved to trusted publishing. Via astro 5; goes with rl-11.
 
 # Rule 7: registry only. No git or tarball sources for transitive dependencies.
 blockExoticSubdeps: true

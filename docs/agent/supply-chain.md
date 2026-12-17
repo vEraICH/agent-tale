@@ -16,7 +16,8 @@ These rules make that hard, and keep it visible when it is attempted.
 3. **The lockfile is the truth.** `pnpm-lock.yaml` is committed. CI installs with `--frozen-lockfile`, so a
    build never picks a version nobody reviewed.
 4. **A lockfile change is a code change.** It goes through a pull request, and the description says which
-   packages moved and why.
+   packages moved and why. When a task says "no major bumps", that covers direct dependencies; an indirect
+   major comes with its parent and is allowed, still covered by the 7-day rule and the install-script block.
 5. **Adding a new dependency is a decision.** Ask first (Vashira or Merlin). Say what it is for, who
    maintains it, and what the alternative is. Prefer what the platform or an existing dependency already does.
 6. **No drive-by execution.** Don't run `npx`, `pnpm dlx` or `curl | sh` for a package or script that is not
@@ -39,7 +40,6 @@ trustPolicy: no-downgrade       # refuse a version published with weaker trust e
 trustPolicyExclude:             # exact versions only — see Exceptions
   - semver@6.3.1
   - undici-types@6.21.0
-  - vite@6.4.1
 blockExoticSubdeps: true        # no git or tarball sources for transitive dependencies
 ```
 
