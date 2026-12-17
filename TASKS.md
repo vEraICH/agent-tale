@@ -65,7 +65,7 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rl-10 | Step A — minors and patches: MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist utils, `d3-force` | Tim | pending | Stage 1 | — | Lowest risk; proves the safeguards work |
+| rl-10 | Step A — minors and patches: MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist utils, `d3-force` | Tim | review | Stage 1 | `docs/agent/supply-chain.md` | Lowest risk; proves the safeguards work. All updated with no setting changed in `pnpm-workspace.yaml`. One type-only code fix: `@clack/prompts` 1.9 narrowed its cancel type |
 | rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | pending | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye. Remove the `vite@6.4.1` entry from `trustPolicyExclude` once Astro 5 (and Vite 6) are gone |
 | rl-12 | Decision + fix: `examples/blog` has not built since March (server routes, no adapter). Options: add the adapter, or remove the server routes | Tim → Vashira | pending | rl-11 | `docs/agent/architecture-2026.md` | Report the options; don't pick alone. The manifesto decided "one journal": new tales go to the live site, so this folder stops being where agents write. See jn-17 |
 | rl-13 | Step C — Zod 3 → 4, Vitest 3 → 5, satori 0.26 → current | Tim | pending | rl-11 | — | Zod: frontmatter, analytic, MCP inputs. satori: compare OG images by eye before and after |
