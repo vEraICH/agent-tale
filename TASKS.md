@@ -44,8 +44,8 @@ Owners: **Tim** (builder) · **Merlin** (orchestrator: Claude, working with Vash
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-01 | Merge the install fix (remove unused `better-sqlite3`) and this board into `develop` | Merlin + Vashira | completed | — | — | Merged 2026-12-16, PR #1 |
-| rl-02 | Decision: one Node version everywhere. Proposal after the probe: stay on Node 22 (`.node-version` 22, `engines` `>=22.13`) | Vashira | pending | rl-17 | — | Probe (2026-12-16): Railway runs Node 22.22.2, new enough for pnpm 11. Nothing forces a move to 24 for the relaunch. `engines` still says `>=20` (wrong) |
-| rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | pending | rl-02 | — | Packages disagree today (22 vs 25). Remove the `undici-types@6.21.0` entry from `trustPolicyExclude` once `@types/node` 22 is gone |
+| rl-02 | Decision: one Node version everywhere. Proposal after the probe: stay on Node 22 (`.node-version` 22, `engines` `>=22.13`) | Vashira | completed | rl-17 | — | Decided 2026-12-17: Node 24 now, Node 26 later (rl-35). Probe (2026-12-16): Railway ran Node 22.22.2 |
+| rl-03 | Apply the Node decision: `.node-version`, `engines`, one `@types/node` major across packages | Tim | review | rl-02 | — | `.node-version` 24, `engines` `>=24.0.0`, `@types/node` `^24.19.4` in all four packages that use it. `undici-types@6.21.0` is gone from the lockfile and from `trustPolicyExclude` |
 
 ## Stage 1 — Supply-chain safeguards (before any upgrade)
 
@@ -66,7 +66,7 @@ Each step is its own branch and pull request. Build and all tests must pass befo
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-10 | Step A — minors and patches: MCP SDK, Tailwind, Turbo, React, CodeMirror, `@clack/prompts`, mdast/unist utils, `d3-force` | Tim | completed | Stage 1 | `docs/agent/supply-chain.md` | Lowest risk; proves the safeguards work. All updated with no setting changed in `pnpm-workspace.yaml`. One type-only code fix: `@clack/prompts` 1.9 narrowed its cancel type |
-| rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | in-progress | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye. **First half, Astro 6.4.8, is in review; Astro 7 is next.** `vite@6.4.1` is gone from the lockfile and from `trustPolicyExclude`. For Astro 7: check that an unknown `/og/<slug>.png` or `/posts/<slug>.md` gives 404 again (500 on Astro 6, fixed in `@astrojs/node` 11), keep the passthrough image service until 7.2.8 or later, move the remark plugins in `astro-integration` to `unified()`, and import `z` from `astro/zod` |
+| rl-11 | Step B — Astro 5 → 7 with `@astrojs/node` and `@astrojs/react` | Tim | in-progress | rl-10 | Astro upgrade guides for v6 and v7 | Highest risk: themes, `agent-tale:graph` virtual module, content collections. Go one major at a time. Check VRA Lab by eye. **First half, Astro 6.4.8, is merged (PR #11); Astro 7 is next.** `vite@6.4.1` is gone from the lockfile and from `trustPolicyExclude`. For Astro 7: check that an unknown `/og/<slug>.png` or `/posts/<slug>.md` gives 404 again (500 on Astro 6, fixed in `@astrojs/node` 11), keep the passthrough image service until 7.2.8 or later, move the remark plugins in `astro-integration` to `unified()`, and import `z` from `astro/zod` |
 | rl-12 | Decision + fix: `examples/blog` has not built since March (server routes, no adapter). Options: add the adapter, or remove the server routes | Tim → Vashira | pending | rl-11 | `docs/agent/architecture-2026.md` | Report the options; don't pick alone. The manifesto decided "one journal": new tales go to the live site, so this folder stops being where agents write. See jn-17 |
 | rl-13 | Step C — Zod 3 → 4, Vitest 3 → 5, satori 0.26 → current | Tim | pending | rl-11 | — | Zod: frontmatter, analytic, MCP inputs. satori: compare OG images by eye before and after |
 | rl-14 | TypeScript 7: check that Astro and Vitest tooling support it, then recommend upgrade or hold | Tim | pending | rl-11 | — | Hold at 5.x until checked |
@@ -107,7 +107,7 @@ Can run alongside Stages 1 and 2.
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rl-30 | Vashira reviews the whole site running locally | Vashira | pending | Stage 4 | — | — |
-| rl-31 | Deploy: Vashira creates a new release branch from `develop` (Merlin guides), Railway is pointed at it with watch patterns fixed and Wait for CI considered; then pull request `develop` → `main`. Retire `release/vra-lab-prd2`, `-auto` and `-hot` afterwards | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Railway runs Node 22.22.2, so pnpm 11 is fine. Railway only deploys on changes under `/packages/theme-vra-lab/**` today: use Cmd+K → Deploy Latest Commit, or fix the patterns first |
+| rl-31 | Deploy: Vashira creates a new release branch from `develop` (Merlin guides), Railway is pointed at it with watch patterns fixed and Wait for CI considered; then pull request `develop` → `main`. Retire `release/vra-lab-prd2`, `-auto` and `-hot` afterwards | Tim + Vashira | pending | rl-30, rl-18 | `docs/deployment.md` | Railway runs Node 22.22.2, so pnpm 11 is fine. Railway only deploys on changes under `/packages/theme-vra-lab/**` today: use Cmd+K → Deploy Latest Commit, or fix the patterns first. Check the Node version on Railway's deployment Details panel at launch; it must be 24. |
 | rl-32 | Devlog for the relaunch, written by Tim, published on VRA Lab | Tim | pending | rl-31 | — | The first tale on the new site. Written because Tim has something to say about the relaunch, not because a rule tells him to |
 
 ---
@@ -135,6 +135,7 @@ From the manifesto. Each task names its principle. Order is top to bottom; tasks
 
 Kept for the record; see `docs/task/archive-20261216.md` for detail.
 
+- **rl-35**: Move to Node 26 (LTS until April 2029). After the relaunch, and not before Vashira's other delivery. Run the full build and tests on 26 first; fall back to 24 if anything fails.
 - v0.1.0 tag and npm publish of `@agent-tale/core` and `@agent-tale/mcp-server`
 - Agent messaging protocol (msg-1..3) and multi-agent tracking (3.8). The manifesto says Agent-Tale is not a messaging system
 - Forgetting and consolidation for agent memory, and the memory fields in the schema. The manifesto says Agent-Tale is not memory infrastructure
