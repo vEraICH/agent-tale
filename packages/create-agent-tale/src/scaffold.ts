@@ -12,7 +12,7 @@ function packageJson(options: ProjectOptions): string {
     '@agent-tale/astro-integration': '^0.0.1',
     '@agent-tale/theme-default': '^0.0.1',
     '@astrojs/react': '^5.0.0',
-    astro: '^5.0.0',
+    astro: '^6.0.0',
     react: '^19.0.0',
     'react-dom': '^19.0.0',
   };
