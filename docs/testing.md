@@ -195,7 +195,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 24 }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test

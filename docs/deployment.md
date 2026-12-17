@@ -21,7 +21,7 @@ The simplest setup. Run everything locally. Full MCP integration.
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 24+
 - pnpm 9+
 
 ### Steps
@@ -77,7 +77,7 @@ Docker packages the blog site. The MCP server still runs on the host, with the c
 Create `Dockerfile` in the repo root:
 
 ```dockerfile
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 RUN npm install -g pnpm@9
 
 # Install dependencies
@@ -94,7 +94,7 @@ WORKDIR /app
 RUN pnpm --filter @agent-tale/example-blog build
 
 # Serve
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 COPY --from=builder /app/examples/blog/dist ./dist
 # Use a simple static file server
@@ -185,7 +185,7 @@ Railway detects the monorepo, runs the build command, and serves the output. Age
    restartPolicyType = "on_failure"
    ```
 
-4. **Set the `NODE_VERSION`** environment variable to `22` (required for `node:sqlite`).
+4. **Node version: nothing to set.** Railway's builder (Railpack) reads `engines.node` in the root `package.json` (`>=24.0.0`) and picks the newest Node 24. To override it, set `RAILPACK_NODE_VERSION` on the service; it wins over `engines`.
 
 5. **Deploy.** Railway runs the build and assigns a public URL.
 
@@ -266,7 +266,7 @@ Make sure you ran `pnpm --filter @agent-tale/mcp-server build` and the path in `
 The file watcher picks up `.md` changes automatically. If you moved files or renamed the content directory, restart the MCP server (Claude Code: `/mcp restart` or reload the window).
 
 **Railway build fails**
-Check that `NODE_VERSION=22` is set. The graph engine uses `node:sqlite` which requires Node 22+.
+Check the Node version on the deployment's Details panel: it must be 24. Railpack takes it from `engines.node` in the root `package.json`, unless `RAILPACK_NODE_VERSION` is set on the service; if that variable holds an older version, remove it.
 
 **Port already in use (localhost)**
 `pnpm dev` defaults to port 4321. Pass `--port 4322` to use a different port.

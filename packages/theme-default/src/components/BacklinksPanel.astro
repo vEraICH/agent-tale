@@ -25,9 +25,7 @@ const { backlinks, basePath = '/posts/' } = Astro.props;
     <ul class="backlinks-list">
       {backlinks.map((link) => (
         <li>
-          <a href={`${basePath}${link.slug}`} data-wikilink>
-            {link.title}
-          </a>
+          <a href={`${basePath}${link.slug}`} data-wikilink>{link.title}</a>
         </li>
       ))}
     </ul>
