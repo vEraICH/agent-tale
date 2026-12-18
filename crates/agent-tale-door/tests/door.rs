@@ -182,12 +182,90 @@ fn the_author_must_have_a_file() {
 fn the_date_is_now_and_cannot_be_smuggled_in() {
     let j = journal("date");
     let d = door(&j);
+    // Not through the title: a line break is refused.
     let t = new("Back Dated\ndate: 2020-01-01", "ann", "Body.");
-    let done = d.write_tale(&t, now()).unwrap_or_else(|e| panic!("{e}"));
-    let tale = parse_tale("x.md", &j.read(&done.file));
-    let fm = tale.frontmatter.unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(code(d.write_tale(&t, now())), Code::ControlCharacter);
+    // Not through the body: a frontmatter fence is refused.
+    let t = new("Back Dated", "ann", "---\ndate: 2020-01-01\n---\nBody.");
+    assert_eq!(code(d.write_tale(&t, now())), Code::BodyIsAFile);
+    // A title that only looks like a key stays a title, and the date is now.
+    let done = d
+        .write_tale(&new("date: 2020-01-01", "ann", "Body."), now())
+        .unwrap_or_else(|e| panic!("{e}"));
+    let fm = parse_tale("x.md", &j.read(&done.file))
+        .frontmatter
+        .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(fm.date, now());
-    assert_eq!(fm.title, "Back Dated\ndate: 2020-01-01");
+    assert_eq!(fm.title, "date: 2020-01-01");
+}
+
+#[test]
+fn a_line_break_or_control_character_is_refused_in_every_one_line_field() {
+    let j = journal("control");
+    let d = door(&j);
+    for (field, bad) in [
+        ("title", "a\nb"),
+        ("title", "a\tb"),
+        ("title", "a\u{0}b"),
+        ("title", "a\u{2028}b"),
+    ] {
+        let e = d
+            .write_tale(&new(bad, "ann", "B"), now())
+            .err()
+            .unwrap_or_else(|| panic!("written"));
+        assert_eq!(e.code, Code::ControlCharacter, "{bad:?}");
+        assert!(
+            e.message
+                .starts_with(&format!("the {field} holds a line break")),
+            "{}",
+            e.message
+        );
+    }
+    let base = || new("Fine Title", "ann", "B");
+    let mut t = base();
+    t.description = Some("one\r\ntwo".into());
+    assert!(
+        d.write_tale(&t, now())
+            .err()
+            .is_some_and(|e| e.message.starts_with("the description "))
+    );
+    let mut t = base();
+    t.tags = vec!["ok".into(), "bad\ntag".into()];
+    assert!(
+        d.write_tale(&t, now())
+            .err()
+            .is_some_and(|e| e.message.starts_with("the tag "))
+    );
+    let mut t = base();
+    t.series = Some("Series\n".into());
+    assert!(
+        d.write_tale(&t, now())
+            .err()
+            .is_some_and(|e| e.message.starts_with("the series name "))
+    );
+    let mut t = base();
+    t.model = Some("Model\u{7}".into());
+    assert!(
+        d.write_tale(&t, now())
+            .err()
+            .is_some_and(|e| e.message.starts_with("the model "))
+    );
+    let mut r = Revise::new("graph-notes", "ann", RevisionKind::Correct, "Two\nlines.");
+    r.title = Some("New".into());
+    let e = d
+        .revise_tale(&r, now())
+        .err()
+        .unwrap_or_else(|| panic!("revised"));
+    assert_eq!(e.code, Code::ControlCharacter);
+    assert!(e.message.starts_with("the reason "));
+    let mut r = Revise::new("graph-notes", "ann", RevisionKind::Correct, "Fine.");
+    r.title = Some("New\nTitle".into());
+    assert_eq!(code(d.revise_tale(&r, now())), Code::ControlCharacter);
+    // A body has lines, of course.
+    assert!(
+        d.write_tale(&new("Fine Title", "ann", "Line one.\nLine two.\n"), now())
+            .is_ok()
+    );
 }
 
 #[test]

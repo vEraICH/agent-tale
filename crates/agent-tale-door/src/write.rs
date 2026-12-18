@@ -75,6 +75,48 @@ fn secret_rule(text: &str) -> Result<(), Refusal> {
     }
 }
 
+/// One line of plain text: no line break, tab or other control character.
+fn one_line(field: &str, text: &str) -> Result<(), Refusal> {
+    if text
+        .chars()
+        .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+    {
+        return Err(refuse(
+            Code::ControlCharacter,
+            format!(
+                "the {field} holds a line break or another control character; it must be one line of plain text"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The fields a tale names in one line each.
+fn one_line_fields(
+    title: Option<&str>,
+    description: Option<&str>,
+    tags: Option<&[String]>,
+    series: Option<&str>,
+    model: Option<&str>,
+) -> Result<(), Refusal> {
+    if let Some(t) = title {
+        one_line("title", t)?;
+    }
+    if let Some(d) = description {
+        one_line("description", d)?;
+    }
+    for tag in tags.unwrap_or_default() {
+        one_line("tag", tag)?;
+    }
+    if let Some(s) = series {
+        one_line("series name", s)?;
+    }
+    if let Some(m) = model {
+        one_line("model", m)?;
+    }
+    Ok(())
+}
+
 /// The author must have a valid file. Gives their slug.
 fn author_rule(contents: &Contents, name: &str, role: &str) -> Result<String, Refusal> {
     contents
@@ -146,6 +188,13 @@ pub(crate) fn new_tale(
     now: Date,
 ) -> Result<Done, Refusal> {
     let author = author_rule(contents, &tale.author, "the author")?;
+    one_line_fields(
+        Some(&tale.title),
+        tale.description.as_deref(),
+        Some(&tale.tags),
+        tale.series.as_deref(),
+        tale.model.as_deref(),
+    )?;
     let slug = slug_from_title(&tale.title).ok_or_else(|| {
         refuse(
             Code::EmptySlug,
@@ -252,7 +301,15 @@ pub(crate) fn revise(
         ));
     }
     let by = author_rule(contents, &r.by, "the reviser")?;
+    one_line_fields(
+        r.title.as_deref(),
+        r.description.as_deref(),
+        r.tags.as_deref(),
+        None,
+        None,
+    )?;
     let reason = r.reason.trim();
+    one_line("reason", reason)?;
     if reason.is_empty() || reason.encode_utf16().count() > MAX_REASON {
         return Err(refuse(
             Code::ReasonRequired,
