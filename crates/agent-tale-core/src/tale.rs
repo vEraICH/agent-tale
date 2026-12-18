@@ -85,7 +85,8 @@ fn read_body(content: &str) -> Option<Body> {
 }
 
 /// The wikilinks step, then the text for the word count: text, inline code, code blocks and image
-/// alt text, with a space around every block so that two paragraphs never join into one word.
+/// alt text, with a space around every block so that two paragraphs never join into one word,
+/// and a space for a forced line break (`Break`), which separates words just as a block does.
 /// A link counts as its display text. HTML, block or inline, comments included, is not counted.
 /// (Node counted HTML and joined blocks with nothing between them.)
 fn walk(node: &Node, wikilinks: &mut Vec<WikilinkData>, text: &mut String) {
@@ -102,6 +103,7 @@ fn walk(node: &Node, wikilinks: &mut Vec<WikilinkData>, text: &mut String) {
             }
         }
         Node::Html(_) => {}
+        Node::Break(_) => text.push(' '),
         Node::InlineCode(x) => text.push_str(&x.value),
         Node::Code(x) => {
             text.push(' ');
@@ -318,12 +320,12 @@ mod tests {
         assert_eq!(body("").reading_time.text, "1 min read");
     }
 
-    // Not fixed (not on the rust-02b list, reported): a hard line break is not a block, so the
-    // words on each side of it still join into one, as they did in Node.
+    // rust-03a, 1a: a forced line break separates words (Node joined them).
     #[test]
-    fn a_hard_line_break_still_joins_two_words() {
-        // "end of line.Next line": 4 words, not 5.
-        assert_eq!(words("end of line.  \nNext line"), 4);
+    fn a_hard_line_break_separates_two_words() {
+        assert_eq!(words("end of line.  \nNext line"), 5);
+        assert_eq!(words("end of line.\\\nNext line"), 5);
+        assert_eq!(words("**bold**  \n*em*"), 2);
     }
 
     #[test]
