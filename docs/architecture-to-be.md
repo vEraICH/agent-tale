@@ -51,6 +51,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D17 | Series | A series keeps its description in `series/<slug>/series.md`; tales name their series in frontmatter. Exporting a series as a folder of its tales comes later. |
 | D18 | Generated theme files | A theme may have generated files (`generated/`), written once a build under `/assets/` from data that holds no free text: ids the engine makes, and numbers. The graph's positions and its hover rules reach the page that way, as `/assets/graph.css`, so the security header needs no exception. |
 | D19 | What machines read | The feed (`/rss.xml`), the sitemap (`/sitemap.xml`), `/llms.txt` and `/robots.txt` are the engine's files, not the theme's. They use no clock (a build date is the newest tale's date), so two builds give the same bytes. A journal's own file at the same address wins, and the build says so. |
+| D20 | Share pictures | For the relaunch, one share picture for the whole journal: a file the journal keeps, named in its settings. A picture for each tale comes later as a separate optional program, so `agent-tale` stays light (drawing text into a picture would about double its dependencies). |
 
 ## The ladder for someone new
 
