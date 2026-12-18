@@ -211,40 +211,6 @@ fn stats() {
     );
 }
 
-// ─── Oddities the reference cannot show ───
-
-/// JavaScript's `Map.set`: the first place, the last data. The first file's links stay edges.
-#[test]
-fn a_slug_seen_twice_keeps_its_first_place_and_its_last_data() {
-    let tale = |file: &str, title: &str, body: &str| {
-        agent_tale_core::parse_tale(
-            file,
-            &format!("---\ntitle: {title}\ndate: 2026-01-01\n---\n{body}"),
-        )
-    };
-    let tales = [
-        tale("a/x.md", "First", "[[y]]"),
-        tale("y.md", "Y", ""),
-        tale("b/x.md", "Second", ""),
-    ];
-    let g = Graph::from_tales(&tales, "posts");
-    let order: Vec<_> = g
-        .nodes()
-        .iter()
-        .map(|n| {
-            (
-                n.slug.as_str(),
-                n.title.as_str(),
-                n.file_path.as_str(),
-                n.out_degree,
-            )
-        })
-        .collect();
-    assert_eq!(order, [("x", "Second", "b/x.md", 0), ("y", "Y", "y.md", 0)]);
-    assert_eq!(targets(&g, "x"), ["y"]);
-    assert_eq!(degrees(&g, "y"), (1, 0));
-}
-
 // ─── The fixes of rust-02b ───
 
 /// A tale from a file name and its whole text.
@@ -482,4 +448,110 @@ fn a_node_carries_its_reading_time() {
             node.slug
         );
     }
+}
+
+// ─── rust-03a, 1b: two files with one slug ───
+
+#[test]
+fn a_second_file_with_the_same_slug_is_left_out_with_an_error() {
+    let tales = [
+        tale(
+            "notes/hello.md",
+            "---\ntitle: First\ndate: 2026-01-01\n---\n[[y]]",
+        ),
+        good("y", ""),
+        tale(
+            "drafts/hello.md",
+            "---\ntitle: Second\ndate: 2026-01-01\n---\n[[z]] [[y]]",
+        ),
+        good("z", ""),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    let hello = g.node("hello").unwrap_or_else(|| panic!("no node hello"));
+    assert_eq!(
+        (hello.title.as_str(), hello.file_path.as_str()),
+        ("First", "notes/hello.md")
+    );
+    // Only the first file's links are edges.
+    assert_eq!(targets(&g, "hello"), ["y"]);
+    assert_eq!(degrees(&g, "hello"), (0, 1));
+    assert_eq!(degrees(&g, "z"), (0, 0));
+    assert_eq!(
+        slugs(&g.nodes().iter().collect::<Vec<_>>()),
+        ["hello", "y", "z"]
+    );
+
+    assert_eq!(
+        error_kinds(&g),
+        [("hello".to_owned(), ErrorKind::DuplicateSlug)]
+    );
+    let error = &g.errors()[0];
+    assert_eq!(error.file, "drafts/hello.md");
+    assert_eq!(
+        error.message,
+        "Duplicate slug \"hello\": notes/hello.md was read first and keeps it; drafts/hello.md is left out"
+    );
+    assert!(g.any_tale_failed());
+    assert_eq!(g.failed_tales().count(), 1);
+}
+
+#[test]
+fn every_later_file_is_its_own_error() {
+    let text = "---\ntitle: X\ndate: 2026-01-01\n---\n";
+    let tales = [
+        tale("a/x.md", text),
+        tale("b/x.md", text),
+        tale("c/x.md", text),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert_eq!(g.nodes().len(), 1);
+    let files: Vec<_> = g.errors().iter().map(|e| e.file.as_str()).collect();
+    assert_eq!(files, ["b/x.md", "c/x.md"]);
+    assert!(
+        g.errors()
+            .iter()
+            .all(|e| e.message.contains("a/x.md was read first"))
+    );
+}
+
+#[test]
+fn the_first_file_keeps_the_slug_even_when_it_fails() {
+    let tales = [
+        tale("a/x.md", "---\ntitle: No date\n---\n"),
+        tale("b/x.md", "---\ntitle: Good\ndate: 2026-01-01\n---\n"),
+        good("y", "[[x]]"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.node("x").is_none());
+    assert_eq!(
+        error_kinds(&g),
+        [
+            ("x".to_owned(), ErrorKind::Frontmatter),
+            ("x".to_owned(), ErrorKind::DuplicateSlug),
+            ("y".to_owned(), ErrorKind::BrokenLink),
+        ]
+    );
+}
+
+#[test]
+fn files_are_read_in_folder_order_so_the_first_is_predictable() {
+    // `drafts/` comes before `notes/` in byte order, so drafts/hello.md is read first.
+    let dir = std::env::temp_dir().join(format!("agent-tale-dup-{}", std::process::id()));
+    let write = |file: &str, title: &str| {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap_or(&dir)).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(
+            &path,
+            format!("---\ntitle: {title}\ndate: 2026-01-01\n---\n"),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    };
+    write("notes/hello.md", "In notes");
+    write("drafts/hello.md", "In drafts");
+    let g = build_graph(&dir);
+    std::fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+    let g = g.unwrap_or_else(|e| panic!("{e}"));
+    let hello = g.node("hello").unwrap_or_else(|| panic!("no node hello"));
+    assert_eq!(hello.file_path, "drafts/hello.md");
+    assert_eq!(g.errors()[0].file, "notes/hello.md");
 }
