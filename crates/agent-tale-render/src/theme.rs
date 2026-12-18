@@ -4,6 +4,8 @@
 //! <theme>/
 //!   templates/   every file, by its path from here (`tale.html`, `parts/meta.html`)
 //!   assets/      every file, published at /assets/ (names starting with "." are not)
+//!   generated/   templates written once a build into /assets/ (`graph.css`), from data
+//!                that holds no text anyone wrote: ids the engine made, and numbers
 //! ```
 //!
 //! The engine holds no theme of its own. A journal's own template folder can replace a theme's
@@ -40,6 +42,8 @@ pub struct Theme {
     pub(crate) env: Environment<'static>,
     /// Each asset: its path in the site (`assets/style.css`) and its bytes.
     pub(crate) assets: Vec<(String, Vec<u8>)>,
+    /// Each generated file's name under `generated/`; its template is `generated/<name>`.
+    pub(crate) generated: Vec<String>,
 }
 
 impl Theme {
@@ -69,6 +73,19 @@ impl Theme {
             let source = read_text(&path)?;
             env.add_template_owned(name, source)?;
         }
+        let mut generated = Vec::new();
+        let generated_dir = root.join("generated");
+        if generated_dir.is_dir() {
+            for (name, path) in files_inside(&generated_dir)? {
+                if name.split('/').any(|part| part.starts_with('.')) {
+                    continue;
+                }
+                generated_path(&name)?;
+                let source = read_text(&path)?;
+                env.add_template_owned(format!("generated/{name}"), source)?;
+                generated.push(name);
+            }
+        }
         let mut assets = Vec::new();
         let assets_dir = root.join("assets");
         if assets_dir.is_dir() {
@@ -81,7 +98,19 @@ impl Theme {
                 assets.push((format!("assets/{name}"), bytes));
             }
         }
-        Ok(Self { env, assets })
+        for name in &generated {
+            let path = generated_path(name)?;
+            if assets.iter().any(|(p, _)| *p == path) {
+                return Err(Error(format!(
+                    "{path}: the theme has both an asset and a generated file of this name"
+                )));
+            }
+        }
+        Ok(Self {
+            env,
+            assets,
+            generated,
+        })
     }
 
     /// The same theme, with every template in `dir` replacing the theme's one of the same name
@@ -106,11 +135,39 @@ impl Theme {
         names
     }
 
+    /// The generated files' paths in the site, sorted.
+    pub fn generated_paths(&self) -> Vec<String> {
+        let mut paths: Vec<String> = self
+            .generated
+            .iter()
+            .filter_map(|name| generated_path(name).ok())
+            .collect();
+        paths.sort_unstable();
+        paths
+    }
+
     /// The assets' paths in the site, sorted.
     pub fn asset_paths(&self) -> Vec<&str> {
         let mut paths: Vec<&str> = self.assets.iter().map(|(p, _)| p.as_str()).collect();
         paths.sort_unstable();
         paths
+    }
+}
+
+/// Where a generated file is written: `assets/<name>`. A name that would lead anywhere else (an
+/// absolute path, `..`, `.`, an empty part, a backslash) is refused.
+pub fn generated_path(name: &str) -> Result<String, Error> {
+    let fine = !name.is_empty()
+        && !name.contains('\\')
+        && name
+            .split('/')
+            .all(|part| !part.is_empty() && !part.starts_with('.'));
+    if fine {
+        Ok(format!("assets/{name}"))
+    } else {
+        Err(Error(format!(
+            "generated/{name}: a generated file is written under /assets/, and this name leads elsewhere"
+        )))
     }
 }
 

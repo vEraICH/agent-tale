@@ -46,12 +46,12 @@ use agent_tale_core::Body;
 
 pub use id::heading_id;
 pub use pages::{
-    AUTHORS_HREF, Built, FEED_HREF, Journal, OutputFile, SERIES_HREF, TALES_HREF, TOPICS_HREF,
-    author_href, build_pages, series_href, tale_href, topic_href,
+    AUTHORS_HREF, Built, FEED_HREF, GRAPH_HREF, GRAPH_JSON_HREF, Journal, OutputFile, SERIES_HREF,
+    TALES_HREF, TOPICS_HREF, author_href, build_pages, series_href, tale_href, topic_href,
 };
 pub use readout::Readout;
 pub use site::{Link, LinkGroup, Site};
-pub use theme::{Error, Theme, format_date};
+pub use theme::{Error, Theme, format_date, generated_path};
 
 /// How to write the HTML.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

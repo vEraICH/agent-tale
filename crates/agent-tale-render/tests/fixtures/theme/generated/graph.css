@@ -1,0 +1,2 @@
+{% for n in graph.nodes %}.p-{{ n.id }}{left:{{ (50 + 50 * n.x) | round(2) }}%;top:{{ (50 + 50 * n.y) | round(2) }}%;--ph:{{ n.angle }}deg}
+{% endfor %}

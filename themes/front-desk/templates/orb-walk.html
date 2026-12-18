@@ -1,0 +1,12 @@
+{#- The turning graph as a walk, for phones: the picked tale in the middle, up to twelve of its
+    neighbours round it. Their places are classes in style.css (wk<count>-<which>). -#}
+{% set around = pick.neighbours[:12] %}{% set k = around | length %}<div class="gmap orb orb-walk" aria-hidden="true" data-orb="walk">
+<div class="orb-a"><div class="orb-b" data-orb-walk>
+{% for m in around %}<i class="orb-spoke wk{{ k }}-{{ loop.index }}"></i>{% endfor %}
+{% for m in around %}{% if m in pick.linked_from %}<span class="orb-n orb-s in wk{{ k }}-{{ loop.index }} sd{{ loop.index0 % 5 }}"><span class="orb-u"><i class="orb-spark"></i></span></span>{% endif %}{% if m in pick.links_to %}<span class="orb-n orb-s out wk{{ k }}-{{ loop.index }} sd{{ (loop.index0 + 2) % 5 }}"><span class="orb-u"><i class="orb-spark"></i></span></span>{% endif %}{% endfor %}
+<span class="orb-n orb-c"><span class="orb-u"><a href="{{ pick.href }}" class="vgn col sel" data-id="{{ pick.id }}" tabindex="-1"><i class="vgd d{{ [pick.links, 3] | min }}"></i><span class="vgl">{{ pick.title | before(":") }}</span></a></span></span>
+{% for m in around %}{% set n = graph.by_id[m] %}<span class="orb-n orb-wn wk{{ k }}-{{ loop.index }}"><span class="orb-u"><a href="{{ n.href }}" class="vgn col nb" data-id="{{ m }}" tabindex="-1"><i class="vgd d{{ [n.links, 3] | min }}"></i><span class="vgl">{{ n.title | before(":") }}</span></a></span></span>
+{% endfor %}</div></div>
+</div>
+<p class="gwalk-line" data-g="walk-alone"{% if k %} hidden{% endif %}>Not linked to another tale yet.</p>
+<p class="gwalk-line" data-g="walk-more"{% if pick.neighbours | length <= 12 %} hidden{% endif %}><a href="#every-tale">And <span data-g="walk-more-n">{{ pick.neighbours | length - 12 }}</span> more, in the list below</a></p>

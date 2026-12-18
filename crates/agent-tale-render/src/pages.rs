@@ -15,8 +15,12 @@ use minijinja::context;
 
 use crate::readout::Readout;
 use crate::site::Site;
-use crate::theme::{Error, Theme};
+use crate::theme::{Error, Theme, generated_path};
 use crate::{Options, render};
+
+mod graph;
+
+pub use graph::{GRAPH_HREF, GRAPH_JSON_HREF};
 
 /// A file of the built site: its path from the site's root (with `/`), and its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -215,10 +219,31 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
             series_page(s, &ctx, theme)?,
         ));
     }
+    let view = graph::GraphView::new(&ctx);
+    files.push(page(
+        "graph/index.html".to_owned(),
+        graph::graph_page(&view, &ctx, theme)?,
+    ));
+    files.push(OutputFile {
+        path: "graph.json".to_owned(),
+        bytes: view.json(&ctx).into_bytes(),
+    });
     files.extend(theme.assets.iter().map(|(path, bytes)| OutputFile {
         path: path.clone(),
         bytes: bytes.clone(),
     }));
+    // The theme's generated files, from the graph's ids and numbers only.
+    let data = view.generated_value();
+    for name in &theme.generated {
+        let text = theme
+            .env
+            .get_template(&format!("generated/{name}"))?
+            .render(&data)?;
+        files.push(OutputFile {
+            path: generated_path(name)?,
+            bytes: text.into_bytes(),
+        });
+    }
     Ok(built)
 }
 
