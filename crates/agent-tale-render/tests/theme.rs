@@ -27,6 +27,8 @@ fn site() -> Site {
         footer_groups: Vec::new(),
         licence: "All rights reserved".into(),
         build: None,
+        share_image: None,
+        share_image_alt: None,
         extra: [("note".to_owned(), "a journal's own value".to_owned())].into(),
     }
 }
@@ -157,7 +159,7 @@ fn a_folder_with_no_templates_is_no_theme() {
 
 #[cfg(unix)]
 #[test]
-fn a_template_or_asset_that_leads_outside_the_theme_is_refused() {
+fn a_template_or_asset_that_leads_outside_the_theme_is_skipped_and_listed() {
     use std::os::unix::fs::symlink;
     let outside = TempDir::new("outside");
     fs::write(outside.0.join("secret.html"), "secret").unwrap_or_else(|e| panic!("{e}"));
@@ -172,22 +174,19 @@ fn a_template_or_asset_that_leads_outside_the_theme_is_refused() {
             dir.0.join(folder).join("link.html"),
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        let e = Theme::load(&dir.0)
-            .err()
-            .map(|e| e.to_string())
-            .unwrap_or_default();
-        assert!(e.contains("leads outside its folder"), "{folder}: {e}");
+        let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(theme.skipped(), [format!("{folder}/link.html")]);
+        assert!(!theme.template_names().contains(&"link.html".to_owned()));
+        assert!(theme.asset_paths().is_empty());
     }
 
-    // A linked folder that leads out is refused too.
+    // A linked folder that leads out is skipped too.
     let dir = TempDir::new("linked-dir");
     fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
     symlink(&outside.0, dir.0.join("templates/parts")).unwrap_or_else(|e| panic!("{e}"));
-    let e = Theme::load(&dir.0)
-        .err()
-        .map(|e| e.to_string())
-        .unwrap_or_default();
-    assert!(e.contains("leads outside its folder"), "{e}");
+    let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(theme.skipped(), ["templates/parts"]);
+    assert!(theme.template_names().is_empty());
 }
 
 #[cfg(unix)]

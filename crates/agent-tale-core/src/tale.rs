@@ -196,7 +196,7 @@ fn walk_dir(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-fn is_tale_file(path: &Path) -> bool {
+pub(crate) fn is_tale_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("mdx"))
@@ -214,7 +214,7 @@ pub fn read_tales(dir: &Path) -> io::Result<Vec<Tale>> {
         .collect()
 }
 
-fn relative_file(dir: &Path, path: &Path) -> String {
+pub(crate) fn relative_file(dir: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(dir).unwrap_or(path);
     let parts: Vec<_> = relative
         .components()
