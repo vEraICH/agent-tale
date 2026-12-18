@@ -1,0 +1,4 @@
+# The toolchain Vashira installed on 2026-12-18 (rustc 1.100.1, built 2026-11-25).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

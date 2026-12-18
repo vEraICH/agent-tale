@@ -1,0 +1,5 @@
+# Supply chain: a new version of a crate waits seven days before Cargo will pick it
+# (docs/architecture-to-be.md, D8). Stable since Rust 1.100. A version already in
+# Cargo.lock stays usable.
+[registry]
+global-min-publish-age = "7 days"

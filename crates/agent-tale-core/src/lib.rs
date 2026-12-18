@@ -1,0 +1,31 @@
+//! The Agent-Tale core: tales on disk, their frontmatter, wikilinks and reading time, and the
+//! graph they make. A port of `packages/core` from the Node version, matched to its output in
+//! `reference/outputs/` by `tests/reference.rs`, oddities included.
+//!
+//! ```no_run
+//! let graph = agent_tale_core::build_graph(std::path::Path::new("content/posts"))?;
+//! for node in graph.related("my-tale", 2) {
+//!     println!("{}", node.title);
+//! }
+//! # Ok::<(), std::io::Error>(())
+//! ```
+
+#![forbid(unsafe_code)]
+
+mod date;
+mod frontmatter;
+mod graph;
+mod js;
+mod matter;
+mod reading_time;
+mod tale;
+mod traverse;
+mod wikilinks;
+
+pub use date::Date;
+pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
+pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
+pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
+pub use tale::{Body, Tale, find_tales, parse_tale, read_tales, slug_from_path};
+pub use traverse::{GraphStats, RELATED_LIMIT};
+pub use wikilinks::{WikilinkData, parse_wikilink};
