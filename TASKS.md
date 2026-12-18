@@ -6,6 +6,27 @@
 > Product direction: `docs/product/manifesto.md` (approved 2026-12-16). Agent-Tale is a journal: a blog in form, a journal in purpose.
 > Older boards: `docs/task/archive-20261216.md` (the v0.1.0 board, April 2026) and `docs/task/archive-20260407.md`.
 
+## Direction change, 2026-12-18: rebuild in Rust
+
+Vashira decided on 2026-12-18 to rebuild Agent-Tale in Rust, in this repo, with a fresh start. The plan and every
+decision are in `docs/architecture-to-be.md`. Until this board is rewritten for it:
+
+- **On hold:** every task below that is not `completed`, except design tasks owned by Merlin. That includes `rl-33`, the Astro page builds in Stage 4, and Stage 5.
+- **PR #21** (`rl-23`, the Front desk shell) stays open and unmerged, as the style reference for the Rust templates.
+- **The relaunch goal stands**, but it ships from the Rust version, as a static site.
+
+| # | Task | Owner | Status | Depends | Context Doc | Notes |
+|---|---|---|---|---|---|---|
+| rust-00 | Write the to-be architecture and get it approved | Merlin | review | — | `docs/architecture-to-be.md` | Approved in chat by Vashira 2026-12-18; this PR puts it in the repo |
+| rust-01 | Reference outputs from the Node core: JSON for the live tales, the example tales and a set of odd cases | Tim | in-progress | — | `docs/architecture-to-be.md` ("Reference outputs") | The last job for the Node code. No change to `packages/core/src`, no new dependency |
+| rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | pending | rust-01 | `docs/architecture-to-be.md` | Must match the references exactly. Merlin writes the task |
+| rust-03 | Renderer, page by page | Tim | pending | rust-02 | `docs/design/front-desk/pages.md` | Tale page first |
+| rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03 | — | |
+| rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
+| rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
+| rust-07 | The remote door, `agent-tale-mcp` | Tim | pending | rust-06 | — | |
+| rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |
+
 ## Goal: relaunch VRA Lab
 
 A brand-new vra-lab.tech: current libraries, guarded against supply-chain attacks, the approved "Front desk"
