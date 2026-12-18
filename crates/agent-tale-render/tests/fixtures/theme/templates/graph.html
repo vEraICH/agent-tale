@@ -7,4 +7,5 @@ links={% for l in graph.links %}{{ l.id }}:{{ l.from }}-{{ l.to }}{% if l.both %
 tray={% for n in graph.tray %}{{ n.slug }},{% endfor %}
 placed={% for n in graph.linked %}{{ n.id }}{% if n.x is number %}@{% endif %};{% endfor %}
 by_id={{ graph.by_id.t0.title }}
+xy={% for n in graph.linked %}{{ n.id }}@{{ n.x }},{{ n.y }};{% endfor %}
 {% endblock %}

@@ -105,6 +105,7 @@ fn a_theme_is_every_template_and_every_asset_in_its_folder() {
             "generated/everything.txt",
             "generated/graph.css",
             "graph.html",
+            "home.html",
             "list.html",
             "parts/body.html",
             "series-list.html",
@@ -969,7 +970,7 @@ fn the_data_a_generated_file_gets_holds_no_text_anyone_wrote() {
     let all = &files["assets/everything.txt"];
     // Nothing but the graph: no site, page, readout or tale.
     assert_eq!(field(all, "others"), "");
-    let graph = field(all, "graph");
+    let graph = format!("{} {}", field(all, "graph"), field(all, "part"));
     for word in [
         "Red", "red", "Blue", "blue", "title", "sneaky", "someone", "Words", "body",
     ] {
@@ -1075,5 +1076,78 @@ fn a_journal_with_no_tales_has_a_graph_with_none() {
     assert_eq!(
         files["graph.json"],
         "{\"pick\":null,\"nodes\":[],\"links\":[]}\n"
+    );
+}
+
+// ─── rust-03h: the home page ───
+
+#[test]
+fn the_home_page_has_the_newest_tales_and_the_most_connected() {
+    let files = build(&linked_tales(), &site(), &theme());
+    let home = &files["index.html"];
+    // Newest first; the draft is left out.
+    assert_eq!(field(home, "tales"), "e,d,c,b,a,");
+    assert_eq!(field(home, "newest"), "e");
+    // Linked tales only, most linked first, with their counts (one link is 1).
+    assert_eq!(field(home, "connected"), "c:2;a:2;d:1;b:1;");
+    // The home page marks nothing in the menu.
+    assert_eq!(field(home, "menu"), "Tales;About;");
+}
+
+#[test]
+fn a_part_of_the_graph_keeps_its_limits_and_the_links_among_what_it_shows() {
+    let files = build(&linked_tales(), &site(), &theme());
+    let home = &files["index.html"];
+    // Two linked (c and a, joined by a → c), one unlinked (e); d and b and their links left out.
+    assert_eq!(field(home, "part"), "t0|t0><t1;t1>t0<;|e,|e0:t1-t0;");
+}
+
+#[test]
+fn a_part_with_room_for_every_linked_tale_has_the_graph_page_s_places() {
+    let files = build(&linked_tales(), &site(), &theme());
+    let whole = field(&files["index.html"], "whole");
+    let (places, tray) = whole.split_once('|').unwrap_or_default();
+    assert_eq!(places, field(&files["graph/index.html"], "xy"));
+    assert_eq!(tray, "e,");
+    // Built again, the same bytes.
+    assert_eq!(
+        files["index.html"],
+        build(&linked_tales(), &site(), &theme())["index.html"]
+    );
+}
+
+#[test]
+fn a_part_of_a_bigger_graph_is_laid_out_on_its_own() {
+    // A chain of twelve: a part of five is its own graph, not five places taken from twelve.
+    let tales: Vec<Tale> = (0..12)
+        .map(|i| {
+            let next = if i < 11 {
+                format!("[[t{}]]", i + 1)
+            } else {
+                String::new()
+            };
+            tale(
+                &format!("t{i}"),
+                &format!("title: T{i}\ndate: 2026-04-{:02}", i + 1),
+                &next,
+            )
+        })
+        .collect();
+    let files = build(&tales, &site(), &theme());
+    let generated = field(&files["assets/everything.txt"], "part");
+    // Two tales and the one link between them.
+    assert_eq!(generated.matches("&#x27;angle&#x27;").count(), 2);
+    assert_eq!(generated.matches("&#x27;both&#x27;").count(), 1);
+    // Laid out on their own: t0 is not where the whole graph puts it.
+    let whole = field(&files["graph/index.html"], "xy");
+    let t0_x = whole
+        .trim_start_matches("t0@")
+        .split(',')
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        !t0_x.is_empty() && !generated.contains(&format!(": {t0_x},")),
+        "{t0_x} in {generated}"
     );
 }

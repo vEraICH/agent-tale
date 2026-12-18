@@ -8,10 +8,10 @@
 <h1 class="th1">The graph</h1>
 <p class="tdesc tdesc-narrow">{{ g.count.tales }} tale{% if g.count.tales != 1 %}s{% endif %} and the {{ g.count.links }} link{% if g.count.links != 1 %}s{% endif %} between them. Pick a tale to see what it connects to.</p>
 </section>
-<div class="shell lpage" data-graph data-json="{{ g.json }}">
+<div class="shell lpage" data-graph data-graph-address data-json="{{ g.json }}">
 <div class="lmain gmain">
 {% if pick %}<div class="gbox gdesk">
-{% set orb_skin = "orb-k-flat" %}{% include "orb-map.html" %}
+{% set orb = g %}{% set orb_skin = "orb-k-flat" %}{% include "orb-map.html" %}
 {% if g.tray %}<div class="gtray"><span class="gtray-h">Not linked yet</span>{% for n in g.tray %}<a href="{{ n.href }}" class="gt{% if n.id == pick.id %} sel{% endif %}" data-id="{{ n.id }}"><i class="vgd d0"></i>{{ n.title | before(":") }}</a>{% endfor %}</div>
 {% endif %}</div>
 <div class="gbox gphone">

@@ -1,10 +1,13 @@
 {#- The turning graph, the whole map. One component with its own class names (orb-, vg-),
-    skinned by `orb_skin` (how far the disc tilts). Needs `graph` and `pick`; the places come
-    from the generated graph.css. -#}
+    used by the graph page and the home page. Needs `orb` (the graph, or a part of it: `linked`,
+    `tray`, `links`) and `pick`; `orb_skin` names the skin (how far the disc tilts, how tales
+    look); with `orb_pills` the tales are pills and the unlinked ones sit still in the corners.
+    The places come from a generated stylesheet (orb-places.css). -#}
 <div class="gmap orb orb-map {{ orb_skin }}" aria-hidden="true" data-orb="map">
 <div class="orb-a"><div class="orb-b">
-<svg class="orb-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{% for l in graph.links %}<line x1="{{ (50 + 50 * l.x1) | round(2) }}" y1="{{ (50 + 50 * l.y1) | round(2) }}" x2="{{ (50 + 50 * l.x2) | round(2) }}" y2="{{ (50 + 50 * l.y2) | round(2) }}" class="ge e-{{ l.from }} e-{{ l.to }}{% if l.from == pick.id or l.to == pick.id %} on{% endif %}" data-from="{{ l.from }}" data-to="{{ l.to }}" vector-effect="non-scaling-stroke"/>{% endfor %}</svg>
+<svg class="orb-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{% for l in orb.links %}<line x1="{{ (50 + 50 * l.x1) | round(2) }}" y1="{{ (50 + 50 * l.y1) | round(2) }}" x2="{{ (50 + 50 * l.x2) | round(2) }}" y2="{{ (50 + 50 * l.y2) | round(2) }}" class="ge e-{{ l.from }} e-{{ l.to }}{% if l.from == pick.id or l.to == pick.id %} on{% endif %}" data-from="{{ l.from }}" data-to="{{ l.to }}" vector-effect="non-scaling-stroke"/>{% endfor %}</svg>
 <span class="orb-beads" data-orb-beads>{% for m in pick.linked_from %}<span class="orb-n orb-s f-{{ m }} t-{{ pick.id }} sd{{ loop.index0 % 5 }}"><span class="orb-u"><i class="orb-spark"></i></span></span>{% endfor %}{% set first = pick.linked_from | length %}{% for m in pick.links_to %}<span class="orb-n orb-s f-{{ pick.id }} t-{{ m }} sd{{ (first + loop.index0) % 5 }}"><span class="orb-u"><i class="orb-spark"></i></span></span>{% endfor %}</span>
-{% for n in graph.linked %}<span class="orb-n deep p-{{ n.id }}"><span class="orb-u w-{{ n.id }}{% for m in n.neighbours %} w-{{ m }}{% endfor %}"><a href="{{ n.href }}" class="vgn col n-{{ n.id }} {% if n.id == pick.id %}sel{% elif n.id in pick.neighbours %}nb{% else %}far{% endif %}" data-id="{{ n.id }}" tabindex="-1"><i class="vgd d{{ [n.links, 3] | min }}"></i><span class="vgl">{{ n.title | before(":") }}</span></a></span></span>
+{% for n in orb.linked %}{% set state = "sel" if n.id == pick.id else ("nb" if n.id in pick.neighbours else "far") %}<span class="orb-n deep p-{{ n.id }}"><span class="orb-u w-{{ n.id }}{% for m in n.neighbours %} w-{{ m }}{% endfor %}">{% if orb_pills %}<a href="{{ n.href }}" class="vgn gpill n-{{ n.id }} {{ state }}" data-id="{{ n.id }}" tabindex="-1">{{ n.title | before(":") }}</a>{% else %}<a href="{{ n.href }}" class="vgn col n-{{ n.id }} {{ state }}" data-id="{{ n.id }}" tabindex="-1"><i class="vgd d{{ [n.links, 3] | min }}"></i><span class="vgl">{{ n.title | before(":") }}</span></a>{% endif %}</span></span>
 {% endfor %}</div></div>
-</div>
+{% if orb_pills %}{% for n in orb.tray[:4] %}<a href="{{ n.href }}" class="vgn gpill lone lone-{{ loop.index }}{% if n.id == pick.id %} sel{% else %} far{% endif %}" data-id="{{ n.id }}" tabindex="-1">{{ n.title | before(":") }}</a>{% endfor %}
+{% endif %}</div>

@@ -220,6 +220,11 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         ));
     }
     let view = graph::GraphView::new(&ctx);
+    let part = view.part(&ctx);
+    files.push(page(
+        "index.html".to_owned(),
+        graph::home_page(&view, &part, &ctx, theme)?,
+    ));
     files.push(page(
         "graph/index.html".to_owned(),
         graph::graph_page(&view, &ctx, theme)?,
@@ -233,7 +238,7 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         bytes: bytes.clone(),
     }));
     // The theme's generated files, from the graph's ids and numbers only.
-    let data = view.generated_value();
+    let data = view.generated_value(&part);
     for name in &theme.generated {
         let text = theme
             .env

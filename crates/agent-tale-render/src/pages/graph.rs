@@ -9,13 +9,17 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use agent_tale_core::json::Json;
 use agent_tale_core::layout::{Point, lay_out};
 use minijinja::Value;
 use minijinja::context;
 
-use super::{Context, Published, TALES_HREF, maybe, site_value, summary};
+use super::{
+    AUTHORS_HREF, Context, Published, TALES_HREF, TOPICS_HREF, maybe, newest_first, site_value,
+    summary, topics_value,
+};
 use crate::theme::{Error, Theme};
 
 /// The graph page's address.
@@ -246,7 +250,7 @@ impl<'a> GraphView<'a> {
     /// text anyone wrote. `graph.nodes`: each tale on the disc, with `id`, `x`, `y`, `angle`,
     /// `links`. `graph.links`: `id`, `from`, `to` (tale ids), `both`, and the ends' `x1`, `y1`,
     /// `x2`, `y2`.
-    pub(super) fn generated_value(&self) -> Value {
+    pub(super) fn generated_value(&self, part: &Arc<GraphPart>) -> Value {
         let nodes: Vec<Value> = self
             .nodes
             .iter()
@@ -263,7 +267,29 @@ impl<'a> GraphView<'a> {
             .enumerate()
             .map(|(i, l)| self.link_value(i, l))
             .collect();
-        context! { graph => context! { nodes => nodes, links => links } }
+        context! {
+            graph => context! { nodes => nodes, links => links },
+            graph_part => part.function(false),
+        }
+    }
+
+    /// The linked tales, most linked first, each as the graph page has it (with `links`, its
+    /// number of links). For "Most connected".
+    pub(super) fn connected(&self, ctx: &Context) -> Vec<Value> {
+        (0..self.nodes.len())
+            .filter(|&i| self.nodes[i].links > 0)
+            .map(|i| self.node_value(i, ctx))
+            .collect()
+    }
+
+    /// An owned copy of the graph, from which a template can ask for a part of it.
+    pub(super) fn part(&self, ctx: &Context) -> Arc<GraphPart> {
+        Arc::new(GraphPart {
+            nodes: (0..self.nodes.len())
+                .map(|i| (self.node_value(i, ctx), self.nodes[i].links))
+                .collect(),
+            links: self.links.iter().map(|l| (l.from, l.to, l.both)).collect(),
+        })
     }
 
     /// `/graph.json`: `pick` (the tale picked first), `nodes` and `links`.
@@ -356,4 +382,143 @@ pub(super) fn graph_page(view: &GraphView, ctx: &Context, theme: &Theme) -> Resu
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
     };
     Ok(theme.env.get_template("graph.html")?.render(page)?)
+}
+
+/// The graph, owned, for `graph_part(linked, unlinked)`: a part of it for a page that has room
+/// for only so much, such as a hero.
+///
+/// The part is the most linked tales up to `linked` (ids as on the whole graph), the links among
+/// them, laid out by the same layout; and the unlinked tales, newest first, up to `unlinked`.
+/// When every linked tale fits, it is the whole linked graph, with the graph page's places. In a
+/// page: `pick` (the most linked tale, else the newest), `linked` and `tray` (as the graph
+/// page's nodes, with `neighbours`, `links_to` and `linked_from` kept to the tales shown),
+/// `by_id`, `links`. In a generated file: `nodes` (`id`, `x`, `y`, `angle`, `links`) and
+/// `links`, ids and numbers only.
+pub(super) struct GraphPart {
+    /// Each tale's value and number of links, most linked first.
+    nodes: Vec<(Value, usize)>,
+    /// Each pair once: from, to, both ways.
+    links: Vec<(usize, usize, bool)>,
+}
+
+impl GraphPart {
+    fn function(self: &Arc<Self>, with_text: bool) -> Value {
+        let part = Arc::clone(self);
+        Value::from_function(move |linked: usize, unlinked: usize| {
+            part.value(linked, unlinked, with_text)
+        })
+    }
+
+    fn value(&self, linked: usize, unlinked: usize, with_text: bool) -> Value {
+        let all_linked = self.nodes.iter().take_while(|(_, n)| *n > 0).count();
+        let shown = all_linked.min(linked);
+        // The unlinked tales come after the linked ones, newest first: their order already.
+        let tray: Vec<usize> = (all_linked..self.nodes.len()).take(unlinked).collect();
+        let links: Vec<(usize, &(usize, usize, bool))> = self
+            .links
+            .iter()
+            .enumerate()
+            .filter(|(_, (a, b, _))| *a < shown && *b < shown)
+            .collect();
+        let edges: Vec<(usize, usize)> = links.iter().map(|(_, l)| (l.0, l.1)).collect();
+        let at = lay_out(shown, &edges);
+        let link_values: Vec<Value> = links
+            .iter()
+            .map(|&(i, &(from, to, both))| {
+                let (a, b) = (at[from], at[to]);
+                context! {
+                    id => link_id(i), from => tale_id(from), to => tale_id(to), both => both,
+                    x1 => a.x, y1 => a.y, x2 => b.x, y2 => b.y,
+                }
+            })
+            .collect();
+        if !with_text {
+            let nodes: Vec<Value> = at
+                .iter()
+                .enumerate()
+                .map(|(i, q)| {
+                    context! { id => tale_id(i), x => q.x, y => q.y, angle => q.angle(), links => self.nodes[i].1 }
+                })
+                .collect();
+            return context! { nodes => nodes, links => link_values };
+        }
+        let ways = |i: usize| {
+            let (mut to, mut from) = (Vec::new(), Vec::new());
+            for &(_, &(a, b, both)) in &links {
+                if a == i || (both && b == i) {
+                    to.push(if a == i { b } else { a });
+                }
+                if b == i || (both && a == i) {
+                    from.push(if b == i { a } else { b });
+                }
+            }
+            to.sort_unstable();
+            from.sort_unstable();
+            let mut around: Vec<usize> = to.iter().chain(&from).copied().collect();
+            around.sort_unstable();
+            around.dedup();
+            (to, from, around)
+        };
+        let shown_nodes: Vec<Value> = (0..shown)
+            .map(|i| {
+                let (to, from, around) = ways(i);
+                context! {
+                    x => at[i].x, y => at[i].y, angle => at[i].angle(),
+                    links_to => ids(&to), linked_from => ids(&from), neighbours => ids(&around),
+                    ..self.nodes[i].0.clone()
+                }
+            })
+            .collect();
+        let tray_nodes: Vec<Value> = tray.iter().map(|&i| self.nodes[i].0.clone()).collect();
+        let by_id: BTreeMap<String, Value> = (0..shown)
+            .map(|i| (tale_id(i), shown_nodes[i].clone()))
+            .chain(
+                tray.iter()
+                    .zip(&tray_nodes)
+                    .map(|(&i, v)| (tale_id(i), v.clone())),
+            )
+            .collect();
+        let pick = shown_nodes.first().or_else(|| tray_nodes.first()).cloned();
+        context! {
+            pick => maybe(pick),
+            linked => shown_nodes,
+            tray => tray_nodes,
+            by_id => by_id,
+            links => link_values,
+        }
+    }
+}
+
+/// `/`, the home page. It gets `home`: `tales` (every tale, newest first, as a list shows it),
+/// `newest` (the first of them), `connected` (the linked tales, most linked first, each with
+/// `links`), `graph_part` (see [`GraphPart`]) and `json` (the graph's address); and `topics`
+/// (as the list page has them: `row` is two or more tales, most first), `all_tales`, `authors`
+/// and `graph` (addresses).
+pub(super) fn home_page(
+    view: &GraphView,
+    part: &Arc<GraphPart>,
+    ctx: &Context,
+    theme: &Theme,
+) -> Result<String, Error> {
+    let tales: Vec<Value> = newest_first(ctx.published.keys().copied(), ctx)
+        .iter()
+        .map(|p| summary(p, ctx))
+        .collect();
+    let page = context! {
+        site => site_value(ctx.site, "/"),
+        readout => ctx.readout.clone(),
+        page => context! { path => "/", canonical => format!("{}/", ctx.site.url) },
+        home => context! {
+            newest => maybe(tales.first().cloned()),
+            tales => tales,
+            connected => view.connected(ctx),
+            graph_part => part.function(true),
+            json => GRAPH_JSON_HREF,
+        },
+        topics => context! { href => TOPICS_HREF, ..topics_value(ctx) },
+        all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
+        authors => context! { href => AUTHORS_HREF },
+        graph => context! { href => GRAPH_HREF },
+    };
+    Ok(theme.env.get_template("home.html")?.render(page)?)
 }
