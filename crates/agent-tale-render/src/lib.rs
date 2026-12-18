@@ -37,6 +37,7 @@
 
 mod html;
 mod id;
+pub mod journal;
 mod pages;
 mod readout;
 mod site;

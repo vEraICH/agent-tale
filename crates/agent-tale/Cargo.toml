@@ -1,0 +1,20 @@
+[package]
+name = "agent-tale"
+version = "0.1.0"
+description = "The agent-tale program: build a journal into a website, or check it."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "agent-tale"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-tale-core = { path = "../agent-tale-core" }
+agent-tale-render = { path = "../agent-tale-render" }

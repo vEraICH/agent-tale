@@ -10,7 +10,7 @@
 //!
 //! The engine holds no theme of its own. A journal's own template folder can replace a theme's
 //! templates by name. Nothing is read from outside the folders given: a file that leads out of
-//! its folder, by a link, is refused.
+//! its folder, by a link, is not read, and the theme lists it ([`Theme::skipped`]).
 
 use std::fmt;
 use std::fs;
@@ -44,6 +44,8 @@ pub struct Theme {
     pub(crate) assets: Vec<(String, Vec<u8>)>,
     /// Each generated file's name under `generated/`; its template is `generated/<name>`.
     pub(crate) generated: Vec<String>,
+    /// Files not read because they lead outside the theme's folder (links), by their path in it.
+    pub(crate) skipped: Vec<String>,
 }
 
 impl Theme {
@@ -62,6 +64,7 @@ impl Theme {
     pub fn load(dir: &Path) -> Result<Self, Error> {
         let root = real(dir)?;
         let mut env = new_environment();
+        let mut skipped = Vec::new();
         let templates = root.join("templates");
         if !templates.is_dir() {
             return Err(Error(format!(
@@ -69,14 +72,14 @@ impl Theme {
                 dir.display()
             )));
         }
-        for (name, path) in files_inside(&templates)? {
+        for (name, path) in files_inside(&templates, "templates/", &mut skipped)? {
             let source = read_text(&path)?;
             env.add_template_owned(name, source)?;
         }
         let mut generated = Vec::new();
         let generated_dir = root.join("generated");
         if generated_dir.is_dir() {
-            for (name, path) in files_inside(&generated_dir)? {
+            for (name, path) in files_inside(&generated_dir, "generated/", &mut skipped)? {
                 if name.split('/').any(|part| part.starts_with('.')) {
                     continue;
                 }
@@ -89,7 +92,7 @@ impl Theme {
         let mut assets = Vec::new();
         let assets_dir = root.join("assets");
         if assets_dir.is_dir() {
-            for (name, path) in files_inside(&assets_dir)? {
+            for (name, path) in files_inside(&assets_dir, "assets/", &mut skipped)? {
                 if name.split('/').any(|part| part.starts_with('.')) {
                     continue;
                 }
@@ -110,6 +113,7 @@ impl Theme {
             env,
             assets,
             generated,
+            skipped,
         })
     }
 
@@ -117,7 +121,7 @@ impl Theme {
     /// (or added, for a template to include). How a journal's owner restyles a theme.
     pub fn with_overrides(mut self, dir: &Path) -> Result<Self, Error> {
         let root = real(dir)?;
-        for (name, path) in files_inside(&root)? {
+        for (name, path) in files_inside(&root, "", &mut self.skipped)? {
             let source = read_text(&path)?;
             self.env.add_template_owned(name, source)?;
         }
@@ -133,6 +137,12 @@ impl Theme {
             .collect();
         names.sort();
         names
+    }
+
+    /// The files not read because they lead outside the theme's folder (links), by their path in
+    /// it.
+    pub fn skipped(&self) -> &[String] {
+        &self.skipped
     }
 
     /// The generated files' paths in the site, sorted.
@@ -302,42 +312,27 @@ fn read_text(path: &Path) -> Result<String, Error> {
     fs::read_to_string(path).map_err(|e| Error(format!("{}: {e}", path.display())))
 }
 
-/// Every file under `root` (itself real), by its path from `root` with `/`, sorted. A file or
-/// folder that leads outside `root` (a link) is refused.
-fn files_inside(root: &Path) -> Result<Vec<(String, PathBuf)>, Error> {
-    let root = real(root)?;
-    let mut found = Vec::new();
-    walk(&root, &root, &mut found)?;
-    found.sort();
-    Ok(found)
-}
-
-fn walk(root: &Path, dir: &Path, found: &mut Vec<(String, PathBuf)>) -> Result<(), Error> {
-    let entries = fs::read_dir(dir).map_err(|e| Error(format!("{}: {e}", dir.display())))?;
-    for entry in entries {
-        let entry = entry.map_err(|e| Error(format!("{}: {e}", dir.display())))?;
-        let path = real(&entry.path())?;
-        let relative = entry
-            .path()
-            .strip_prefix(root)
-            .map(Path::to_path_buf)
-            .unwrap_or_default();
-        if !path.starts_with(root) {
-            return Err(Error(format!(
-                "{}: leads outside its folder ({}), so it is refused",
-                entry.path().display(),
-                path.display()
-            )));
-        }
-        if path.is_dir() {
-            walk(root, &entry.path(), found)?;
-        } else {
-            let name: Vec<String> = relative
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            found.push((name.join("/"), path));
-        }
-    }
-    Ok(())
+/// Every file under `root`, by its path from `root` with `/`, sorted. A file or folder that
+/// leads outside `root` (a link) is not read: its path, with `prefix` before it, goes into
+/// `skipped`.
+fn files_inside(
+    root: &Path,
+    prefix: &str,
+    skipped: &mut Vec<String>,
+) -> Result<Vec<(String, PathBuf)>, Error> {
+    let real_root = real(root)?;
+    let found = agent_tale_core::find_files_inside(root, &real_root, None);
+    let name = |path: &Path| -> String {
+        let relative = path.strip_prefix(root).unwrap_or(path);
+        let parts: Vec<String> = relative
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        parts.join("/")
+    };
+    skipped.extend(found.skipped.iter().map(|p| format!("{prefix}{}", name(p))));
+    let mut files: Vec<(String, PathBuf)> =
+        found.files.iter().map(|p| (name(p), p.clone())).collect();
+    files.sort();
+    Ok(files)
 }

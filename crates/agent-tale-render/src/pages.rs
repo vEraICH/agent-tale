@@ -331,7 +331,9 @@ fn link_count(slug: &str, ctx: &Context) -> usize {
 
 /// What a page's head gets as `page`: `path`; with the site's address, `canonical` (a tale's
 /// own `canonical:` if it has one) and `share` (`kind` "article" or "website", `title`,
-/// `description`, `url`, `site_name`, and for a tale `published_time` and `author`); `feed`
+/// `description`, `url`, `site_name`, `card` ("summary", or "summary_large_image" with a
+/// share picture), `image` and `image_alt` when the journal has a share picture, and for a tale
+/// `published_time` and `author`); `feed`
 /// (the feed's address) when there is a feed; and for a tale `description` and `markdown` (its
 /// markdown copy). `title` names a page that is not a tale (a topic, an author, a series); the
 /// journal's name otherwise.
@@ -342,6 +344,16 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
             .unwrap_or_else(|| format!("{}{path}", site.url))
     });
     let description = tale.and_then(|p| p.fm.description.clone());
+    let image = site
+        .share_image
+        .as_ref()
+        .filter(|_| ctx.has_url)
+        .map(|path| format!("{}{path}", site.url));
+    let card = if image.is_some() {
+        "summary_large_image"
+    } else {
+        "summary"
+    };
     let share = canonical.as_ref().map(|address| {
         let about = description
             .clone()
@@ -355,6 +367,9 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
                 site_name => site.title.clone(),
                 published_time => p.fm.date.to_string(),
                 author => maybe(author_shown(p.fm, ctx).map(|(name, _)| name)),
+                image => maybe(image.clone()),
+                image_alt => maybe(site.share_image_alt.clone()),
+                card => card,
             },
             None => context! {
                 kind => "website",
@@ -362,6 +377,9 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
                 description => maybe(about),
                 url => address.clone(),
                 site_name => site.title.clone(),
+                image => maybe(image.clone()),
+                image_alt => maybe(site.share_image_alt.clone()),
+                card => card,
             },
         }
     });

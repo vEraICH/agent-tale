@@ -1,5 +1,5 @@
-//! The line between engine and journal (decision D12): nothing under `crates/` may carry a
-//! journal's name, words or pictures, or name its theme. Only the files listed in `EXCEPTIONS`
+//! The line between engine and journal (decision D12): nothing under `crates/`, the program
+//! (`crates/agent-tale`) included, may carry a journal's name, words or pictures, or name its theme. Only the files listed in `EXCEPTIONS`
 //! may, each with its reason.
 
 use std::fs;
@@ -23,8 +23,8 @@ const EXCEPTIONS: [(&str, &str); 3] = [
         "Front desk's own tests, with VRA Lab's tales; they leave with the theme",
     ),
     (
-        "crates/agent-tale-render/examples/preview.rs",
-        "VRA Lab's settings for the preview, in one named function",
+        "crates/agent-tale/tests/vra_lab.rs",
+        "VRA Lab built by the real program from its own settings; it leaves with the theme",
     ),
     (
         "crates/agent-tale-render/tests/the_line.rs",

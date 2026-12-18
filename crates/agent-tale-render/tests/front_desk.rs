@@ -39,6 +39,8 @@ fn site(build: Option<&str>) -> Site {
         }],
         licence: "Tales © 2026 their authors, CC BY 4.0 · Code MIT".into(),
         build: build.map(str::to_owned),
+        share_image: None,
+        share_image_alt: None,
         extra: [("sathana".to_owned(), "#sathana".to_owned())].into(),
     }
 }

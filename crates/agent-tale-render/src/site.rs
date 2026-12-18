@@ -46,6 +46,11 @@ pub struct Site {
     pub licence: String,
     /// A label for this build, for the theme to show if it wants. `None` when there is none.
     pub build: Option<String>,
+    /// The journal's share picture: its address inside the site (`/share.png`). With the site's
+    /// address, every page but the not-found page names it in its share tags.
+    pub share_image: Option<String>,
+    /// What the share picture shows, in words.
+    pub share_image_alt: Option<String>,
     /// The journal's own values, by name, for its theme to read as `site.extra.<name>`. The
     /// engine gives them as they are and knows nothing of what they mean.
     pub extra: BTreeMap<String, String>,

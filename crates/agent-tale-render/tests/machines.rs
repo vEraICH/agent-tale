@@ -23,6 +23,8 @@ fn site(url: &str) -> Site {
         footer_groups: Vec::new(),
         licence: "All rights reserved".into(),
         build: None,
+        share_image: None,
+        share_image_alt: None,
         extra: BTreeMap::new(),
     }
 }
