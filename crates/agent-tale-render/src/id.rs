@@ -4,12 +4,13 @@ use std::collections::HashSet;
 
 /// The `id` for a heading with this text: lowercase; letters, digits and marks of any language
 /// kept (so Thai keeps its vowels and tone marks), and `-` and `_`; each space a `-`; everything
-/// else dropped. Nothing left gives `section`.
+/// else dropped; then hyphens trimmed from both ends. Nothing left gives `section`.
 ///
 /// ```
 /// use agent_tale_render::heading_id;
 /// assert_eq!(heading_id("Why we built it!"), "why-we-built-it");
 /// assert_eq!(heading_id("ภาษาไทย ที่นี่"), "ภาษาไทย-ที่นี่");
+/// assert_eq!(heading_id("🌱 Growing 🌱"), "growing");
 /// assert_eq!(heading_id("🌱"), "section");
 /// ```
 pub fn heading_id(text: &str) -> String {
@@ -27,10 +28,11 @@ pub fn heading_id(text: &str) -> String {
             }
         })
         .collect();
+    let id = id.trim_matches('-');
     if id.is_empty() {
         "section".to_owned()
     } else {
-        id
+        id.to_owned()
     }
 }
 

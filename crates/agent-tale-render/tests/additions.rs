@@ -113,8 +113,8 @@ fn two_headings_with_the_same_text_get_different_ids() {
 #[test]
 fn a_thai_heading_keeps_its_letters_and_marks() {
     let page = page("## ภาษาไทย ที่นี่ 🌱", Options::default());
-    assert_eq!(page.headings[0].id, "ภาษาไทย-ที่นี่-");
-    assert_eq!(page.html, "<h2 id=\"ภาษาไทย-ที่นี่-\">ภาษาไทย ที่นี่ 🌱</h2>");
+    assert_eq!(page.headings[0].id, "ภาษาไทย-ที่นี่");
+    assert_eq!(page.html, "<h2 id=\"ภาษาไทย-ที่นี่\">ภาษาไทย ที่นี่ 🌱</h2>");
 }
 
 #[test]
@@ -145,6 +145,15 @@ fn the_headings_are_returned_with_level_id_and_plain_text() {
             },
         ]
     );
+}
+
+#[test]
+fn hyphens_are_trimmed_from_both_ends() {
+    assert_eq!(heading_id("🌱 Growing things 🌱"), "growing-things");
+    assert_eq!(heading_id(" - Dash - "), "dash");
+    assert_eq!(heading_id("--"), "section");
+    // Only the ends: inside, hyphens stay as written.
+    assert_eq!(heading_id("a -- b"), "a----b");
 }
 
 #[test]
