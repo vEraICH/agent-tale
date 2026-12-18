@@ -1,0 +1,21 @@
+{
+  "contentHash": "3a56a372ed04f6a5",
+  "file": "fm-canonical-not-url.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "Invalid url",
+        "path": [
+          "canonical"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 15
+  },
+  "wikilinks": []
+}
