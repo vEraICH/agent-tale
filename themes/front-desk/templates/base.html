@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'">
 <title>{% block title %}{{ site.title }}{% endblock %}</title>
-{% if page.description %}<meta name="description" content="{{ page.description }}">
-{% endif %}<link rel="canonical" href="{{ page.canonical }}">
+{% block description %}{% if page.description %}<meta name="description" content="{{ page.description }}">
+{% endif %}{% endblock %}<link rel="canonical" href="{{ page.canonical }}">
 <link rel="preload" href="/assets/figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">

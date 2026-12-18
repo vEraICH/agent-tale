@@ -137,6 +137,7 @@ fn new_environment() -> Environment<'static> {
         minijinja::escape_formatter(out, state, value)
     });
     env.add_filter("date", date_filter);
+    env.add_filter("before", before_filter);
     env
 }
 
@@ -146,6 +147,7 @@ fn new_environment() -> Environment<'static> {
 /// |---|---|
 /// | `day` | `4 Apr 2026` |
 /// | `month` | `Apr 2026` |
+/// | `month_full` | `April 2026` |
 /// | `year` | `2026` |
 /// | `ymd` | `2026-04-04` |
 /// | `iso` | `2026-04-04T00:00:00.000Z` |
@@ -157,10 +159,36 @@ fn date_filter(value: String, pattern: String) -> Result<String, minijinja::Erro
     let date = Date::parse(&value).ok_or_else(|| bad(format!("date: not a date: {value:?}")))?;
     format_date(date, &pattern).ok_or_else(|| {
         bad(format!(
-            "date: unknown pattern {pattern:?} (use day, month, year, ymd or iso)"
+            "date: unknown pattern {pattern:?} (use day, month, month_full, year, ymd or iso)"
         ))
     })
 }
+
+/// `{{ title | before(":") }}`: the text up to the first `separator`, without the spaces around
+/// it; the whole text when the separator isn't there (or nothing comes before it).
+fn before_filter(value: String, separator: String) -> String {
+    match value.split_once(separator.as_str()) {
+        Some((head, _)) if !separator.is_empty() && !head.trim().is_empty() => {
+            head.trim().to_owned()
+        }
+        _ => value,
+    }
+}
+
+const FULL_MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -174,9 +202,15 @@ pub fn format_date(date: Date, pattern: &str) -> Option<String> {
         .and_then(|m| MONTHS.get(m))
         .copied()
         .unwrap_or("?");
+    let full = usize::try_from(month - 1)
+        .ok()
+        .and_then(|m| FULL_MONTHS.get(m))
+        .copied()
+        .unwrap_or("?");
     Some(match pattern {
         "day" => format!("{day} {name} {year}"),
         "month" => format!("{name} {year}"),
+        "month_full" => format!("{full} {year}"),
         "year" => year.to_string(),
         "ymd" => format!("{year:04}-{month:02}-{day:02}"),
         "iso" => date.to_string(),

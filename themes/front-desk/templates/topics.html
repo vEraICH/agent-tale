@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Topics — {{ site.title }}{% endblock %}
+{% block description %}<meta name="description" content="An index of {{ topics.count }} topic{% if topics.count != 1 %}s{% endif %} across {{ all_tales.count }} tale{% if all_tales.count != 1 %}s{% endif %}.">
+{% endblock %}
+{% block main %}
+<section class="shell lhead">
+<a class="back tale-link" href="{{ all_tales.href }}"><span class="arrow-back" aria-hidden="true">←</span> All tales</a>
+<h1 class="th1">Topics</h1>
+<p class="tdesc">An index of {{ topics.count }} topic{% if topics.count != 1 %}s{% endif %} across {{ all_tales.count }} tale{% if all_tales.count != 1 %}s{% endif %}.</p>
+</section>
+<div class="shell tindex">
+<nav class="az" aria-label="Jump to a letter">{% for l in topics.letters %}{% if l.has %}<a class="azl" href="#{{ l.id }}">{{ l.letter }}</a>{% else %}<span class="azl off" aria-hidden="true">{{ l.letter }}</span>{% endif %}{% endfor %}{% if topics.others %}<a class="azl" href="#letter-other" aria-label="Other">#</a>{% endif %}</nav>
+<div class="icols">{% for g in topics.groups %}<section class="ig" id="{{ g.id }}" aria-labelledby="{{ g.id }}-title">
+<h2 class="il" id="{{ g.id }}-title">{% if g.letter %}{{ g.letter }}{% else %}#{% endif %}</h2>
+{% for t in g.topics %}<a class="ie{% if t.count > 1 %} many{% endif %} tale-link" href="{{ t.href }}"><span class="tt">{{ t.name }}</span><span class="lead" aria-hidden="true"></span><span class="pn">{{ t.count }}</span></a>
+{% endfor %}</section>
+{% endfor %}</div>
+<p class="inote">The number is how many tales carry the topic. Bold marks a topic with more than one.</p>
+</div>
+{% endblock %}

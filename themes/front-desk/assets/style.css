@@ -1356,3 +1356,347 @@ img {
     font-size: 14px;
   }
 }
+
+/* ─── List pages: all tales, one topic (source/List.dc.html) ─── */
+
+.lhead {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-block: 56px 28px;
+}
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.frow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+}
+.fp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fp small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.fp.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.fp.on small {
+  color: var(--bg);
+  opacity: 0.75;
+}
+.fp-all {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--ink);
+}
+.fp-all small {
+  color: var(--ink);
+}
+a.fp:hover {
+  border-color: var(--accent);
+}
+/* A topic's own pill, repeated at the end on phones when it is one of the desktop-only ones. */
+.fpp {
+  display: none;
+}
+
+.lpage {
+  display: flex;
+  gap: 64px;
+  align-items: flex-start;
+  padding-block: 16px 72px;
+}
+.lmain {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 760px;
+}
+.lgroup + .lgroup {
+  margin-top: 40px;
+}
+.lgroup-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding-bottom: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.lgroup-count {
+  font-weight: 600;
+  color: var(--text2);
+}
+.lrow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 0;
+  border-top: 2px solid var(--border);
+}
+.lrow .lt {
+  font-size: 26px;
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lmeta {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.lseries {
+  color: var(--ink);
+}
+.ld {
+  max-width: 640px;
+  color: var(--text2);
+}
+
+.lrail {
+  flex: 0 0 300px;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+.side-authors a {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.side-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  object-fit: cover;
+}
+.side-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.related-group a.side-more,
+.side-follow a {
+  flex-direction: row;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+}
+.related-group a.side-more {
+  font-weight: 700;
+  color: var(--ink);
+}
+.side-follow a .tt {
+  font-weight: 600;
+}
+
+/* ─── The topics index (source/Topics.dc.html) ─── */
+
+.tindex {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding-block: 8px 72px;
+}
+.az {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+}
+.azl {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+a.azl:hover {
+  background: var(--surface);
+}
+.azl.off {
+  color: var(--text2);
+  opacity: 0.4;
+  font-weight: 500;
+}
+.icols {
+  columns: 3;
+  column-gap: 64px;
+  max-width: 1040px;
+}
+.ig {
+  break-inside: avoid;
+  padding-bottom: 28px;
+  scroll-margin-top: 24px;
+}
+.il {
+  margin: 0 0 4px;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+.ie {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 38px;
+  padding-top: 9px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.ie.many {
+  font-weight: 700;
+}
+.ie .lead {
+  flex: 1;
+  min-width: 24px;
+  border-bottom: 2px dotted color-mix(in oklab, var(--text2) 45%, var(--bg));
+  transform: translateY(-4px);
+}
+.ie .pn {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+  font-variant-numeric: tabular-nums;
+}
+.ie.many .pn {
+  color: var(--text);
+}
+.inote {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text2);
+}
+
+@media (max-width: 980px) {
+  .lpage {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 48px;
+  }
+  .lmain {
+    flex: none;
+  }
+  .lrail {
+    position: static;
+    flex: none;
+    max-width: 720px;
+  }
+  .icols {
+    columns: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .lhead {
+    padding-block: 28px 16px;
+    gap: 14px;
+  }
+  /* On phones the row scrolls sideways inside itself; the page never does. */
+  .frow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: calc(-1 * var(--shell-pad));
+    padding: 0 var(--shell-pad) 6px;
+    scrollbar-width: none;
+  }
+  .frow::-webkit-scrollbar {
+    display: none;
+  }
+  .fp {
+    font-size: 15px;
+  }
+  .fpd {
+    display: none;
+  }
+  .fpp {
+    display: inline-flex;
+  }
+  .lpage {
+    gap: 40px;
+    padding-top: 8px;
+  }
+  .lrow {
+    padding: 18px 0;
+  }
+  .lrow .lt {
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .lmeta {
+    font-size: 14px;
+  }
+  .ld {
+    font-size: 15px;
+  }
+  .lgroup + .lgroup {
+    margin-top: 28px;
+  }
+  .icols {
+    columns: 1;
+  }
+  .az {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 0;
+  }
+  .azl {
+    width: auto;
+    height: 44px;
+  }
+  .ie {
+    min-height: 44px;
+    padding-top: 11px;
+    font-size: 16px;
+  }
+  .il {
+    font-size: 24px;
+  }
+  .ig {
+    padding-bottom: 20px;
+  }
+}

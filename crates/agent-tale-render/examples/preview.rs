@@ -16,7 +16,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use agent_tale_core::{Authors, Graph, read_authors, read_tales};
-use agent_tale_render::{Link, LinkGroup, Site, Theme, build_tale_pages};
+use agent_tale_render::{Link, LinkGroup, Site, Theme, build_pages};
 
 const USAGE: &str = "usage: preview <content folder> <output folder> [public folder] --theme <theme folder> [--authors <authors folder>]";
 
@@ -101,7 +101,7 @@ fn run(
     }
     let settings = vra_lab_settings(newest.as_deref());
     let built =
-        build_tale_pages(&tales, &graph, &authors, &settings, theme).map_err(|e| e.to_string())?;
+        build_pages(&tales, &graph, &authors, &settings, theme).map_err(|e| e.to_string())?;
     for warning in &built.warnings {
         eprintln!("warning: {warning}");
     }

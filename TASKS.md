@@ -24,8 +24,9 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03a | A tale's body as HTML: `crates/agent-tale-render` | Tim | completed | rust-02b | `docs/architecture-to-be.md` ("Building blocks") | PR #26. Plain mode matches the `markdown` crate's own HTML byte for byte on every tale and snippet. No templates, no CSS |
 | rust-03b | Templates, styles and the tale page | Tim | completed | rust-03a | `docs/design/front-desk/pages.md` | PR #27. The shell (ported from PR #21) and the tale page, with `minijinja`. Preview: `cargo run -p agent-tale-render --example preview` |
 | rust-03c | The line between engine and journal: Front desk leaves the engine for `themes/front-desk/`; authors (`authors/`) and the author row | Tim | completed | rust-03b | `docs/architecture-to-be.md` (D12–D14) | PR #29. The built pages are unchanged by the move (`diff -r` empty). VRA Lab's authors are in `sites/vra-lab/authors/` |
-| rust-03d | The rest of the tale page: phone index bar, neighbours graph, series line | Tim | review | rust-03c | `docs/design/front-desk/pages.md` ("Tale page") | Plus the model line from the tale's own `model` (D15) |
-| rust-03e | The list page and the topics pages | Tim | pending | rust-03d | `docs/design/front-desk/pages.md` | |
+| rust-03d | The rest of the tale page: phone index bar, neighbours graph, series line | Tim | completed | rust-03c | `docs/design/front-desk/pages.md` ("Tale page") | PR #30. Plus the model line from the tale's own `model` (D15) |
+| rust-03e | The list page and the topics pages | Tim | review | rust-03d | `docs/design/front-desk/pages.md` | `/tales/`, `/topics/`, `/topics/<slug>/`; topics merged by slug |
+| rust-03f | The authors pages and the series pages | Tim | pending | rust-03e | `docs/design/front-desk/pages.md` | |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |

@@ -24,6 +24,7 @@ mod matter;
 mod reading_time;
 mod series;
 mod tale;
+mod topics;
 mod traverse;
 mod wikilinks;
 
@@ -39,5 +40,6 @@ pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
 pub use tale::{
     Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
 };
+pub use topics::{Topic, TopicMerge, TopicSet};
 pub use traverse::{GraphStats, RELATED_LIMIT};
 pub use wikilinks::{Segment, WikilinkData, parse_wikilink, split_text};
