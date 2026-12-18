@@ -39,9 +39,11 @@ pub use author::{
 };
 pub use date::Date;
 pub use files::{AuthorsRead, Found, find_files_inside, read_authors_inside, read_tales_inside};
-pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
+pub use frontmatter::{
+    Answers, Frontmatter, FrontmatterError, Issue, PathSegment, Revision, RevisionKind, TaleType,
+};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
-pub use id::heading_id;
+pub use id::{heading_id, slug_from_title};
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
 pub use secrets::{Secret, find_secrets};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};

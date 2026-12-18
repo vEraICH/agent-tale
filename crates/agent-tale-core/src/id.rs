@@ -12,6 +12,20 @@
 /// assert_eq!(heading_id("🌱"), "section");
 /// ```
 pub fn heading_id(text: &str) -> String {
+    slug_from_title(text).unwrap_or_else(|| "section".to_owned())
+}
+
+/// A slug made from a title by the same rule as [`heading_id`], or `None` when nothing is left
+/// (a title of only punctuation or emoji). Only letters, digits, marks, `-` and `_` survive, so a
+/// slug never holds `/`, `\` or `.`.
+///
+/// ```
+/// use agent_tale_core::slug_from_title;
+/// assert_eq!(slug_from_title("Hello, World!").as_deref(), Some("hello-world"));
+/// assert_eq!(slug_from_title("../../etc/passwd").as_deref(), Some("etcpasswd"));
+/// assert_eq!(slug_from_title("!!!"), None);
+/// ```
+pub fn slug_from_title(text: &str) -> Option<String> {
     let id: String = text
         .chars()
         .flat_map(char::to_lowercase)
@@ -27,9 +41,5 @@ pub fn heading_id(text: &str) -> String {
         })
         .collect();
     let id = id.trim_matches('-');
-    if id.is_empty() {
-        "section".to_owned()
-    } else {
-        id.to_owned()
-    }
+    (!id.is_empty()).then(|| id.to_owned())
 }
