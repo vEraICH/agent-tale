@@ -9,10 +9,13 @@
 //!   tale's `wikilinks`. (Node made an edge, so such a tale was never an orphan.)
 //! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
 //!   last (JavaScript's `Map.set`). Kept from the Node core.
-//! - Two links to one tale are two edges, counted twice in every degree.
+//! - Several links from one tale to another make one edge, with the first link's text as its
+//!   context. A degree counts tales, not links: out-degree is the number of other tales linked
+//!   to (existing or not), in-degree the number of tales linking in. Every link is still in the
+//!   tale's `wikilinks`. (Node made an edge per link and counted each.)
 //! - Each broken link is its own error, even to the same missing tale.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 
@@ -106,6 +109,10 @@ impl Graph {
         let mut by_slug = HashMap::new();
         let mut edges = Vec::new();
         let mut errors = Vec::new();
+        // (source, target) of every edge made.
+        let mut pairs: HashSet<(String, String)> = HashSet::new();
+        // (source, target) of every link to another tale, in order: for the broken-link errors.
+        let mut mentions: Vec<(String, String)> = Vec::new();
 
         for tale in tales {
             let error = |kind, message| BuildError {
@@ -154,7 +161,11 @@ impl Graph {
                 }
             };
             let links: Vec<_> = links.iter().filter(|l| l.slug != tale.slug).collect();
-            node.out_degree = links.len();
+            node.out_degree = links
+                .iter()
+                .map(|l| l.slug.as_str())
+                .collect::<HashSet<_>>()
+                .len();
             match by_slug.get(&tale.slug) {
                 Some(&i) => nodes[i] = node,
                 None => {
@@ -162,12 +173,17 @@ impl Graph {
                     nodes.push(node);
                 }
             }
-            edges.extend(links.iter().map(|link| GraphEdge {
-                source: tale.slug.clone(),
-                target: link.slug.clone(),
-                link_type: LinkType::Wikilink,
-                context: link.raw.clone(),
-            }));
+            for link in links {
+                mentions.push((tale.slug.clone(), link.slug.clone()));
+                if pairs.insert((tale.slug.clone(), link.slug.clone())) {
+                    edges.push(GraphEdge {
+                        source: tale.slug.clone(),
+                        target: link.slug.clone(),
+                        link_type: LinkType::Wikilink,
+                        context: link.raw.clone(),
+                    });
+                }
+            }
         }
 
         for edge in &edges {
@@ -175,18 +191,15 @@ impl Graph {
                 nodes[i].in_degree += 1;
             }
         }
-        for edge in &edges {
-            if !by_slug.contains_key(&edge.target) {
+        for (source, target) in &mentions {
+            if !by_slug.contains_key(target) {
                 errors.push(BuildError {
                     file: by_slug
-                        .get(&edge.source)
-                        .map_or_else(|| edge.source.clone(), |&i| nodes[i].file_path.clone()),
-                    slug: edge.source.clone(),
+                        .get(source)
+                        .map_or_else(|| source.clone(), |&i| nodes[i].file_path.clone()),
+                    slug: source.clone(),
                     kind: ErrorKind::BrokenLink,
-                    message: format!(
-                        "Broken wikilink: [[{}]] — target does not exist",
-                        edge.target
-                    ),
+                    message: format!("Broken wikilink: [[{target}]] — target does not exist"),
                 });
             }
         }

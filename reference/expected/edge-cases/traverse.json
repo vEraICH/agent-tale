@@ -94,7 +94,6 @@
         "wikilink-broken",
         "wikilink-collection",
         "wikilink-duplicate",
-        "wikilink-duplicate",
         "wikilink-empty",
         "wikilink-fenced-code",
         "wikilink-heading",
@@ -214,7 +213,6 @@
     "wikilink-duplicate": {
       "backlinks": [],
       "outlinks": [
-        "target-a",
         "target-a"
       ],
       "related": {
@@ -332,7 +330,7 @@
   },
   "stats": {
     "clusters": 9,
-    "edgeCount": 13,
+    "edgeCount": 12,
     "nodeCount": 20,
     "orphanCount": 8
   }

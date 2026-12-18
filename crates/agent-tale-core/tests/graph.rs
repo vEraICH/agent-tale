@@ -382,3 +382,41 @@ fn a_tale_that_links_only_to_itself_is_an_orphan() {
     let s = g.stats();
     assert_eq!((s.edge_count, s.orphan_count, s.clusters), (0, 2, 2));
 }
+
+// Fix C: one edge per pair of tales.
+
+#[test]
+fn several_links_to_one_tale_make_one_edge_with_the_first_as_context() {
+    let tales = [
+        good(
+            "x",
+            "[[y|first]], [[y#part]] and [[y]]; [[z]], [[missing]], [[missing]].",
+        ),
+        good("y", ""),
+        good("z", "[[y]] [[y]]"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    let edges: Vec<_> = g
+        .edges()
+        .iter()
+        .map(|e| (e.source.as_str(), e.target.as_str(), e.context.as_str()))
+        .collect();
+    assert_eq!(
+        edges,
+        [
+            ("x", "y", "[[y|first]]"),
+            ("x", "z", "[[z]]"),
+            ("x", "missing", "[[missing]]"),
+            ("z", "y", "[[y]]"),
+        ]
+    );
+    // Out-degree counts distinct targets, the missing one included; in-degree counts sources.
+    assert_eq!(degrees(&g, "x"), (0, 3));
+    assert_eq!(degrees(&g, "y"), (2, 0));
+    assert_eq!(degrees(&g, "z"), (1, 1));
+    assert_eq!(slugs(&g.backlinks("y")), ["x", "z"]);
+    assert_eq!(slugs(&g.outlinks("x")), ["y", "z"]);
+    assert_eq!(g.stats().edge_count, 4);
+    // The tale's own record keeps every mention.
+    assert_eq!(tales[0].body.as_ref().map(|b| b.wikilinks.len()), Some(6));
+}

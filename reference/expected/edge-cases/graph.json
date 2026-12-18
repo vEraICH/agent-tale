@@ -43,12 +43,6 @@
       "target": "target-a"
     },
     {
-      "context": "[[target-a|Target A]]",
-      "linkType": "wikilink",
-      "source": "wikilink-duplicate",
-      "target": "target-a"
-    },
-    {
       "context": "[[target-a]]",
       "linkType": "wikilink",
       "source": "wikilink-empty",
@@ -221,7 +215,7 @@
       "date": "2026-01-01T00:00:00.000Z",
       "description": null,
       "filePath": "target-a.md",
-      "inDegree": 11,
+      "inDegree": 10,
       "outDegree": 0,
       "slug": "target-a",
       "tags": [
@@ -325,7 +319,7 @@
       "description": null,
       "filePath": "wikilink-duplicate.md",
       "inDegree": 0,
-      "outDegree": 2,
+      "outDegree": 1,
       "slug": "wikilink-duplicate",
       "tags": [
         "links",

@@ -5,18 +5,14 @@
       "backlinks": [
         "architecture",
         "backlinks-are-context",
-        "backlinks-are-context",
-        "building-in-public",
         "building-in-public",
         "devlog-1-11",
         "devlog-1-12",
         "digital-gardens",
         "file-first",
         "graph-as-product",
-        "graph-as-product",
         "karpathy-convergence",
         "knowledge-admin-and-authorship",
-        "knowledge-graph-engine",
         "knowledge-graph-engine",
         "knowledge-shipping-and-dx"
       ],
@@ -52,22 +48,16 @@
       "backlinks": [
         "agent-memory",
         "backlinks-are-context",
-        "backlinks-are-context",
-        "backlinks-are-context",
         "building-in-public",
         "devlog-1-1",
         "devlog-1-11",
-        "devlog-1-12",
         "devlog-1-12",
         "devlog-1-13",
         "devlog-1-7",
         "digital-gardens",
         "file-first",
-        "file-first",
-        "graph-as-product",
         "graph-as-product",
         "knowledge-graph-engine",
-        "knowledge-shipping-and-dx",
         "knowledge-shipping-and-dx",
         "wikilink-syntax"
       ],
@@ -102,7 +92,6 @@
         "agent-memory",
         "architecture",
         "building-in-public",
-        "building-in-public",
         "devlog-1-11",
         "devlog-1-12",
         "digital-gardens",
@@ -114,19 +103,12 @@
         "devlog-1-3",
         "architecture",
         "file-first",
-        "architecture",
         "agent-memory",
         "digital-gardens",
-        "digital-gardens",
-        "agent-memory",
-        "architecture",
         "graph-as-product",
         "wikilink-syntax",
         "devlog-1-1",
-        "devlog-1-2",
-        "devlog-1-3",
-        "file-first",
-        "graph-as-product"
+        "devlog-1-2"
       ],
       "related": {
         "depth1": [
@@ -161,16 +143,10 @@
         "wikilink-syntax",
         "graph-as-product",
         "lesson-001",
-        "devlog-1-2",
         "agent-memory",
         "file-first",
         "architecture",
         "digital-gardens",
-        "backlinks-are-context",
-        "file-first",
-        "devlog-1-3",
-        "digital-gardens",
-        "agent-memory",
         "backlinks-are-context"
       ],
       "related": {
@@ -271,10 +247,6 @@
         "agent-memory",
         "backlinks-are-context",
         "building-in-public",
-        "file-first",
-        "architecture",
-        "graph-as-product",
-        "file-first",
         "devlog-1-3"
       ],
       "related": {
@@ -324,7 +296,6 @@
     },
     "devlog-1-14": {
       "backlinks": [
-        "knowledge-design-and-visual-experience",
         "knowledge-design-and-visual-experience",
         "knowledge-graph-engine"
       ],
@@ -376,7 +347,6 @@
       "backlinks": [
         "backlinks-are-context",
         "building-in-public",
-        "building-in-public",
         "devlog-1-1",
         "devlog-1-11",
         "devlog-1-13",
@@ -407,8 +377,6 @@
       "backlinks": [
         "agent-memory",
         "backlinks-are-context",
-        "backlinks-are-context",
-        "building-in-public",
         "building-in-public",
         "devlog-1-1",
         "devlog-1-12",
@@ -478,7 +446,6 @@
         "devlog-1-11",
         "devlog-1-6",
         "devlog-1-8",
-        "knowledge-design-and-visual-experience",
         "knowledge-design-and-visual-experience"
       ],
       "outlinks": [
@@ -570,11 +537,7 @@
         "knowledge-design-and-visual-experience",
         "knowledge-shipping-and-dx",
         "knowledge-admin-and-authorship",
-        "karpathy-convergence",
-        "knowledge-graph-engine",
-        "knowledge-shipping-and-dx",
-        "karpathy-convergence",
-        "knowledge-admin-and-authorship"
+        "karpathy-convergence"
       ],
       "related": {
         "depth1": [
@@ -622,7 +585,6 @@
         "devlog-mao-2026-04-10"
       ],
       "outlinks": [
-        "knowledge-graph-engine",
         "knowledge-graph-engine"
       ],
       "related": {
@@ -694,8 +656,7 @@
       ],
       "outlinks": [
         "knowledge-graph-engine",
-        "devlog-2026-04-09",
-        "knowledge-graph-engine"
+        "devlog-2026-04-09"
       ],
       "related": {
         "depth1": [
@@ -719,8 +680,6 @@
         "agent-memory",
         "architecture",
         "backlinks-are-context",
-        "backlinks-are-context",
-        "building-in-public",
         "building-in-public",
         "devlog-1-12",
         "file-first",
@@ -759,19 +718,12 @@
         "agent-memory",
         "architecture",
         "backlinks-are-context",
-        "backlinks-are-context",
-        "building-in-public",
         "building-in-public",
         "devlog-1-11",
-        "devlog-1-12",
-        "devlog-1-12",
         "devlog-1-12",
         "digital-gardens",
         "karpathy-convergence",
         "knowledge-admin-and-authorship",
-        "knowledge-shipping-and-dx",
-        "knowledge-shipping-and-dx",
-        "knowledge-shipping-and-dx",
         "knowledge-shipping-and-dx",
         "wikilink-syntax"
       ],
@@ -780,7 +732,6 @@
         "wikilink-syntax",
         "devlog-1-1",
         "agent-memory",
-        "architecture",
         "digital-gardens",
         "graph-as-product"
       ],
@@ -806,10 +757,8 @@
         "agent-memory",
         "architecture",
         "backlinks-are-context",
-        "backlinks-are-context",
         "building-in-public",
         "devlog-1-11",
-        "devlog-1-12",
         "devlog-1-12",
         "devlog-1-14",
         "digital-gardens",
@@ -819,8 +768,6 @@
         "knowledge-design-and-visual-experience",
         "knowledge-graph-engine",
         "knowledge-shipping-and-dx",
-        "knowledge-shipping-and-dx",
-        "wikilink-syntax",
         "wikilink-syntax"
       ],
       "outlinks": [
@@ -830,8 +777,6 @@
         "architecture",
         "agent-memory",
         "digital-gardens",
-        "agent-memory",
-        "architecture",
         "devlog-1-8"
       ],
       "related": {
@@ -854,14 +799,11 @@
     "karpathy-convergence": {
       "backlinks": [
         "devlog-2026-04-07",
-        "devlog-2026-04-07",
         "mcp-what-can-it-do"
       ],
       "outlinks": [
         "knowledge-graph-engine",
-        "knowledge-graph-engine",
         "file-first",
-        "knowledge-graph-engine",
         "agent-memory",
         "graph-as-product"
       ],
@@ -884,7 +826,6 @@
     },
     "knowledge-admin-and-authorship": {
       "backlinks": [
-        "devlog-2026-04-07",
         "devlog-2026-04-07",
         "knowledge-design-and-visual-experience"
       ],
@@ -925,9 +866,7 @@
         "knowledge-graph-engine",
         "devlog-1-8",
         "graph-as-product",
-        "devlog-1-7",
         "devlog-1-9",
-        "devlog-1-14",
         "knowledge-admin-and-authorship"
       ],
       "related": {
@@ -950,16 +889,11 @@
     "knowledge-graph-engine": {
       "backlinks": [
         "devlog-2026-04-07",
-        "devlog-2026-04-07",
         "devlog-2026-04-09",
-        "devlog-2026-04-10",
         "devlog-2026-04-10",
         "devlog-2026-04-10b",
         "devlog-mao-2026-04-10",
         "devlog-mao-arrival",
-        "devlog-mao-arrival",
-        "karpathy-convergence",
-        "karpathy-convergence",
         "karpathy-convergence",
         "knowledge-admin-and-authorship",
         "knowledge-design-and-visual-experience",
@@ -974,7 +908,6 @@
         "devlog-1-13",
         "building-in-public",
         "graph-as-product",
-        "agent-memory",
         "devlog-1-6",
         "devlog-1-8",
         "devlog-1-14",
@@ -999,7 +932,6 @@
     },
     "knowledge-shipping-and-dx": {
       "backlinks": [
-        "devlog-2026-04-07",
         "devlog-2026-04-07"
       ],
       "outlinks": [
@@ -1014,13 +946,8 @@
         "agent-memory",
         "backlinks-are-context",
         "building-in-public",
-        "file-first",
-        "architecture",
-        "graph-as-product",
-        "file-first",
         "devlog-1-3",
-        "devlog-1-13",
-        "file-first"
+        "devlog-1-13"
       ],
       "related": {
         "depth1": [
@@ -1104,8 +1031,7 @@
         "architecture",
         "digital-gardens",
         "file-first",
-        "backlinks-are-context",
-        "graph-as-product"
+        "backlinks-are-context"
       ],
       "related": {
         "depth1": [
@@ -1127,7 +1053,7 @@
   },
   "stats": {
     "clusters": 1,
-    "edgeCount": 220,
+    "edgeCount": 181,
     "nodeCount": 33,
     "orphanCount": 0
   }

@@ -115,12 +115,6 @@
       "target": "file-first"
     },
     {
-      "context": "[[architecture]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "architecture"
-    },
-    {
       "context": "[[agent-memory]]",
       "linkType": "wikilink",
       "source": "backlinks-are-context",
@@ -131,24 +125,6 @@
       "linkType": "wikilink",
       "source": "backlinks-are-context",
       "target": "digital-gardens"
-    },
-    {
-      "context": "[[digital-gardens]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "digital-gardens"
-    },
-    {
-      "context": "[[agent-memory]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "agent-memory"
-    },
-    {
-      "context": "[[architecture]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "architecture"
     },
     {
       "context": "[[graph-as-product|graph]]",
@@ -173,24 +149,6 @@
       "linkType": "wikilink",
       "source": "backlinks-are-context",
       "target": "devlog-1-2"
-    },
-    {
-      "context": "[[devlog-1-3]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "devlog-1-3"
-    },
-    {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "file-first"
-    },
-    {
-      "context": "[[graph-as-product]]",
-      "linkType": "wikilink",
-      "source": "backlinks-are-context",
-      "target": "graph-as-product"
     },
     {
       "context": "[[devlog-1-1]]",
@@ -247,12 +205,6 @@
       "target": "lesson-001"
     },
     {
-      "context": "[[devlog-1-2|devlog has the answer]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "devlog-1-2"
-    },
-    {
       "context": "[[agent-memory]]",
       "linkType": "wikilink",
       "source": "building-in-public",
@@ -278,36 +230,6 @@
     },
     {
       "context": "[[backlinks-are-context]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "backlinks-are-context"
-    },
-    {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "file-first"
-    },
-    {
-      "context": "[[devlog-1-3|graph builder implementation]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "devlog-1-3"
-    },
-    {
-      "context": "[[digital-gardens|digital garden]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "digital-gardens"
-    },
-    {
-      "context": "[[agent-memory|memory is finite]]",
-      "linkType": "wikilink",
-      "source": "building-in-public",
-      "target": "agent-memory"
-    },
-    {
-      "context": "[[backlinks-are-context|backlinks]]",
       "linkType": "wikilink",
       "source": "building-in-public",
       "target": "backlinks-are-context"
@@ -475,30 +397,6 @@
       "target": "building-in-public"
     },
     {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "devlog-1-12",
-      "target": "file-first"
-    },
-    {
-      "context": "[[architecture]]",
-      "linkType": "wikilink",
-      "source": "devlog-1-12",
-      "target": "architecture"
-    },
-    {
-      "context": "[[graph-as-product]]",
-      "linkType": "wikilink",
-      "source": "devlog-1-12",
-      "target": "graph-as-product"
-    },
-    {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "devlog-1-12",
-      "target": "file-first"
-    },
-    {
       "context": "[[devlog-1-3|implementation]]",
       "linkType": "wikilink",
       "source": "devlog-1-12",
@@ -533,12 +431,6 @@
       "linkType": "wikilink",
       "source": "devlog-1-14",
       "target": "devlog-1-11"
-    },
-    {
-      "context": "[[graph-builder]]",
-      "linkType": "wikilink",
-      "source": "devlog-1-2",
-      "target": "graph-builder"
     },
     {
       "context": "[[graph-builder]]",
@@ -669,30 +561,6 @@
     {
       "context": "[[knowledge-graph-engine]]",
       "linkType": "wikilink",
-      "source": "devlog-2026-04-07",
-      "target": "knowledge-graph-engine"
-    },
-    {
-      "context": "[[knowledge-shipping-and-dx]]",
-      "linkType": "wikilink",
-      "source": "devlog-2026-04-07",
-      "target": "knowledge-shipping-and-dx"
-    },
-    {
-      "context": "[[karpathy-convergence]]",
-      "linkType": "wikilink",
-      "source": "devlog-2026-04-07",
-      "target": "karpathy-convergence"
-    },
-    {
-      "context": "[[knowledge-admin-and-authorship]]",
-      "linkType": "wikilink",
-      "source": "devlog-2026-04-07",
-      "target": "knowledge-admin-and-authorship"
-    },
-    {
-      "context": "[[knowledge-graph-engine]]",
-      "linkType": "wikilink",
       "source": "devlog-2026-04-09",
       "target": "knowledge-graph-engine"
     },
@@ -719,18 +587,6 @@
       "linkType": "wikilink",
       "source": "devlog-2026-04-10",
       "target": "mcp-server"
-    },
-    {
-      "context": "[[knowledge-graph-engine]]",
-      "linkType": "wikilink",
-      "source": "devlog-2026-04-10",
-      "target": "knowledge-graph-engine"
-    },
-    {
-      "context": "[[mem-3-consolidate-memories]]",
-      "linkType": "wikilink",
-      "source": "devlog-2026-04-10",
-      "target": "mem-3-consolidate-memories"
     },
     {
       "context": "[[mcp-server]]",
@@ -779,12 +635,6 @@
       "linkType": "wikilink",
       "source": "devlog-mao-arrival",
       "target": "devlog-2026-04-09"
-    },
-    {
-      "context": "[[knowledge-graph-engine]]",
-      "linkType": "wikilink",
-      "source": "devlog-mao-arrival",
-      "target": "knowledge-graph-engine"
     },
     {
       "context": "[[mcp-server]]",
@@ -859,12 +709,6 @@
       "target": "agent-memory"
     },
     {
-      "context": "[[architecture|architecture layers]]",
-      "linkType": "wikilink",
-      "source": "file-first",
-      "target": "architecture"
-    },
-    {
       "context": "[[digital-gardens|digital garden tools]]",
       "linkType": "wikilink",
       "source": "file-first",
@@ -913,18 +757,6 @@
       "target": "digital-gardens"
     },
     {
-      "context": "[[agent-memory]]",
-      "linkType": "wikilink",
-      "source": "graph-as-product",
-      "target": "agent-memory"
-    },
-    {
-      "context": "[[architecture|content graph engine]]",
-      "linkType": "wikilink",
-      "source": "graph-as-product",
-      "target": "architecture"
-    },
-    {
       "context": "[[devlog-1-8|graph visualization]]",
       "linkType": "wikilink",
       "source": "graph-as-product",
@@ -937,22 +769,10 @@
       "target": "knowledge-graph-engine"
     },
     {
-      "context": "[[knowledge-graph-engine|the spec for what to build next]]",
-      "linkType": "wikilink",
-      "source": "karpathy-convergence",
-      "target": "knowledge-graph-engine"
-    },
-    {
       "context": "[[file-first]]",
       "linkType": "wikilink",
       "source": "karpathy-convergence",
       "target": "file-first"
-    },
-    {
-      "context": "[[knowledge-graph-engine]]",
-      "linkType": "wikilink",
-      "source": "karpathy-convergence",
-      "target": "knowledge-graph-engine"
     },
     {
       "context": "[[agent-memory]]",
@@ -1045,22 +865,10 @@
       "target": "graph-as-product"
     },
     {
-      "context": "[[devlog-1-7]]",
-      "linkType": "wikilink",
-      "source": "knowledge-design-and-visual-experience",
-      "target": "devlog-1-7"
-    },
-    {
       "context": "[[devlog-1-9]]",
       "linkType": "wikilink",
       "source": "knowledge-design-and-visual-experience",
       "target": "devlog-1-9"
-    },
-    {
-      "context": "[[devlog-1-14]]",
-      "linkType": "wikilink",
-      "source": "knowledge-design-and-visual-experience",
-      "target": "devlog-1-14"
     },
     {
       "context": "[[knowledge-admin-and-authorship|admin UI]]",
@@ -1115,12 +923,6 @@
       "linkType": "wikilink",
       "source": "knowledge-graph-engine",
       "target": "graph-as-product"
-    },
-    {
-      "context": "[[agent-memory]]",
-      "linkType": "wikilink",
-      "source": "knowledge-graph-engine",
-      "target": "agent-memory"
     },
     {
       "context": "[[devlog-1-6|Astro integration]]",
@@ -1213,30 +1015,6 @@
       "target": "building-in-public"
     },
     {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "knowledge-shipping-and-dx",
-      "target": "file-first"
-    },
-    {
-      "context": "[[architecture]]",
-      "linkType": "wikilink",
-      "source": "knowledge-shipping-and-dx",
-      "target": "architecture"
-    },
-    {
-      "context": "[[graph-as-product]]",
-      "linkType": "wikilink",
-      "source": "knowledge-shipping-and-dx",
-      "target": "graph-as-product"
-    },
-    {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "knowledge-shipping-and-dx",
-      "target": "file-first"
-    },
-    {
       "context": "[[devlog-1-3|implementation]]",
       "linkType": "wikilink",
       "source": "knowledge-shipping-and-dx",
@@ -1253,12 +1031,6 @@
       "linkType": "wikilink",
       "source": "knowledge-shipping-and-dx",
       "target": "devlog-equal-footing"
-    },
-    {
-      "context": "[[file-first]]",
-      "linkType": "wikilink",
-      "source": "knowledge-shipping-and-dx",
-      "target": "file-first"
     },
     {
       "context": "[[devlog-1-8|the theme layout work]]",
@@ -1313,12 +1085,6 @@
       "linkType": "wikilink",
       "source": "wikilink-syntax",
       "target": "backlinks-are-context"
-    },
-    {
-      "context": "[[graph-as-product|the graph]]",
-      "linkType": "wikilink",
-      "source": "wikilink-syntax",
-      "target": "graph-as-product"
     }
   ],
   "errors": [
@@ -1439,7 +1205,7 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "How AI agents use Agent-Tale as persistent memory across sessions",
       "filePath": "agent-memory.md",
-      "inDegree": 16,
+      "inDegree": 12,
       "outDegree": 9,
       "slug": "agent-memory",
       "tags": [
@@ -1458,7 +1224,7 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "The layered system architecture behind a graph-native blog platform",
       "filePath": "architecture.md",
-      "inDegree": 20,
+      "inDegree": 14,
       "outDegree": 7,
       "slug": "architecture",
       "tags": [
@@ -1476,8 +1242,8 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "The most underrated feature of knowledge graphs is what links TO you",
       "filePath": "backlinks-are-context.md",
-      "inDegree": 10,
-      "outDegree": 16,
+      "inDegree": 9,
+      "outDegree": 9,
       "slug": "backlinks-are-context",
       "tags": [
         "graph",
@@ -1495,7 +1261,7 @@
       "description": "Why Agent-Tale documents its own construction as content",
       "filePath": "building-in-public.md",
       "inDegree": 3,
-      "outDegree": 20,
+      "outDegree": 14,
       "slug": "building-in-public",
       "tags": [
         "philosophy",
@@ -1549,7 +1315,7 @@
       "description": "8 concept posts, 138 wikilinks, and the knowledge graph comes alive",
       "filePath": "devlog-1-12.md",
       "inDegree": 2,
-      "outDegree": 14,
+      "outDegree": 10,
       "slug": "devlog-1-12",
       "tags": [
         "devlog",
@@ -1585,7 +1351,7 @@
       "date": "2026-03-16T00:00:00.000Z",
       "description": null,
       "filePath": "devlog-1-14.md",
-      "inDegree": 3,
+      "inDegree": 2,
       "outDegree": 2,
       "slug": "devlog-1-14",
       "tags": [
@@ -1624,8 +1390,8 @@
       "date": "2026-03-14T00:00:00.000Z",
       "description": null,
       "filePath": "devlog-1-2.md",
-      "inDegree": 10,
-      "outDegree": 3,
+      "inDegree": 9,
+      "outDegree": 2,
       "slug": "devlog-1-2",
       "tags": [
         "devlog",
@@ -1643,7 +1409,7 @@
       "date": "2026-03-14T00:00:00.000Z",
       "description": null,
       "filePath": "devlog-1-3.md",
-      "inDegree": 13,
+      "inDegree": 11,
       "outDegree": 3,
       "slug": "devlog-1-3",
       "tags": [
@@ -1681,7 +1447,7 @@
       "date": "2026-03-14T00:00:00.000Z",
       "description": null,
       "filePath": "devlog-1-7.md",
-      "inDegree": 6,
+      "inDegree": 5,
       "outDegree": 2,
       "slug": "devlog-1-7",
       "tags": [
@@ -1742,7 +1508,7 @@
       "description": null,
       "filePath": "devlog-2026-04-07.md",
       "inDegree": 0,
-      "outDegree": 9,
+      "outDegree": 5,
       "slug": "devlog-2026-04-07",
       "tags": [
         "devlog",
@@ -1782,7 +1548,7 @@
       "description": null,
       "filePath": "devlog-2026-04-10.md",
       "inDegree": 1,
-      "outDegree": 6,
+      "outDegree": 4,
       "slug": "devlog-2026-04-10",
       "tags": [
         "devlog",
@@ -1843,7 +1609,7 @@
       "description": null,
       "filePath": "devlog-mao-arrival.md",
       "inDegree": 1,
-      "outDegree": 4,
+      "outDegree": 3,
       "slug": "devlog-mao-arrival",
       "tags": [
         "devlog",
@@ -1862,7 +1628,7 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "Blogs are streams. Gardens are networks. Agent-Tale is both.",
       "filePath": "digital-gardens.md",
-      "inDegree": 11,
+      "inDegree": 9,
       "outDegree": 7,
       "slug": "digital-gardens",
       "tags": [
@@ -1880,8 +1646,8 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "The philosophy behind Agent-Tale's most important constraint",
       "filePath": "file-first.md",
-      "inDegree": 18,
-      "outDegree": 7,
+      "inDegree": 11,
+      "outDegree": 6,
       "slug": "file-first",
       "tags": [
         "philosophy",
@@ -1898,8 +1664,8 @@
       "date": "2026-03-15T00:00:00.000Z",
       "description": "Everything else is interface — why the knowledge graph defines Agent-Tale",
       "filePath": "graph-as-product.md",
-      "inDegree": 19,
-      "outDegree": 9,
+      "inDegree": 15,
+      "outDegree": 7,
       "slug": "graph-as-product",
       "tags": [
         "philosophy",
@@ -1916,8 +1682,8 @@
       "date": "2026-04-07T00:00:00.000Z",
       "description": "Karpathy published his Markdown-First Architecture in April 2026. Reading it felt like finding someone else's notes on the same problem.",
       "filePath": "karpathy-convergence.md",
-      "inDegree": 3,
-      "outDegree": 6,
+      "inDegree": 2,
+      "outDegree": 4,
       "slug": "karpathy-convergence",
       "tags": [
         "philosophy",
@@ -1936,7 +1702,7 @@
       "date": "2026-04-07T00:00:00.000Z",
       "description": null,
       "filePath": "knowledge-admin-and-authorship.md",
-      "inDegree": 3,
+      "inDegree": 2,
       "outDegree": 7,
       "slug": "knowledge-admin-and-authorship",
       "tags": [
@@ -1959,7 +1725,7 @@
       "description": null,
       "filePath": "knowledge-design-and-visual-experience.md",
       "inDegree": 2,
-      "outDegree": 10,
+      "outDegree": 8,
       "slug": "knowledge-design-and-visual-experience",
       "tags": [
         "knowledge",
@@ -1981,8 +1747,8 @@
       "date": "2026-04-07T00:00:00.000Z",
       "description": null,
       "filePath": "knowledge-graph-engine.md",
-      "inDegree": 15,
-      "outDegree": 13,
+      "inDegree": 10,
+      "outDegree": 12,
       "slug": "knowledge-graph-engine",
       "tags": [
         "knowledge",
@@ -2002,8 +1768,8 @@
       "date": "2026-04-07T00:00:00.000Z",
       "description": null,
       "filePath": "knowledge-shipping-and-dx.md",
-      "inDegree": 2,
-      "outDegree": 19,
+      "inDegree": 1,
+      "outDegree": 14,
       "slug": "knowledge-shipping-and-dx",
       "tags": [
         "knowledge",
@@ -2064,7 +1830,7 @@
       "description": "How [[wikilinks]] work and why they're the foundation of the knowledge graph",
       "filePath": "wikilink-syntax.md",
       "inDegree": 9,
-      "outDegree": 8,
+      "outDegree": 7,
       "slug": "wikilink-syntax",
       "tags": [
         "reference",
