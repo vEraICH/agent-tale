@@ -20,6 +20,7 @@ mod files;
 mod frontmatter;
 mod graph;
 mod id;
+pub mod journal;
 mod js;
 pub mod json;
 pub mod layout;
@@ -39,9 +40,11 @@ pub use author::{
 };
 pub use date::Date;
 pub use files::{AuthorsRead, Found, find_files_inside, read_authors_inside, read_tales_inside};
-pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
+pub use frontmatter::{
+    Answers, Frontmatter, FrontmatterError, Issue, PathSegment, Revision, RevisionKind, TaleType,
+};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
-pub use id::heading_id;
+pub use id::{heading_id, slug_from_title};
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
 pub use secrets::{Secret, find_secrets};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
@@ -52,7 +55,8 @@ pub use settings::{
     Folders, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink, SettingsRead, parse_settings,
 };
 pub use tale::{
-    Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
+    Body, Tale, body_of, find_tales, parse_options, parse_tale, read_body, read_tales,
+    slug_from_path,
 };
 pub use topics::{Topic, TopicMerge, TopicSet};
 pub use traverse::{GraphStats, RELATED_LIMIT};

@@ -79,6 +79,90 @@ pub struct Frontmatter {
     /// Its place in the series: 1 or more.
     #[serde(rename = "seriesOrder", skip_serializing_if = "Option::is_none")]
     pub series_order: Option<u32>,
+    /// The marks of every revision, oldest first: who changed the tale, when, how and why. A
+    /// tale is not rewritten in silence. Left out of the serialized data when there are none,
+    /// so a tale never revised reads as before.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub revisions: Vec<Revision>,
+    /// Whether the tale takes answers: read-only (`closed`) unless its author opens it. Left out
+    /// of the serialized data when closed, the default.
+    #[serde(skip_serializing_if = "Answers::is_closed")]
+    pub answers: Answers,
+}
+
+impl Frontmatter {
+    /// The revision that withdrew the tale: its latest, when that is a `withdraw`.
+    pub fn withdrawn(&self) -> Option<&Revision> {
+        self.revisions
+            .last()
+            .filter(|r| r.kind == RevisionKind::Withdraw)
+    }
+}
+
+/// Whether a tale takes answers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Answers {
+    Open,
+    #[default]
+    Closed,
+}
+
+impl Answers {
+    /// The default: read-only.
+    pub fn is_closed(&self) -> bool {
+        *self == Self::Closed
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Closed => "closed",
+        }
+    }
+}
+
+/// What a revision did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RevisionKind {
+    /// Corrected: the title, description, tags or body changed.
+    Correct,
+    /// Replaced: a new body.
+    Replace,
+    /// Withdrawn: the text stays in the file, and is no longer shown.
+    Withdraw,
+}
+
+impl RevisionKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Correct => "correct",
+            Self::Replace => "replace",
+            Self::Withdraw => "withdraw",
+        }
+    }
+
+    /// `correct`, `replace` or `withdraw`.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "correct" => Some(Self::Correct),
+            "replace" => Some(Self::Replace),
+            "withdraw" => Some(Self::Withdraw),
+            _ => None,
+        }
+    }
+}
+
+/// The mark a revision leaves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Revision {
+    pub date: Date,
+    /// The author who revised it, by slug: not always the tale's own author.
+    pub by: String,
+    pub kind: RevisionKind,
+    /// Why, in 1 to 300 characters.
+    pub reason: String,
 }
 
 /// The kinds of tale.
@@ -190,6 +274,12 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
         model: check.optional(|c, k| c.text(k, 100), "model"),
         series: check.optional(|c, k| c.text(k, 100), "series"),
         series_order: check.optional(Check::series_order, "seriesOrder").flatten(),
+        revisions: check
+            .optional(Check::revisions, "revisions")
+            .unwrap_or_default(),
+        answers: check
+            .optional(Check::answers, "answers")
+            .unwrap_or_default(),
     };
     if fm.series_order.is_some() && fm.series.is_none() {
         check.refuse_key("seriesOrder", "needs a series");
@@ -274,13 +364,7 @@ impl Check<'_> {
     }
 
     fn date(&mut self, key: &str) -> Option<Date> {
-        let date = match self.get(key) {
-            None => None,
-            Some(YamlOwned::Value(ScalarOwned::Null)) => Some(epoch()),
-            Some(YamlOwned::Value(ScalarOwned::Integer(ms))) => Date::from_millisecond(*ms),
-            Some(YamlOwned::Value(ScalarOwned::FloatingPoint(ms))) => float_millis(ms.into_inner()),
-            Some(value) => value.as_str().and_then(Date::parse),
-        };
+        let date = self.get(key).and_then(date_value);
         if date.is_none() {
             self.refuse_key(
                 key,
@@ -367,12 +451,101 @@ impl Check<'_> {
         in_range
     }
 
+    fn answers(&mut self, key: &str) -> Answers {
+        match self.get(key).and_then(YamlOwned::as_str) {
+            Some("open") => Answers::Open,
+            Some("closed") => Answers::Closed,
+            _ => {
+                self.refuse_key(key, "must be open or closed");
+                Answers::Closed
+            }
+        }
+    }
+
+    /// A list of revision marks: each with `date`, `by`, `kind` and `reason`.
+    fn revisions(&mut self, key: &str) -> Vec<Revision> {
+        let Some(items) = self.get(key).and_then(YamlOwned::as_vec) else {
+            self.refuse_key(
+                key,
+                "must be a list of revisions, each with date, by, kind and reason",
+            );
+            return Vec::new();
+        };
+        let mut revisions = Vec::new();
+        let mut problems: Vec<(Vec<PathSegment>, &str)> = Vec::new();
+        for (i, item) in items.iter().enumerate() {
+            let at = |field: &str| {
+                vec![
+                    PathSegment::Key(key.to_owned()),
+                    PathSegment::Index(i),
+                    PathSegment::Key(field.to_owned()),
+                ]
+            };
+            if item.as_mapping().is_none() {
+                problems.push((
+                    vec![PathSegment::Key(key.to_owned()), PathSegment::Index(i)],
+                    "must have date, by, kind and reason",
+                ));
+                continue;
+            }
+            let get = |field: &str| item.as_mapping_get(field);
+            let date = get("date").and_then(date_value);
+            if date.is_none() {
+                problems.push((
+                    at("date"),
+                    "must be a date and time, such as 2026-12-19T10:00:00Z",
+                ));
+            }
+            let by = get("by")
+                .and_then(YamlOwned::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            if by.is_none() {
+                problems.push((at("by"), "must name the author who revised it, by slug"));
+            }
+            let kind = get("kind")
+                .and_then(YamlOwned::as_str)
+                .and_then(RevisionKind::parse);
+            if kind.is_none() {
+                problems.push((at("kind"), "must be one of: correct, replace, withdraw"));
+            }
+            let reason = get("reason")
+                .and_then(YamlOwned::as_str)
+                .filter(|s| !s.trim().is_empty() && utf16_len(s) <= 300);
+            if reason.is_none() {
+                problems.push((at("reason"), "must say why, in 1 to 300 characters"));
+            }
+            if let (Some(date), Some(by), Some(kind), Some(reason)) = (date, by, kind, reason) {
+                revisions.push(Revision {
+                    date,
+                    by: by.to_owned(),
+                    kind,
+                    reason: reason.to_owned(),
+                });
+            }
+        }
+        for (path, message) in problems {
+            self.refuse(path, message);
+        }
+        revisions
+    }
+
     fn url(&mut self, key: &str) -> String {
         let value = self.any_text(key);
         if self.get(key).and_then(YamlOwned::as_str).is_some() && url::Url::parse(&value).is_err() {
             self.refuse_key(key, "must be a full URL, such as https://example.com/page");
         }
         value
+    }
+}
+
+/// A date as frontmatter may write it (see `Check::date`).
+fn date_value(value: &YamlOwned) -> Option<Date> {
+    match value {
+        YamlOwned::Value(ScalarOwned::Null) => Some(epoch()),
+        YamlOwned::Value(ScalarOwned::Integer(ms)) => Date::from_millisecond(*ms),
+        YamlOwned::Value(ScalarOwned::FloatingPoint(ms)) => float_millis(ms.into_inner()),
+        value => value.as_str().and_then(Date::parse),
     }
 }
 
@@ -383,4 +556,76 @@ fn float_millis(ms: f64) -> Option<Date> {
         return None;
     }
     Date::from_millisecond(ms.trunc() as i64)
+}
+
+#[cfg(test)]
+mod revision_tests {
+    use super::*;
+    use crate::matter::split;
+
+    fn fm(yaml: &str) -> Result<Frontmatter, FrontmatterError> {
+        let raw = format!("---\ntitle: T\ndate: 2026-04-01\n{yaml}\n---\nBody.\n");
+        validate(&split(&raw).data.unwrap_or_else(|e| panic!("{e}")))
+    }
+
+    fn issues(yaml: &str) -> Vec<String> {
+        match fm(yaml) {
+            Err(FrontmatterError::Invalid { issues, .. }) => {
+                issues.iter().map(Issue::describe).collect()
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn answers_are_closed_unless_opened() {
+        assert_eq!(fm("").map(|f| f.answers).ok(), Some(Answers::Closed));
+        assert_eq!(
+            fm("answers: open").map(|f| f.answers).ok(),
+            Some(Answers::Open)
+        );
+        assert_eq!(
+            issues("answers: maybe"),
+            ["answers: must be open or closed"]
+        );
+    }
+
+    #[test]
+    fn revisions_are_marks_with_date_by_kind_and_reason() {
+        let f = fm("revisions:\n  - date: 2026-12-19T10:00:00Z\n    by: tim\n    kind: correct\n    reason: A typo.\n  - {date: 2026-12-20T09:00:00Z, by: vashira, kind: withdraw, reason: Out of date.}")
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(f.revisions.len(), 2);
+        assert_eq!(f.revisions[0].by, "tim");
+        assert_eq!(f.revisions[0].kind, RevisionKind::Correct);
+        assert_eq!(f.withdrawn().map(|r| r.by.as_str()), Some("vashira"));
+        assert_eq!(fm("").map(|f| f.revisions.len()).ok(), Some(0));
+        assert_eq!(
+            issues("revisions:\n  - {date: soon, by: \"\", kind: rewrite, reason: \"\"}"),
+            [
+                "revisions.0.date: must be a date and time, such as 2026-12-19T10:00:00Z",
+                "revisions.0.by: must name the author who revised it, by slug",
+                "revisions.0.kind: must be one of: correct, replace, withdraw",
+                "revisions.0.reason: must say why, in 1 to 300 characters",
+            ]
+        );
+        let long = "x".repeat(301);
+        assert_eq!(
+            issues(&format!(
+                "revisions: [{{date: 2026-12-19, by: tim, kind: correct, reason: {long}}}]"
+            ))
+            .len(),
+            1
+        );
+        assert_eq!(
+            issues("revisions: none"),
+            ["revisions: must be a list of revisions, each with date, by, kind and reason"]
+        );
+    }
+
+    #[test]
+    fn withdrawn_only_when_the_latest_revision_withdraws() {
+        let f = fm("revisions: [{date: 2026-12-19, by: tim, kind: withdraw, reason: Wrong.}, {date: 2026-12-20, by: tim, kind: correct, reason: Back.}]")
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(f.withdrawn().is_none());
+    }
 }
