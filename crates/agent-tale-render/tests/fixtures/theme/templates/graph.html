@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block main %}
+count={{ graph.count.tales }}/{{ graph.count.links }}/{{ graph.count.linked }}/{{ graph.count.unlinked }}
+pick={{ graph.pick.id }}:{{ graph.pick.slug }}
+order={% for n in graph.nodes %}{{ n.id }}:{{ n.slug }}:{{ n.links }};{% endfor %}
+ways={% for n in graph.nodes %}{{ n.id }}>{{ n.links_to | join(",") }}<{{ n.linked_from | join(",") }};{% endfor %}
+links={% for l in graph.links %}{{ l.id }}:{{ l.from }}-{{ l.to }}{% if l.both %}={% endif %};{% endfor %}
+tray={% for n in graph.tray %}{{ n.slug }},{% endfor %}
+placed={% for n in graph.linked %}{{ n.id }}{% if n.x is number %}@{% endif %};{% endfor %}
+by_id={{ graph.by_id.t0.title }}
+{% endblock %}

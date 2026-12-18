@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::{Authors, Date, Graph, SeriesFiles, Tale, parse_tale};
-use agent_tale_render::{Journal, Link, Site, Theme, build_pages, format_date};
+use agent_tale_render::{Journal, Link, Site, Theme, build_pages, format_date, generated_path};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -102,6 +102,9 @@ fn a_theme_is_every_template_and_every_asset_in_its_folder() {
             "author.html",
             "authors.html",
             "base.html",
+            "generated/everything.txt",
+            "generated/graph.css",
+            "graph.html",
             "list.html",
             "parts/body.html",
             "series-list.html",
@@ -889,5 +892,188 @@ fn the_menu_marks_the_section_of_each_new_page() {
     assert_eq!(
         field(&files["series/index.html"], "menu"),
         "Series*;People;"
+    );
+}
+
+// ─── rust-03g: the graph ───
+
+/// a ⇄ b, a → c, c → d, e alone, f a draft linked from a; a links a missing tale and itself.
+fn linked_tales() -> Vec<Tale> {
+    vec![
+        tale(
+            "a",
+            "title: A\ndate: 2026-04-01",
+            "[[b]] [[c]] [[f]] [[missing]] [[a]]",
+        ),
+        tale("b", "title: B\ndate: 2026-04-02", "[[a]] and [[a]] again"),
+        tale("c", "title: C\ndate: 2026-04-03", "[[d]]"),
+        tale("d", "title: D\ndate: 2026-04-04", "No links."),
+        tale("e", "title: E\ndate: 2026-04-05", "No links."),
+        tale("f", "title: F\ndate: 2026-04-06\ndraft: true", "[[a]]"),
+    ]
+}
+
+#[test]
+fn the_graph_counts_each_pair_once_and_orders_most_linked_first() {
+    let files = build(&linked_tales(), &site(), &theme());
+    let page = &files["graph/index.html"];
+    // Five published tales; three pairs (a-b, a-c, c-d); four linked, one alone.
+    assert_eq!(field(page, "count"), "5/3/4/1");
+    // a and c have two links each, c is newer; then d and b (one each, d newer); then e.
+    assert_eq!(field(page, "order"), "t0:c:2;t1:a:2;t2:d:1;t3:b:1;t4:e:0;");
+    assert_eq!(field(page, "pick"), "t0:c");
+    assert_eq!(field(page, "by_id"), "C");
+    assert_eq!(
+        field(page, "ways"),
+        "t0>t2<t1;t1>t0,t3<t3;t2><t0;t3>t1<t1;t4><;"
+    );
+    // Each pair once, by the lower id; a ⇄ b both ways.
+    assert_eq!(field(page, "links"), "e0:t1-t0;e1:t0-t2;e2:t1-t3=;");
+    assert_eq!(field(page, "tray"), "e,");
+    assert_eq!(field(page, "placed"), "t0@;t1@;t2@;t3@;");
+}
+
+#[test]
+fn a_generated_file_is_written_under_assets_from_ids_and_numbers() {
+    let theme = theme();
+    assert_eq!(
+        theme.generated_paths(),
+        ["assets/everything.txt", "assets/graph.css"]
+    );
+    let files = build(&linked_tales(), &site(), &theme);
+    let css = &files["assets/graph.css"];
+    assert_eq!(css.lines().count(), 4);
+    assert!(css.starts_with(".p-t0{left:"), "{css}");
+    // Built twice, the same bytes.
+    assert_eq!(
+        css,
+        &build(&linked_tales(), &site(), &theme)["assets/graph.css"]
+    );
+}
+
+#[test]
+fn the_data_a_generated_file_gets_holds_no_text_anyone_wrote() {
+    let tales = vec![
+        tale(
+            "red-title",
+            "title: \"Red} body{color:red} /* <b>\"\ndate: 2026-04-01\ntags: [sneaky]\ndescription: Words\nauthor: someone",
+            "[[blue-title]]",
+        ),
+        tale(
+            "blue-title",
+            "title: Blue\ndate: 2026-04-02",
+            "[[red-title]]",
+        ),
+    ];
+    let files = build(&tales, &site(), &theme());
+    let all = &files["assets/everything.txt"];
+    // Nothing but the graph: no site, page, readout or tale.
+    assert_eq!(field(all, "others"), "");
+    let graph = field(all, "graph");
+    for word in [
+        "Red", "red", "Blue", "blue", "title", "sneaky", "someone", "Words", "body",
+    ] {
+        assert!(!graph.contains(word), "{word} in {graph}");
+    }
+    // Every word in it is a field name, an id or yes-or-no.
+    let fine = [
+        "graph", "nodes", "links", "id", "x", "y", "angle", "from", "to", "both", "x1", "y1", "x2",
+        "y2", "True", "False", "x27", "t0", "t1", "e0",
+    ];
+    for word in graph
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| w.chars().any(|c| c.is_ascii_alphabetic()))
+    {
+        assert!(fine.contains(&word), "{word} in {graph}");
+    }
+}
+
+#[test]
+fn a_generated_file_cannot_be_written_outside_assets() {
+    assert_eq!(
+        generated_path("graph.css").ok().as_deref(),
+        Some("assets/graph.css")
+    );
+    assert_eq!(
+        generated_path("maps/graph.css").ok().as_deref(),
+        Some("assets/maps/graph.css")
+    );
+    for name in [
+        "",
+        "../graph.css",
+        "a/../../x.css",
+        "/etc/x.css",
+        "a//b.css",
+        "./x.css",
+        ".hidden",
+        "a\\..\\x.css",
+    ] {
+        assert!(generated_path(name).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn a_theme_cannot_have_an_asset_and_a_generated_file_of_one_name() {
+    let dir = TempDir::new("generated-twice");
+    for (path, text) in [
+        ("templates/graph.html", "x"),
+        ("generated/graph.css", "x"),
+        ("assets/graph.css", "x"),
+    ] {
+        let file = dir.0.join(path);
+        fs::create_dir_all(file.parent().unwrap_or(&dir.0)).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(file, text).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let error = Theme::load(&dir.0)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(
+        error.contains("both an asset and a generated file"),
+        "{error}"
+    );
+}
+
+#[test]
+fn graph_json_keeps_quotes_script_tags_and_thai_intact() {
+    let tales = vec![
+        tale(
+            "one",
+            "title: 'A \"quoted\" </script> title — อ่านช้าๆ'\ndate: 2026-04-01\nauthor: Tim",
+            "[[two]]",
+        ),
+        tale(
+            "two",
+            "title: Two\ndate: 2026-04-02\nagent: Mao",
+            "No links.",
+        ),
+    ];
+    let files = build(&tales, &site(), &theme());
+    let json = &files["graph.json"];
+    assert!(
+        json.contains(r#""title":"A \"quoted\" \u003c/script\u003e title — อ่านช้าๆ""#),
+        "{json}"
+    );
+    assert!(!json.contains("</script>"));
+    assert!(
+        json.starts_with(r#"{"pick":"t0","nodes":[{"id":"t0","slug":"two","#),
+        "{json}"
+    );
+    assert!(json.contains(r#""author":{"name":"Mao","kind":"agent"}"#));
+    assert!(json.contains(r#""author":{"name":"Tim"}"#));
+    assert!(json.contains(r#""neighbours":["t1"],"links_to":[],"linked_from":["t1"]"#));
+    assert!(
+        json.ends_with("\"links\":[{\"from\":\"t1\",\"to\":\"t0\",\"both\":false}]}\n"),
+        "{json}"
+    );
+}
+
+#[test]
+fn a_journal_with_no_tales_has_a_graph_with_none() {
+    let files = build(&[], &site(), &theme());
+    assert_eq!(field(&files["graph/index.html"], "count"), "0/0/0/0");
+    assert_eq!(
+        files["graph.json"],
+        "{\"pick\":null,\"nodes\":[],\"links\":[]}\n"
     );
 }

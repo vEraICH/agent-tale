@@ -11,9 +11,15 @@ themes/front-desk/
   templates/   base.html, header.html, footer.html, flask.html, tale.html, author-row.html, series-nav.html,
                neighbours.html, index-bar.html, list.html, list-lede.html, tale-row.html,
                topics.html, authors.html, author.html, crew-lede.html, series-list.html,
-               series.html, series-lede.html, series-facts.html (minijinja)
+               series.html, series-lede.html, series-facts.html, graph.html, orb-map.html,
+               orb-walk.html (minijinja)
   assets/      every file here is published at /assets/ (files starting with "." are not)
+  generated/   graph.css: written at each build to /assets/graph.css, from the graph's ids and numbers only
 ```
+
+The turning graph is one component, `orb-map.html` (the whole map) and `orb-walk.html` (the phone walk), with its
+own class names (`orb-`, `vg`), kept apart from the graph page's (`g`). Its tilt is a skin: `orb-k-flat` (0.5) on
+the graph page. The home page will include `orb-map.html` with its own skin.
 
 The engine gives each template data and no words: the theme decides what is written and how. A journal's own
 template folder can replace any of these templates by name.
@@ -25,6 +31,7 @@ template folder can replace any of these templates by name.
 | `assets/style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
 | `assets/theme.js` | Day/night: picks the theme before first paint, and runs the button |
 | `assets/menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
+| `assets/graph.js` | The graph page's picking: reads `/graph.json`; the map, the beads, the walk and the side card follow the picked tale, and the address gains `#<slug>`. Holds the graph still while touched. Without it the page shows the most linked tale picked |
 | `assets/index.js` | "In this tale": names the section being read in the phone bar and marks it in the side list; closes the phone list after a pick and on Escape |
 | `assets/figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
 | `assets/OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |

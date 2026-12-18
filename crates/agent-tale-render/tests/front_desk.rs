@@ -812,3 +812,156 @@ fn the_four_new_pages_have_one_h1_and_pass_the_security_checks() {
         );
     }
 }
+
+// ─── rust-03g: the graph page ───
+
+#[test]
+fn the_graph_page_has_10_tales_7_links_and_4_in_the_tray() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let graph = page_of(&files, "graph/index.html");
+    assert!(graph.contains("<title>The graph — VRA Lab</title>"));
+    assert!(graph.contains(
+        "<p class=\"tdesc tdesc-narrow\">10 tales and the 7 links between them. Pick a tale to see what it connects to.</p>"
+    ));
+    let desk =
+        &graph[graph.find("gbox gdesk").unwrap_or(0)..graph.find("gbox gphone").unwrap_or(0)];
+    assert_eq!(desk.matches("<span class=\"orb-n deep p-t").count(), 6);
+    assert_eq!(desk.matches("<line ").count(), 7);
+    assert_eq!(desk.matches("<a href=\"/tales/").count(), 6 + 4);
+    let tray = &desk[desk.find("class=\"gtray\"").unwrap_or(0)..];
+    assert_eq!(tray.matches("class=\"gt\"").count(), 4);
+    assert!(tray.contains("<i class=\"vgd d0\"></i>Threadline</a>"));
+    let mut with_graph = site(None);
+    with_graph.menu.push(Link::new("The graph", "/graph/"));
+    let marked = page_of(
+        &build(&corpus("sites/vra-lab/content/posts"), &with_graph),
+        "graph/index.html",
+    );
+    assert!(
+        marked
+            .contains("<a href=\"/graph/\" class=\"nav-link\" aria-current=\"true\">The graph</a>")
+    );
+}
+
+#[test]
+fn with_no_script_the_most_linked_tale_is_picked() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let graph = page_of(&files, "graph/index.html");
+    // Three tales have three links; The Graph Awakens is the newest of them.
+    assert!(graph.contains(
+        "<a href=\"/tales/vra-lab-story-3/\" class=\"vgn col n-t0 sel\" data-id=\"t0\" tabindex=\"-1\">"
+    ));
+    assert_eq!(graph.matches("class=\"vgn col n-t").count(), 6);
+    // In the map and again in the walk.
+    assert_eq!(graph.matches(" sel\" data-id=").count(), 2);
+    assert_eq!(graph.matches(" nb\" data-id=").count(), 6);
+    assert_eq!(graph.matches(" far\" data-id=").count(), 2);
+    // Its links are on, and its beads run: two in (linked from), three out (links to).
+    assert_eq!(graph.matches("class=\"ge ").count(), 7);
+    assert_eq!(graph.matches(" on\" data-from=").count(), 3);
+    assert_eq!(graph.matches(" t-t0 sd").count(), 2);
+    assert_eq!(graph.matches("orb-s f-t0 t-").count(), 3);
+    // The side card.
+    assert!(graph.contains(
+        "<span class=\"tt gsel-title\" data-g=\"title\">The Graph Awakens: When Connections Become the Product</span>"
+    ));
+    assert!(graph.contains(
+        "<span class=\"gsel-meta\" data-g=\"meta\">9 Apr 2026 · Tim, agent · 4 min read</span>"
+    ));
+    assert_eq!(graph.matches("class=\"gside-row tale-link\"").count(), 5);
+    // The walk: the same tale in the middle, its three neighbours round it.
+    assert!(graph.contains("<span class=\"orb-n orb-c\"><span class=\"orb-u\"><a href=\"/tales/vra-lab-story-3/\" class=\"vgn col sel\""));
+    assert_eq!(graph.matches("<span class=\"orb-n orb-wn wk3-").count(), 3);
+    assert_eq!(graph.matches("<i class=\"orb-spoke wk3-").count(), 3);
+}
+
+#[test]
+fn the_plain_list_has_every_tale_as_a_real_link() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let graph = page_of(&files, "graph/index.html");
+    let list = &graph[graph.find("<div class=\"gcols\">").unwrap_or(0)..];
+    let list = &list[..list.find("</div>").unwrap_or(0)];
+    let rows: Vec<&str> = list.split("<a href=\"").skip(1).collect();
+    assert_eq!(rows.len(), 10);
+    for row in &rows {
+        let href = &row[..row.find('"').unwrap_or(0)];
+        let path = format!("{}index.html", href.trim_start_matches('/'));
+        assert!(files.contains_key(&path), "{href}");
+    }
+    assert!(rows[0].contains("<span class=\"tt\">The Graph Awakens</span>"));
+    assert!(rows[0].contains("<span class=\"pn\">3 links</span>"));
+    assert!(rows[5].contains("<span class=\"pn\">1 link</span>"));
+    assert!(rows[9].contains("<span class=\"pn\">0 links</span>"));
+}
+
+#[test]
+fn graph_css_holds_no_word_of_any_title_or_slug() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let files = build(&tales, &site(None));
+    let css = String::from_utf8_lossy(&files["assets/graph.css"]).to_lowercase();
+    for tale in &tales {
+        let title = tale
+            .frontmatter
+            .as_ref()
+            .map(|fm| fm.title.clone())
+            .unwrap_or_default();
+        for word in title
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| w.chars().count() >= 4)
+        {
+            assert!(
+                !css.contains(&word.to_lowercase()),
+                "\"{word}\" in graph.css"
+            );
+        }
+        assert!(!css.contains(&tale.slug), "{} in graph.css", tale.slug);
+    }
+    // Built again, the same bytes.
+    assert_eq!(
+        files["assets/graph.css"],
+        build(&tales, &site(None))["assets/graph.css"]
+    );
+    assert!(css.starts_with(".p-t0{left:"));
+    assert_eq!(css.matches(".p-t").count(), 6);
+}
+
+#[test]
+fn graph_json_has_every_tale_and_link() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let json = String::from_utf8_lossy(&files["graph.json"]).into_owned();
+    assert!(
+        json.starts_with(
+            "{\"pick\":\"t0\",\"nodes\":[{\"id\":\"t0\",\"slug\":\"vra-lab-story-3\","
+        )
+    );
+    assert_eq!(json.matches("\"slug\":").count(), 10);
+    assert_eq!(json.matches("\"both\":").count(), 7);
+    assert!(!json.contains('<'));
+}
+
+#[test]
+fn the_graph_page_passes_the_security_checks_and_its_script_writes_no_html() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let html = page_of(&files, "graph/index.html");
+    assert_eq!(html.matches("<h1").count(), 1);
+    assert!(html.contains(CSP));
+    assert!(!html.contains("<style") && !html.contains(" style="));
+    assert!(html.contains("<link rel=\"stylesheet\" href=\"/assets/graph.css\">"));
+    assert!(html.contains("<script src=\"/assets/graph.js\" defer></script>"));
+    // The map is hidden from screen readers until the script makes its tales buttons.
+    assert_eq!(html.matches("aria-hidden=\"true\" data-orb=").count(), 2);
+    let js = String::from_utf8_lossy(&files["assets/graph.js"]).into_owned();
+    for bad in [
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+        ".style",
+        "'style'",
+        "\"style\"",
+    ] {
+        assert!(!js.contains(bad), "graph.js uses {bad}");
+    }
+}
