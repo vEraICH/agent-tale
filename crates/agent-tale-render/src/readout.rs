@@ -1,11 +1,11 @@
-//! The footer's lab readout, counted when the site is built. Nothing here runs in the browser.
-//! Ported from the rl-23 shell (PR #21, `lab-readout.ts`).
+//! The site's numbers, counted when it is built: tales, links between them, the last tale.
+//! Nothing here runs in the browser. Ported from the rl-23 shell (PR #21, `lab-readout.ts`).
 
 use std::collections::HashSet;
 
 use agent_tale_core::Date;
 
-/// The numbers in the footer.
+/// The site's numbers. The theme decides whether and how to show them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Readout {
     pub tales: usize,
@@ -35,22 +35,6 @@ impl Readout {
                 .max_by_key(|d| d.as_millisecond()),
         }
     }
-}
-
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/// A date as the pages show it: `9 Apr 2026`, in UTC so the build machine's time zone does not
-/// move the day.
-pub fn day_month_year(date: Date) -> String {
-    let (year, month, day) = date.ymd();
-    let month = usize::try_from(month - 1)
-        .ok()
-        .and_then(|m| MONTHS.get(m))
-        .copied()
-        .unwrap_or("?");
-    format!("{day} {month} {year}")
 }
 
 #[cfg(test)]
@@ -93,15 +77,5 @@ mod tests {
             Some(date("2026-04-09"))
         );
         assert_eq!(Readout::count(&[], &[]).last_tale, None);
-    }
-
-    #[test]
-    fn dates_read_like_9_apr_2026_in_utc() {
-        assert_eq!(day_month_year(date("2026-04-09")), "9 Apr 2026");
-        assert_eq!(day_month_year(date("2026-09-30T23:30:00Z")), "30 Sep 2026");
-        assert_eq!(
-            day_month_year(date("2026-10-01T01:00:00+07:00")),
-            "30 Sep 2026"
-        );
     }
 }

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ tale.title }} — {{ site.title }}{% endblock %}
+{% block main %}
+<article class="shell tpage">
+<div class="tmain">
+<header class="thead">
+{% set topics = tale.tags[:3] %}{% if topics %}<nav class="topics" aria-label="Topics">{% for topic in topics %}<a href="{{ topic.href }}">{{ topic.label }}</a>{% if not loop.last %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% endfor %}</nav>
+{% endif %}<h1 class="th1">{{ tale.title }}</h1>
+{% if tale.description %}<p class="tdesc">{{ tale.description }}</p>
+{% endif %}<p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · <span class="who">{{ tale.author.name }}</span>{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %} · {{ tale.minutes }} min read</p>
+</header>
+{% if tale.cover %}<img class="cover" src="{{ tale.cover }}" alt="" loading="lazy" decoding="async">
+{% endif %}<div class="prose">
+{{ tale.body }}
+</div>
+<div class="tfoot">
+{% if tale.tags %}<ul class="tags" aria-label="Tags">{% for tag in tale.tags %}<li><a class="pill" href="{{ tag.href }}">{{ tag.label }}</a></li>{% endfor %}</ul>
+{% endif %}<a class="as-markdown tale-link" href="{{ tale.markdown }}">Read this tale as markdown<span class="arrow" aria-hidden="true">→</span></a>
+</div>
+</div>
+{% set toc = tale.sections if tale.sections | length >= 3 else [] %}{% if toc or tale.linked_from or tale.links_to %}<aside class="trail">
+{% if toc %}<nav class="toc" aria-labelledby="toc-title">
+<h2 id="toc-title" class="label">In this tale</h2>
+<ol>{% for item in toc %}<li><a href="#{{ item.id }}"><span class="ixn" aria-hidden="true">{% if loop.index < 10 %}0{% endif %}{{ loop.index }}</span>{{ item.text }}</a></li>{% endfor %}</ol>
+</nav>
+{% endif %}{% if tale.linked_from %}<section class="related-group" aria-labelledby="from-title">
+<h2 id="from-title" class="label">Linked from</h2>
+<ul>{% for t in tale.linked_from %}<li><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="rmeta">{{ t.date | date("day") }}{% if t.author %} · {{ t.author.name }}{% if t.author.kind %}, {{ t.author.kind }}{% endif %}{% endif %}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}{% if tale.links_to %}<section class="related-group" aria-labelledby="to-title">
+<h2 id="to-title" class="label">Links to</h2>
+<ul>{% for t in tale.links_to %}<li><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="rmeta">{{ t.date | date("day") }}{% if t.author %} · {{ t.author.name }}{% if t.author.kind %}, {{ t.author.kind }}{% endif %}{% endif %}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}</aside>
+{% endif %}</article>
+{% set keep = tale.related[:3] %}{% if keep %}<section class="shell keep" aria-labelledby="keep-title">
+<h2 id="keep-title" class="label">Keep reading</h2>
+<ul>{% for t in keep %}<li class="rise"><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="kmeta">{{ t.date | date("day") }}{% if t.author %} · {{ t.author.name }}{% if t.author.kind %}, {{ t.author.kind }}{% endif %}{% endif %} · {{ t.minutes }} min read</span>{% if t.description %}<span class="kdesc">{{ t.description }}</span>{% endif %}<span class="more">Read more<span class="arrow" aria-hidden="true">→</span></span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}{% endblock %}

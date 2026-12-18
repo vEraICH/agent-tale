@@ -1,0 +1,350 @@
+//! The engine's page machinery, with a tiny test theme (`tests/fixtures/theme`): loading,
+//! layering, escaping, the stay-in-the-folder rule, the no-theme error, and the data a tale page
+//! gets. No real theme here: see `front_desk.rs` for that.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use agent_tale_core::{Date, Graph, Tale, parse_tale};
+use agent_tale_render::{Link, Site, Theme, build_tale_pages, format_date};
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+fn theme() -> Theme {
+    Theme::load(&fixtures().join("theme")).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn site() -> Site {
+    Site {
+        title: "Test Journal".into(),
+        url: "https://journal.example".into(),
+        language: "en".into(),
+        menu: vec![Link::new("Tales", "/tales/"), Link::new("About", "/about/")],
+        footer_groups: Vec::new(),
+        licence: "All rights reserved".into(),
+        build: None,
+        extra: [("note".to_owned(), "a journal's own value".to_owned())].into(),
+    }
+}
+
+fn tale(slug: &str, frontmatter: &str, body: &str) -> Tale {
+    parse_tale(
+        &format!("{slug}.md"),
+        &format!("---\n{frontmatter}\n---\n{body}"),
+    )
+}
+
+fn build(tales: &[Tale], site: &Site, theme: &Theme) -> BTreeMap<String, String> {
+    let graph = Graph::from_tales(tales, "posts");
+    build_tale_pages(tales, &graph, site, theme)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .into_iter()
+        .map(|f| (f.path, String::from_utf8_lossy(&f.bytes).into_owned()))
+        .collect()
+}
+
+/// The value of `name=` on its line of the test theme's page.
+fn field(page: &str, name: &str) -> String {
+    let prefix = format!("{name}=");
+    page.lines()
+        .find_map(|l| l.strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("no {name}= in\n{page}"))
+        .to_owned()
+}
+
+/// A temporary folder, removed when dropped.
+struct TempDir(PathBuf);
+
+impl TempDir {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("agent-tale-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+        Self(dir)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+// ─── Loading ───
+
+#[test]
+fn a_theme_is_every_template_and_every_asset_in_its_folder() {
+    let theme = theme();
+    assert_eq!(
+        theme.template_names(),
+        ["base.html", "parts/body.html", "tale.html"]
+    );
+    // A file whose name starts with "." is not published.
+    assert_eq!(
+        theme.asset_paths(),
+        ["assets/fonts/test.woff2", "assets/site.css"]
+    );
+}
+
+#[test]
+fn the_assets_are_published_as_they_are() {
+    let files = build(
+        &[tale("a", "title: A\ndate: 2026-01-01", "")],
+        &site(),
+        &theme(),
+    );
+    assert_eq!(files["assets/site.css"], "body { color: black; }\n");
+    assert!(files.contains_key("assets/fonts/test.woff2"));
+    assert!(!files.keys().any(|p| p.contains(".hidden")));
+}
+
+#[test]
+fn with_no_theme_building_is_an_error_with_a_plain_message() {
+    let e = Theme::require(None).err().map(|e| e.to_string());
+    assert_eq!(
+        e.as_deref(),
+        Some("no theme: Agent-Tale has no default theme yet, so pass a theme folder")
+    );
+}
+
+#[test]
+fn a_folder_with_no_templates_is_no_theme() {
+    let dir = TempDir::new("empty-theme");
+    let e = Theme::load(&dir.0)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(e.ends_with("a theme needs a templates/ folder"), "{e}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_template_or_asset_that_leads_outside_the_theme_is_refused() {
+    use std::os::unix::fs::symlink;
+    let outside = TempDir::new("outside");
+    fs::write(outside.0.join("secret.html"), "secret").unwrap_or_else(|e| panic!("{e}"));
+
+    for folder in ["templates", "assets"] {
+        let dir = TempDir::new(&format!("linked-{folder}"));
+        fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(dir.0.join("templates/tale.html"), "x").unwrap_or_else(|e| panic!("{e}"));
+        fs::create_dir_all(dir.0.join(folder)).unwrap_or_else(|e| panic!("{e}"));
+        symlink(
+            outside.0.join("secret.html"),
+            dir.0.join(folder).join("link.html"),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let e = Theme::load(&dir.0)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        assert!(e.contains("leads outside its folder"), "{folder}: {e}");
+    }
+
+    // A linked folder that leads out is refused too.
+    let dir = TempDir::new("linked-dir");
+    fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
+    symlink(&outside.0, dir.0.join("templates/parts")).unwrap_or_else(|e| panic!("{e}"));
+    let e = Theme::load(&dir.0)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(e.contains("leads outside its folder"), "{e}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_that_stays_inside_the_theme_is_fine() {
+    use std::os::unix::fs::symlink;
+    let dir = TempDir::new("inner-link");
+    fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(dir.0.join("templates/tale.html"), "x").unwrap_or_else(|e| panic!("{e}"));
+    symlink(
+        dir.0.join("templates/tale.html"),
+        dir.0.join("templates/copy.html"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(theme.template_names(), ["copy.html", "tale.html"]);
+}
+
+#[test]
+fn a_template_cannot_include_a_file_by_path() {
+    let dir = TempDir::new("include-path");
+    fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(
+        dir.0.join("templates/tale.html"),
+        "{% include \"../../Cargo.toml\" %}",
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
+    let graph = Graph::from_tales(&tales, "posts");
+    let e = build_tale_pages(&tales, &graph, &site(), &theme)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(e.contains("not found"), "{e}");
+}
+
+// ─── Layering ───
+
+#[test]
+fn a_journal_template_replaces_the_theme_template_of_the_same_name() {
+    let theme = theme()
+        .with_overrides(&fixtures().join("override"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let files = build(
+        &[tale("a", "title: A\ndate: 2026-01-01", "")],
+        &site(),
+        &theme,
+    );
+    let page = &files["tales/a/index.html"];
+    assert!(page.contains("<body class=\"mine\">"), "{page}");
+    // tale.html is still the theme's.
+    assert_eq!(field(page, "title"), "A");
+}
+
+// ─── Escaping ───
+
+#[test]
+fn every_value_is_escaped_but_the_body() {
+    let tales = [tale(
+        "x",
+        "title: '<script>alert(1)</script> & \"q\" ''s'\ndate: 2026-01-01\ntags: ['<b>']",
+        "*fine* <i>raw</i>",
+    )];
+    let files = build(&tales, &site(), &theme());
+    let page = &files["tales/x/index.html"];
+    assert_eq!(
+        field(page, "title"),
+        "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;q&quot; &#39;s"
+    );
+    assert!(field(page, "tags").starts_with("&lt;b&gt;>"));
+    assert_eq!(
+        field(page, "body"),
+        "<p><em>fine</em> &lt;i&gt;raw&lt;/i&gt;</p>"
+    );
+    // Addresses keep their slashes.
+    assert_eq!(field(page, "canonical"), "https://journal.example/tales/x/");
+}
+
+// ─── The data a tale page gets ───
+
+#[test]
+fn a_tale_page_gets_its_data_and_no_words() {
+    let tales = [
+        tale(
+            "a",
+            "title: A\ndate: 2026-04-04\nauthor: tim\ntags: [one, Two Words]",
+            "## First\n\n## Second\n\n### Not a section\n\nSee [[b]].",
+        ),
+        tale(
+            "b",
+            "title: B\ndate: 2026-04-09\nagent: Mao",
+            "Back to [[a]].",
+        ),
+        tale("c", "title: C\ndate: 2026-03-01", "Alone."),
+    ];
+    let files = build(&tales, &site(), &theme());
+    let a = &files["tales/a/index.html"];
+    assert_eq!(field(a, "date"), "4 Apr 2026");
+    assert_eq!(field(a, "iso"), "2026-04-04T00:00:00.000Z");
+    assert_eq!(field(a, "author"), "tim/");
+    assert_eq!(field(a, "minutes"), "1");
+    assert_eq!(
+        field(a, "tags"),
+        "one>/topics/one/;Two Words>/topics/two-words/;"
+    );
+    assert_eq!(field(a, "sections"), "first=First;second=Second;");
+    assert_eq!(field(a, "linked_from"), "b;");
+    assert_eq!(field(a, "links_to"), "b;");
+    assert_eq!(field(a, "related"), "b;");
+    assert_eq!(field(a, "readout"), "3/1/2026-04-09/");
+    assert_eq!(field(a, "menu"), "Tales*;About;");
+    assert_eq!(field(a, "extra"), "a journal&#39;s own value");
+    assert_eq!(field(a, "markdown"), "/tales/a.md");
+    assert!(a.contains("<title>A | Test Journal</title>"));
+
+    let b = &files["tales/b/index.html"];
+    assert_eq!(field(b, "author"), "Mao/agent");
+    let c = &files["tales/c/index.html"];
+    assert_eq!(field(c, "author"), "");
+    assert_eq!(files["tales/a.md"], tales[0].raw);
+}
+
+#[test]
+fn the_build_label_is_in_the_readout_when_set() {
+    let mut settings = site();
+    settings.build = Some("20261218.1".into());
+    let files = build(
+        &[tale("a", "title: A\ndate: 2026-01-01", "")],
+        &settings,
+        &theme(),
+    );
+    assert_eq!(
+        field(&files["tales/a/index.html"], "readout"),
+        "1/0/2026-01-01/20261218.1"
+    );
+}
+
+#[test]
+fn a_draft_gets_no_page_is_not_counted_and_is_not_linked() {
+    let tales = [
+        tale("shown", "title: Shown\ndate: 2026-01-01", "See [[hidden]]."),
+        tale(
+            "hidden",
+            "title: Hidden\ndate: 2026-01-02\ndraft: true",
+            "See [[shown]].",
+        ),
+    ];
+    let files = build(&tales, &site(), &theme());
+    assert!(!files.contains_key("tales/hidden/index.html"));
+    assert!(!files.contains_key("tales/hidden.md"));
+    let page = &files["tales/shown/index.html"];
+    assert_eq!(
+        field(page, "body"),
+        "<p>See <span class=\"wikilink wikilink-broken\">hidden</span>.</p>"
+    );
+    assert_eq!(field(page, "linked_from"), "");
+    assert!(field(page, "readout").starts_with("1/0/"));
+}
+
+// ─── Dates ───
+
+#[test]
+fn the_date_filter_has_a_few_fixed_patterns_in_utc() {
+    let date = |s: &str| Date::parse(s).unwrap_or_else(|| panic!("{s}"));
+    let d = date("2026-10-01T01:00:00+07:00");
+    assert_eq!(format_date(d, "day").as_deref(), Some("30 Sep 2026"));
+    assert_eq!(format_date(d, "month").as_deref(), Some("Sep 2026"));
+    assert_eq!(format_date(d, "year").as_deref(), Some("2026"));
+    assert_eq!(format_date(d, "ymd").as_deref(), Some("2026-09-30"));
+    assert_eq!(
+        format_date(d, "iso").as_deref(),
+        Some("2026-09-30T18:00:00.000Z")
+    );
+    assert_eq!(format_date(d, "dd/mm/yyyy"), None);
+}
+
+#[test]
+fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
+    let dir = TempDir::new("bad-pattern");
+    fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(
+        dir.0.join("templates/tale.html"),
+        "{{ tale.date | date(\"long\") }}",
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
+    let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
+    let graph = Graph::from_tales(&tales, "posts");
+    let e = build_tale_pages(&tales, &graph, &site(), &theme)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(e.contains("unknown pattern \"long\""), "{e}");
+}

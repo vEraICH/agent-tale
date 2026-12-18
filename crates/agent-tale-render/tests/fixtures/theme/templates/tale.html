@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}{{ tale.title }} | {{ site.title }}{% endblock %}{% block main %}
+title={{ tale.title }}
+date={{ tale.date | date("day") }}
+iso={{ tale.date | date("iso") }}
+author={% if tale.author %}{{ tale.author.name }}/{{ tale.author.kind }}{% endif %}
+minutes={{ tale.minutes }}
+tags={% for t in tale.tags %}{{ t.label }}>{{ t.href }};{% endfor %}
+sections={% for s in tale.sections %}{{ s.id }}={{ s.text }};{% endfor %}
+linked_from={% for t in tale.linked_from %}{{ t.slug }};{% endfor %}
+links_to={% for t in tale.links_to %}{{ t.slug }};{% endfor %}
+related={% for t in tale.related %}{{ t.slug }};{% endfor %}
+readout={{ readout.tales }}/{{ readout.links }}/{% if readout.last_tale %}{{ readout.last_tale | date("ymd") }}{% endif %}/{{ readout.build }}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+extra={{ site.extra.note }}
+markdown={{ tale.markdown }}
+canonical={{ page.canonical }}
+{% include "parts/body.html" %}
+{% endblock %}

@@ -1,5 +1,7 @@
 //! A journal's settings. Filled by the caller for now; a settings file comes in stage 4.
 
+use std::collections::BTreeMap;
+
 /// A link in the menu or the footer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
@@ -26,9 +28,9 @@ pub struct LinkGroup {
 /// What every page of a journal shares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Site {
-    /// The journal's name, in the header and every page title: `VRA Lab`.
+    /// The journal's name, for the theme to show: `My Journal`.
     pub title: String,
-    /// The site's address, with no `/` at the end: `https://www.vra-lab.tech`.
+    /// The site's address, with no `/` at the end: `https://journal.example`.
     pub url: String,
     /// The pages' language, for `<html lang>`: `en`.
     pub language: String,
@@ -38,8 +40,9 @@ pub struct Site {
     pub footer_groups: Vec<LinkGroup>,
     /// The footer's licence line.
     pub licence: String,
-    /// The build label in the lab readout. `None` leaves that line out.
+    /// A label for this build, for the theme to show if it wants. `None` when there is none.
     pub build: Option<String>,
-    /// Where "See Sathana" goes. Used by the home page (not built yet).
-    pub sathana: String,
+    /// The journal's own values, by name, for its theme to read as `site.extra.<name>`. The
+    /// engine gives them as they are and knows nothing of what they mean.
+    pub extra: BTreeMap<String, String>,
 }

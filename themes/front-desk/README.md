@@ -1,17 +1,31 @@
-# Assets
+# Front desk — VRA Lab's theme
 
-Compiled into the crate (`include_bytes!` / `include_str!` in `src/assets.rs`) and written to `/assets/` with every
-site. Nothing is loaded from another site.
+The theme VRA Lab's pages are built with: the approved "Front desk" design (`docs/design/front-desk/`), day and night,
+phone and desktop. **It belongs to VRA Lab, not to Agent-Tale.** It lives here until VRA Lab has its own repo, and
+moves there at the relaunch. Agent-Tale itself has no default theme yet (board task rust-09).
+
+The engine (`crates/agent-tale-render`) loads a theme from a folder when it builds a site:
+
+```
+themes/front-desk/
+  templates/   base.html, header.html, footer.html, flask.html, tale.html (minijinja)
+  assets/      every file here is published at /assets/ (files starting with "." are not)
+```
+
+The engine gives each template data and no words: the theme decides what is written and how. A journal's own
+template folder can replace any of these templates by name.
+
+## Assets
 
 | File | What it is |
 |---|---|
-| `style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
-| `theme.js` | Day/night: picks the theme before first paint, and runs the button |
-| `menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
-| `figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
-| `OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |
-| `favicon.svg` | The tab icon: the flask alone, amber by day and violet by night |
-| `apple-touch-icon.png` | The phone home-screen icon, 180 px |
+| `assets/style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
+| `assets/theme.js` | Day/night: picks the theme before first paint, and runs the button |
+| `assets/menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
+| `assets/figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
+| `assets/OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |
+| `assets/favicon.svg` | The tab icon: the flask alone, amber by day and violet by night |
+| `assets/apple-touch-icon.png` | The phone home-screen icon, 180 px |
 
 ## Where they come from
 
