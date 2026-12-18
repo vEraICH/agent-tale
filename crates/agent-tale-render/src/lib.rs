@@ -33,12 +33,22 @@
 
 #![forbid(unsafe_code)]
 
+mod assets;
 mod html;
 mod id;
+mod pages;
+mod readout;
+mod site;
+mod templates;
 
 use agent_tale_core::Body;
 
+pub use assets::ASSETS;
 pub use id::heading_id;
+pub use pages::{OutputFile, build_tale_pages, tale_href, topic_href};
+pub use readout::{Readout, day_month_year};
+pub use site::{Link, LinkGroup, Site};
+pub use templates::{Error, Templates};
 
 /// How to write the HTML.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

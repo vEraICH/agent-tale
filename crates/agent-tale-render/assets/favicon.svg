@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<style>.t{stroke:#190f09}.a{fill:#b66200}@media (prefers-color-scheme:dark){.t{stroke:#eae7e4}.a{fill:#9982f8}}</style>
+<defs><clipPath id="c"><path transform="rotate(-14 32 36)" d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9 Z"/></clipPath></defs>
+<g transform="translate(-1 -2) scale(1.04)"><g clip-path="url(#c)"><path class="a" d="M0 40 H64 V64 H0 Z"/></g>
+<g transform="rotate(-14 32 36)" class="t" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9"/><path d="M23.5 9 H40.5"/></g></g>
+</svg>

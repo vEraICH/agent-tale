@@ -1,0 +1,24 @@
+<header class="site-header">
+<div class="shell header-row">
+<a href="/" class="brand">{% include "flask.html" %}<span>{{ site.title }}</span></a>
+<nav class="nav-desk" aria-label="Main">
+{% for item in site.menu %}<a href="{{ item.href }}" class="nav-link"{% if item.current %} aria-current="true"{% endif %}>{{ item.label }}</a>
+{% endfor %}</nav>
+<div class="header-tools">
+<button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Night mode" aria-pressed="false">
+<svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="i-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g><g class="i-moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></g></svg>
+</button>
+<details class="nav-menu" id="nav-menu">
+<summary class="icon-btn" aria-label="Menu">
+<svg class="i-open" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+<svg class="i-close" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</summary>
+<nav class="nav-panel" aria-label="Main">
+<div class="shell">
+{% for item in site.menu %}<a href="{{ item.href }}"{% if item.current %} aria-current="true"{% endif %}>{{ item.label }}</a>
+{% endfor %}</div>
+</nav>
+</details>
+</div>
+</div>
+</header>
