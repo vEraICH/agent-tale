@@ -243,8 +243,8 @@ fn a_local_or_mail_link_gets_no_rel() {
 #[test]
 fn an_image_loads_lazily_with_its_alt_and_address_as_written() {
     assert_eq!(
-        html("![A *small* cat](../img/cat.png \"Cat\")"),
-        "<p><img src=\"../img/cat.png\" alt=\"A small cat\" title=\"Cat\" loading=\"lazy\" decoding=\"async\" /></p>"
+        html("Look: ![A *small* cat](../img/cat.png \"Cat\")"),
+        "<p>Look: <img src=\"../img/cat.png\" alt=\"A small cat\" title=\"Cat\" loading=\"lazy\" decoding=\"async\" /></p>"
     );
 }
 
@@ -268,5 +268,45 @@ fn plain_mode_adds_nothing() {
     assert_eq!(
         page("# Hi\n\n[[other]] [x](https://x.y) ![i](/i.png)", plain).html,
         "<h1>Hi</h1>\n<p>[[other]] <a href=\"https://x.y\">x</a> <img src=\"/i.png\" alt=\"i\" /></p>"
+    );
+}
+
+// ─── Figures (rust-03b) ───
+
+#[test]
+fn an_image_alone_in_its_paragraph_is_a_figure_captioned_by_its_alt() {
+    assert_eq!(
+        html("Before.\n\n![The graph, at noon.](/i/graph.png)\n\nAfter."),
+        "<p>Before.</p>\n<figure><img src=\"/i/graph.png\" alt=\"The graph, at noon.\" loading=\"lazy\" decoding=\"async\" />\
+         <figcaption aria-hidden=\"true\">The graph, at noon.</figcaption></figure>\n<p>After.</p>"
+    );
+}
+
+#[test]
+fn a_figure_with_a_title_is_captioned_by_the_title() {
+    assert_eq!(
+        html("![A cat](/cat.png \"Our cat, asleep\")"),
+        "<figure><img src=\"/cat.png\" alt=\"A cat\" title=\"Our cat, asleep\" loading=\"lazy\" decoding=\"async\" />\
+         <figcaption>Our cat, asleep</figcaption></figure>"
+    );
+}
+
+#[test]
+fn an_image_with_no_alt_or_title_is_a_figure_without_caption() {
+    assert_eq!(
+        html("![](/x.png)"),
+        "<figure><img src=\"/x.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" /></figure>"
+    );
+}
+
+#[test]
+fn an_image_among_words_or_in_a_tight_list_stays_inline() {
+    assert_eq!(
+        html("See ![a](/a.png) here."),
+        "<p>See <img src=\"/a.png\" alt=\"a\" loading=\"lazy\" decoding=\"async\" /> here.</p>"
+    );
+    assert_eq!(
+        html("- ![a](/a.png)"),
+        "<ul>\n<li><img src=\"/a.png\" alt=\"a\" loading=\"lazy\" decoding=\"async\" /></li>\n</ul>"
     );
 }
