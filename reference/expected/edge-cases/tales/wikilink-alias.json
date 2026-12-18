@@ -1,0 +1,27 @@
+{
+  "contentHash": "45656bac8fba8d0c",
+  "file": "wikilink-alias.md",
+  "frontmatter": {
+    "date": "2026-01-02T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "links"
+    ],
+    "title": "Wikilink with an alias",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 4
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "this article",
+      "heading": null,
+      "raw": "[[target-a|this article]]",
+      "slug": "target-a"
+    }
+  ]
+}

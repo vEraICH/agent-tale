@@ -1,0 +1,81 @@
+{
+  "contentHash": "e0defdcecb73f09a",
+  "file": "wikilink-syntax.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.95,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "How [[wikilinks]] work and why they're the foundation of the knowledge graph",
+    "draft": false,
+    "tags": [
+      "reference",
+      "core",
+      "wikilinks"
+    ],
+    "title": "Wikilink Syntax — The Connective Tissue of Agent-Tale",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 373
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "knowledge graph",
+      "heading": null,
+      "raw": "[[graph-as-product|knowledge graph]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "remark-wikilink plugin",
+      "heading": null,
+      "raw": "[[devlog-1-2|remark-wikilink plugin]]",
+      "slug": "devlog-1-2"
+    },
+    {
+      "collection": null,
+      "displayText": "graph builder",
+      "heading": null,
+      "raw": "[[devlog-1-3|graph builder]]",
+      "slug": "devlog-1-3"
+    },
+    {
+      "collection": null,
+      "displayText": "content graph engine",
+      "heading": null,
+      "raw": "[[architecture|content graph engine]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "digital gardens",
+      "heading": null,
+      "raw": "[[digital-gardens|digital gardens]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "backlinks panel",
+      "heading": null,
+      "raw": "[[backlinks-are-context|backlinks panel]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "the graph",
+      "heading": null,
+      "raw": "[[graph-as-product|the graph]]",
+      "slug": "graph-as-product"
+    }
+  ]
+}

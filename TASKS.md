@@ -17,9 +17,10 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
-| rust-00 | Write the to-be architecture and get it approved | Merlin | review | — | `docs/architecture-to-be.md` | Approved in chat by Vashira 2026-12-18; this PR puts it in the repo |
+| rust-00 | Write the to-be architecture and get it approved | Merlin | completed | — | `docs/architecture-to-be.md` | PR #22. Approved in chat by Vashira 2026-12-18 |
 | rust-01 | Reference outputs from the Node core: JSON for the live tales, the example tales and a set of odd cases | Tim | completed | — | `docs/architecture-to-be.md` ("Reference outputs") | PR #23. The last job for the Node code. No change to `packages/core/src`, no new dependency |
-| rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | review | rust-01 | `docs/architecture-to-be.md` | `crates/agent-tale-core`. All 75 reference files match, with only the three allowed differences. Oddities kept; fixing them is rust-02b |
+| rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | completed | rust-01 | `docs/architecture-to-be.md` | PR #24. `crates/agent-tale-core`. All 75 reference files match, with only the three allowed differences. Oddities kept; fixing them is rust-02b |
+| rust-02b | Fix the approved oddities (2–6, 9, 10) in the Rust core; Rust gets its own expected files, `reference/expected/` | Tim | review | rust-02 | `reference/README.md` | One commit per fix, each with its regenerated expected files. Oddity 7 kept on purpose |
 | rust-03 | Renderer, page by page | Tim | pending | rust-02 | `docs/design/front-desk/pages.md` | Tale page first |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03 | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |

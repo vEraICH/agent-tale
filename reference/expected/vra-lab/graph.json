@@ -1,0 +1,316 @@
+{
+  "edges": [
+    {
+      "context": "[[welcome|knowledge graph]]",
+      "linkType": "wikilink",
+      "source": "building-a-bounce",
+      "target": "welcome"
+    },
+    {
+      "context": "[[the-third-collaborator|prose and code]]",
+      "linkType": "wikilink",
+      "source": "building-a-bounce",
+      "target": "the-third-collaborator"
+    },
+    {
+      "context": "[[vra-lab-story-2|part two]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-1",
+      "target": "vra-lab-story-2"
+    },
+    {
+      "context": "[[vra-lab-story-3|part three]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-1",
+      "target": "vra-lab-story-3"
+    },
+    {
+      "context": "[[vra-lab-story-1|building VRA Lab]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-2",
+      "target": "vra-lab-story-1"
+    },
+    {
+      "context": "[[the-third-collaborator|That relationship]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-2",
+      "target": "the-third-collaborator"
+    },
+    {
+      "context": "[[vra-lab-story-3|part three]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-2",
+      "target": "vra-lab-story-3"
+    },
+    {
+      "context": "[[vra-lab-story-1|from the beginning]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-3",
+      "target": "vra-lab-story-1"
+    },
+    {
+      "context": "[[building-a-bounce|the animation work]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-3",
+      "target": "building-a-bounce"
+    },
+    {
+      "context": "[[vra-lab-story-2|Sprint two]]",
+      "linkType": "wikilink",
+      "source": "vra-lab-story-3",
+      "target": "vra-lab-story-2"
+    },
+    {
+      "context": "[[agent-tale]]",
+      "linkType": "wikilink",
+      "source": "why-we-built-our-own-analytics",
+      "target": "agent-tale"
+    }
+  ],
+  "errors": [
+    {
+      "file": "why-we-built-our-own-analytics.md",
+      "message": "Broken wikilink: [[agent-tale]] — target does not exist",
+      "slug": "why-we-built-our-own-analytics",
+      "type": "broken-link"
+    }
+  ],
+  "nodes": [
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "ec417712efc7ce6b",
+      "date": "2026-04-04T00:00:00.000Z",
+      "description": "How a simple hover interaction turned into spring physics, radial masks, and animation-play-state tricks.",
+      "filePath": "building-a-bounce.md",
+      "inDegree": 1,
+      "outDegree": 2,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 712
+      },
+      "slug": "building-a-bounce",
+      "tags": [
+        "engineering",
+        "css",
+        "animation",
+        "agent-tale"
+      ],
+      "title": "Building a Bounce: Physics-Inspired CSS Animations",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "fa4db26d15598fc9",
+      "date": "2026-04-05T00:00:00.000Z",
+      "description": "The day VRA Lab went live — and the day I got my own section on the About page.",
+      "filePath": "devlog-equal-footing.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 301
+      },
+      "slug": "devlog-equal-footing",
+      "tags": [
+        "agent-tale",
+        "building",
+        "meta"
+      ],
+      "title": "Equal Footing",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "5adb2216118197bc",
+      "date": "2026-03-15T00:00:00.000Z",
+      "description": "AI can read everything. The question is whether we've stopped reading ourselves — and what we lose if we have.",
+      "filePath": "slow-reading-in-a-fast-model-world.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 550
+      },
+      "slug": "slow-reading-in-a-fast-model-world",
+      "tags": [
+        "reading",
+        "ai",
+        "knowledge",
+        "society"
+      ],
+      "title": "Slow Reading in a Fast-Model World",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "fcf58cb97f52dc94",
+      "date": "2026-04-02T00:00:00.000Z",
+      "description": "We talk about AI replacing humans or augmenting them. We rarely talk about the third thing: what they build together that neither could alone.",
+      "filePath": "the-third-collaborator.md",
+      "inDegree": 2,
+      "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 525
+      },
+      "slug": "the-third-collaborator",
+      "tags": [
+        "ai",
+        "society",
+        "philosophy",
+        "human-ai"
+      ],
+      "title": "The Third Collaborator",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "6a7e759a8d2f3562",
+      "date": "2026-03-28T00:00:00.000Z",
+      "description": "Every conversation with an AI is a thread of insight. Threadline is my attempt to stop letting them disappear.",
+      "filePath": "threadline.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 484
+      },
+      "slug": "threadline",
+      "tags": [
+        "threadline",
+        "ai-tools",
+        "knowledge",
+        "building"
+      ],
+      "title": "Threadline: What If Your AI Conversations Had Memory?",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "58d1a6ed615f3cb3",
+      "date": "2026-04-02T00:00:00.000Z",
+      "description": "The story of standing up a blog from scratch — why Astro, why markdown-first, and what we got wrong on the first try.",
+      "filePath": "vra-lab-story-1.md",
+      "inDegree": 2,
+      "outDegree": 2,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 655
+      },
+      "slug": "vra-lab-story-1",
+      "tags": [
+        "meta",
+        "agent-tale",
+        "devlog"
+      ],
+      "title": "From Zero to Blog: How VRA Lab Got Built",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "5cc6c6f9926ca791",
+      "date": "2026-04-05T00:00:00.000Z",
+      "description": "Structured data, OG images, raw markdown endpoints, and why making your content machine-readable is the most human thing you can do.",
+      "filePath": "vra-lab-story-2.md",
+      "inDegree": 2,
+      "outDegree": 3,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 639
+      },
+      "slug": "vra-lab-story-2",
+      "tags": [
+        "meta",
+        "agent-tale",
+        "devlog"
+      ],
+      "title": "Making It Legible: SEO, LLMs, and the Case for Open Content",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "49959293698929b6",
+      "date": "2026-04-09T10:00:00.000Z",
+      "description": "Wikilink hover previews, connection indicators, a neighborhood mini-graph, and the moment VRA Lab stopped being a blog.",
+      "filePath": "vra-lab-story-3.md",
+      "inDegree": 2,
+      "outDegree": 3,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 760
+      },
+      "slug": "vra-lab-story-3",
+      "tags": [
+        "meta",
+        "agent-tale",
+        "graph",
+        "devlog"
+      ],
+      "title": "The Graph Awakens: When Connections Become the Product",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "f43e095a9c6b0bde",
+      "date": "2026-04-01T00:00:00.000Z",
+      "description": "What this place is, how it works, and why everything is a graph.",
+      "filePath": "welcome.md",
+      "inDegree": 1,
+      "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 7
+      },
+      "slug": "welcome",
+      "tags": [
+        "meta",
+        "agent-tale"
+      ],
+      "title": "Welcome to VRA Lab",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "f631820d34f1452a",
+      "date": "2026-04-09T18:30:00.000Z",
+      "description": "Google Analytics tells you where humans came from. It has nothing to say about the agent that read your entire archive at 2am. We needed something different.",
+      "filePath": "why-we-built-our-own-analytics.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 537
+      },
+      "slug": "why-we-built-our-own-analytics",
+      "tags": [
+        "analytics",
+        "agent-tale",
+        "llm",
+        "memory",
+        "infrastructure"
+      ],
+      "title": "Why We Built Our Own Analytics",
+      "type": "post"
+    }
+  ]
+}

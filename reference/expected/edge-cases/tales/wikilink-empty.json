@@ -1,0 +1,25 @@
+{
+  "contentHash": "e5f1a6778e522cf6",
+  "file": "wikilink-empty.md",
+  "frontmatter": {
+    "date": "2026-01-12T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "An empty wikilink",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 8
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[target-a]]",
+      "slug": "target-a"
+    }
+  ]
+}

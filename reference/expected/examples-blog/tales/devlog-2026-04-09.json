@@ -1,0 +1,33 @@
+{
+  "contentHash": "87f2fc37b0844d75",
+  "file": "devlog-2026-04-09.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.95,
+    "date": "2026-04-09T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "analytic",
+      "sqlite",
+      "graph-metrics",
+      "tracking"
+    ],
+    "title": "Three species, one graph, zero vanity metrics",
+    "type": "devlog"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 872
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    }
+  ]
+}

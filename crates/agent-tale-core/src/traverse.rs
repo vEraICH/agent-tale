@@ -23,14 +23,14 @@ pub struct GraphStats {
 }
 
 impl Graph {
-    /// Tales that link to `slug`, once per link.
+    /// Tales that link to `slug`, each once.
     pub fn backlinks(&self, slug: &str) -> Vec<&GraphNode> {
         self.edges_of(&self.incoming, slug)
             .filter_map(|e| self.node(&e.source))
             .collect()
     }
 
-    /// Tales `slug` links to, once per link. Broken links are left out.
+    /// Tales `slug` links to, each once. Broken links are left out.
     pub fn outlinks(&self, slug: &str) -> Vec<&GraphNode> {
         self.edges_of(&self.outgoing, slug)
             .filter_map(|e| self.node(&e.target))
@@ -94,7 +94,8 @@ impl Graph {
             .collect()
     }
 
-    /// Tales with no links in or out. A tale that only links to itself is not one.
+    /// Tales with no links in or out. Links to itself don't count, so a tale that only links to
+    /// itself is one.
     pub fn orphans(&self) -> Vec<&GraphNode> {
         self.nodes
             .iter()

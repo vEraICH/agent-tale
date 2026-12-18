@@ -1,15 +1,23 @@
 //! The graph: tales are nodes, wikilinks are edges. Port of `packages/core/src/graph/builder.ts`.
 //!
-//! Kept as the Node core had it, oddities included (see `reference/README.md`):
+//! The rules, and where they differ from the Node core (see `reference/README.md`):
 //!
+//! - A tale whose frontmatter breaks the rules, or can't be read, is not in the graph: no node,
+//!   no edges. Its error is reported, and a link to it is a broken link. (Node made a node and
+//!   edges for it.) Stopping a build is the caller's job: see [`Graph::any_tale_failed`].
+//! - A link from a tale to itself makes no edge and counts in no degree. It is still in the
+//!   tale's `wikilinks`. (Node made an edge, so such a tale was never an orphan.)
+//! - A node carries its tale's reading time. (Node computed it and threw it away.)
 //! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
-//!   last (JavaScript's `Map.set`).
-//! - A tale whose frontmatter breaks the rules is still a node, with no date, no description, no
-//!   tags and no agent, titled by its raw `title` or else its slug. Its links are still edges.
-//! - Two links to one tale are two edges, counted twice in every degree.
-//! - Each broken link is its own error, even to the same missing tale.
+//!   last (JavaScript's `Map.set`). Kept from the Node core.
+//! - Several links from one tale to another make one edge, with the first link's text as its
+//!   context. A degree counts tales, not links: out-degree is the number of other tales linked
+//!   to (existing or not), in-degree the number of tales linking in. Every link is still in the
+//!   tale's `wikilinks`. (Node made an edge per link and counted each.)
+//! - A broken link is one error per tale and missing target, however often the tale names it.
+//!   (Node reported every link.)
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
 
@@ -17,6 +25,7 @@ use serde::Serialize;
 
 use crate::date::Date;
 use crate::frontmatter::{FrontmatterError, TaleType};
+use crate::reading_time::ReadingTime;
 use crate::tale::{Tale, read_tales};
 
 /// A tale in the graph.
@@ -29,14 +38,15 @@ pub struct GraphNode {
     pub collection: String,
     pub file_path: String,
     pub content_hash: String,
-    /// `None` when the frontmatter broke the rules. The Node core used the time of the build.
-    pub date: Option<Date>,
+    pub date: Date,
     pub tags: Vec<String>,
     pub agent: Option<String>,
     #[serde(rename = "type")]
     pub kind: TaleType,
     pub in_degree: usize,
     pub out_degree: usize,
+    /// `None` only if the markdown could not be read (see [`ErrorKind::Parse`]).
+    pub reading_time: Option<ReadingTime>,
 }
 
 /// A link from one tale to another.
@@ -71,9 +81,10 @@ pub struct BuildError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ErrorKind {
-    /// The frontmatter broke the rules. The tale is still a node.
+    /// The frontmatter broke the rules. The tale is not in the graph.
     Frontmatter,
-    /// The file could not be read. The tale is not a node.
+    /// The frontmatter (or the markdown) could not be read. With unreadable frontmatter the tale
+    /// is not in the graph.
     Parse,
     /// A wikilink to a tale that does not exist.
     BrokenLink,
@@ -103,6 +114,8 @@ impl Graph {
         let mut by_slug = HashMap::new();
         let mut edges = Vec::new();
         let mut errors = Vec::new();
+        // (source, target) of every edge made.
+        let mut pairs: HashSet<(String, String)> = HashSet::new();
 
         for tale in tales {
             let error = |kind, message| BuildError {
@@ -111,29 +124,8 @@ impl Graph {
                 kind,
                 message,
             };
-            let mut node = GraphNode {
-                slug: tale.slug.clone(),
-                title: tale.slug.clone(),
-                description: None,
-                collection: collection.to_owned(),
-                file_path: tale.file.clone(),
-                content_hash: tale.content_hash.clone(),
-                date: None,
-                tags: Vec::new(),
-                agent: None,
-                kind: TaleType::Post,
-                in_degree: 0,
-                out_degree: 0,
-            };
-            match &tale.frontmatter {
-                Ok(fm) => {
-                    node.title.clone_from(&fm.title);
-                    node.description.clone_from(&fm.description);
-                    node.date = Some(fm.date);
-                    node.tags.clone_from(&fm.tags);
-                    node.agent.clone_from(&fm.agent);
-                    node.kind = fm.kind;
-                }
+            let fm = match &tale.frontmatter {
+                Ok(fm) => fm,
                 Err(FrontmatterError::Unreadable(message)) => {
                     errors.push(error(
                         ErrorKind::Parse,
@@ -141,14 +133,27 @@ impl Graph {
                     ));
                     continue;
                 }
-                Err(FrontmatterError::Invalid { title, issues }) => {
+                Err(FrontmatterError::Invalid { issues, .. }) => {
                     let described: Vec<String> = issues.iter().map(|i| i.describe()).collect();
                     errors.push(error(ErrorKind::Frontmatter, described.join("; ")));
-                    if let Some(title) = title {
-                        node.title.clone_from(title);
-                    }
+                    continue;
                 }
-            }
+            };
+            let mut node = GraphNode {
+                slug: tale.slug.clone(),
+                title: fm.title.clone(),
+                description: fm.description.clone(),
+                collection: collection.to_owned(),
+                file_path: tale.file.clone(),
+                content_hash: tale.content_hash.clone(),
+                date: fm.date,
+                tags: fm.tags.clone(),
+                agent: fm.agent.clone(),
+                kind: fm.kind,
+                in_degree: 0,
+                out_degree: 0,
+                reading_time: tale.body.as_ref().map(|b| b.reading_time.clone()),
+            };
             let links = match &tale.body {
                 Some(body) => body.wikilinks.as_slice(),
                 None => {
@@ -159,7 +164,12 @@ impl Graph {
                     &[]
                 }
             };
-            node.out_degree = links.len();
+            let links: Vec<_> = links.iter().filter(|l| l.slug != tale.slug).collect();
+            node.out_degree = links
+                .iter()
+                .map(|l| l.slug.as_str())
+                .collect::<HashSet<_>>()
+                .len();
             match by_slug.get(&tale.slug) {
                 Some(&i) => nodes[i] = node,
                 None => {
@@ -167,12 +177,16 @@ impl Graph {
                     nodes.push(node);
                 }
             }
-            edges.extend(links.iter().map(|link| GraphEdge {
-                source: tale.slug.clone(),
-                target: link.slug.clone(),
-                link_type: LinkType::Wikilink,
-                context: link.raw.clone(),
-            }));
+            for link in links {
+                if pairs.insert((tale.slug.clone(), link.slug.clone())) {
+                    edges.push(GraphEdge {
+                        source: tale.slug.clone(),
+                        target: link.slug.clone(),
+                        link_type: LinkType::Wikilink,
+                        context: link.raw.clone(),
+                    });
+                }
+            }
         }
 
         for edge in &edges {
@@ -180,6 +194,7 @@ impl Graph {
                 nodes[i].in_degree += 1;
             }
         }
+        // One edge per (source, target), so one error per tale and missing target.
         for edge in &edges {
             if !by_slug.contains_key(&edge.target) {
                 errors.push(BuildError {
@@ -229,5 +244,18 @@ impl Graph {
     /// Problems in the order found: frontmatter and parse errors, file by file, then broken links.
     pub fn errors(&self) -> &[BuildError] {
         &self.errors
+    }
+
+    /// The errors of tales that could not be read or broke the rules: every tale left out of the
+    /// graph, and any tale whose markdown could not be read. Broken links are not among them.
+    pub fn failed_tales(&self) -> impl Iterator<Item = &BuildError> {
+        self.errors
+            .iter()
+            .filter(|e| matches!(e.kind, ErrorKind::Frontmatter | ErrorKind::Parse))
+    }
+
+    /// Did any tale fail? A build should stop if so; the graph holds only the tales that passed.
+    pub fn any_tale_failed(&self) -> bool {
+        self.failed_tales().next().is_some()
     }
 }

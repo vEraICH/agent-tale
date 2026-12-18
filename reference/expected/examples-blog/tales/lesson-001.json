@@ -1,0 +1,37 @@
+{
+  "contentHash": "8820996311aa54fc",
+  "file": "lesson-001.md",
+  "frontmatter": {
+    "agent": "tim",
+    "applies_to": [
+      "devlog-1-8"
+    ],
+    "confidence": 0.95,
+    "date": "2026-03-14T00:00:00.000Z",
+    "draft": false,
+    "insight": "Astro scopes styles by default. Any CSS that needs to reach slotted content, rendered markdown, or child components must use <style is:global>. This isn't a bug — it's a feature. Scoping protects you. But when you're building a theme, your styles ARE global by nature.",
+    "mistake": "Used a regular <style> tag in BaseLayout.astro to import global.css and prose.css. Astro's scoping added data-astro-cid attributes to every selector, but rendered markdown content (slotted via content collections) doesn't carry those attributes. The prose styles silently failed — code blocks, headings, and typography looked wrong.",
+    "tags": [
+      "lesson",
+      "astro",
+      "css",
+      "scoping"
+    ],
+    "title": "Astro Scoped Styles Don't Reach Slotted Content",
+    "type": "lesson"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 311
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "the theme layout work",
+      "heading": null,
+      "raw": "[[devlog-1-8|the theme layout work]]",
+      "slug": "devlog-1-8"
+    }
+  ]
+}

@@ -244,3 +244,242 @@ fn a_slug_seen_twice_keeps_its_first_place_and_its_last_data() {
     assert_eq!(targets(&g, "x"), ["y"]);
     assert_eq!(degrees(&g, "y"), (1, 0));
 }
+
+// ─── The fixes of rust-02b ───
+
+/// A tale from a file name and its whole text.
+fn tale(file: &str, raw: &str) -> agent_tale_core::Tale {
+    agent_tale_core::parse_tale(file, raw)
+}
+
+/// A tale with good frontmatter and this body.
+fn good(slug: &str, body: &str) -> agent_tale_core::Tale {
+    tale(
+        &format!("{slug}.md"),
+        &format!("---\ntitle: {slug}\ndate: 2026-01-01\n---\n{body}"),
+    )
+}
+
+fn error_kinds(graph: &Graph) -> Vec<(String, ErrorKind)> {
+    graph
+        .errors()
+        .iter()
+        .map(|e| (e.slug.clone(), e.kind))
+        .collect()
+}
+
+// Fix A: a tale with broken frontmatter is not part of the graph.
+
+#[test]
+fn a_tale_that_breaks_the_rules_has_no_node_and_no_edges() {
+    let tales = [
+        tale(
+            "bad.md",
+            "---\ntitle: Bad\ndate: someday\n---\nSee [[good]].",
+        ),
+        good("good", "Nothing."),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.node("bad").is_none());
+    assert!(g.edges().is_empty());
+    assert_eq!(degrees(&g, "good"), (0, 0));
+    assert_eq!(
+        error_kinds(&g),
+        [("bad".to_owned(), ErrorKind::Frontmatter)]
+    );
+    assert_eq!(g.errors()[0].file, "bad.md");
+}
+
+#[test]
+fn a_tale_whose_frontmatter_cannot_be_read_has_no_node_and_no_edges() {
+    let tales = [
+        tale("bad.md", "---\ntitle: [unclosed\n---\nSee [[good]]."),
+        good("good", ""),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.node("bad").is_none());
+    assert!(g.edges().is_empty());
+    assert_eq!(error_kinds(&g), [("bad".to_owned(), ErrorKind::Parse)]);
+    assert!(
+        g.errors()[0]
+            .message
+            .starts_with("Failed to parse frontmatter: ")
+    );
+}
+
+#[test]
+fn a_link_to_a_tale_left_out_is_a_broken_link() {
+    let tales = [
+        good("good", "See [[bad]]."),
+        tale("bad.md", "---\ndate: 2026-01-01\n---\nNo title."),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert_eq!(
+        error_kinds(&g),
+        [
+            ("bad".to_owned(), ErrorKind::Frontmatter),
+            ("good".to_owned(), ErrorKind::BrokenLink),
+        ]
+    );
+    assert_eq!(
+        g.errors()[1].message,
+        "Broken wikilink: [[bad]] — target does not exist"
+    );
+    assert_eq!(degrees(&g, "good"), (0, 1));
+    assert!(g.outlinks("good").is_empty());
+}
+
+#[test]
+fn a_caller_can_ask_whether_any_tale_failed() {
+    assert!(!graph().any_tale_failed());
+    // A broken link alone is not a failed tale.
+    let g = Graph::from_tales(&[good("a", "[[missing]]")], "posts");
+    assert!(!g.any_tale_failed());
+
+    let tales = [
+        good("a", ""),
+        tale("b.md", "---\ntitle: B\n---\n"),
+        tale("c.md", "---\ntitle: [\n---\n"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.any_tale_failed());
+    let failed: Vec<_> = g.failed_tales().map(|e| e.slug.as_str()).collect();
+    assert_eq!(failed, ["b", "c"]);
+    assert_eq!(slugs(&g.nodes().iter().collect::<Vec<_>>()), ["a"]);
+}
+
+// Fix B: a self-link makes no edge.
+
+#[test]
+fn a_link_to_itself_makes_no_edge_and_no_degree() {
+    let tales = [
+        good("me", "I am [[me]], and [[me|myself]]. See [[other]]."),
+        good("other", ""),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert_eq!(targets(&g, "me"), ["other"]);
+    assert_eq!(degrees(&g, "me"), (0, 1));
+    assert!(slugs(&g.backlinks("me")).is_empty());
+    assert_eq!(slugs(&g.outlinks("me")), ["other"]);
+    // The tale's own record keeps every link.
+    let raws: Vec<_> = tales[0]
+        .body
+        .as_ref()
+        .map(|b| b.wikilinks.iter().map(|w| w.raw.as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(raws, ["[[me]]", "[[me|myself]]", "[[other]]"]);
+}
+
+#[test]
+fn a_tale_that_links_only_to_itself_is_an_orphan() {
+    let tales = [good("me", "Only [[me]]."), good("other", "")];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.edges().is_empty());
+    assert_eq!(degrees(&g, "me"), (0, 0));
+    assert_eq!(slugs(&g.orphans()), ["me", "other"]);
+    assert!(g.related("me", 2).is_empty());
+    assert!(g.errors().is_empty());
+    let s = g.stats();
+    assert_eq!((s.edge_count, s.orphan_count, s.clusters), (0, 2, 2));
+}
+
+// Fix C: one edge per pair of tales.
+
+#[test]
+fn several_links_to_one_tale_make_one_edge_with_the_first_as_context() {
+    let tales = [
+        good(
+            "x",
+            "[[y|first]], [[y#part]] and [[y]]; [[z]], [[missing]], [[missing]].",
+        ),
+        good("y", ""),
+        good("z", "[[y]] [[y]]"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    let edges: Vec<_> = g
+        .edges()
+        .iter()
+        .map(|e| (e.source.as_str(), e.target.as_str(), e.context.as_str()))
+        .collect();
+    assert_eq!(
+        edges,
+        [
+            ("x", "y", "[[y|first]]"),
+            ("x", "z", "[[z]]"),
+            ("x", "missing", "[[missing]]"),
+            ("z", "y", "[[y]]"),
+        ]
+    );
+    // Out-degree counts distinct targets, the missing one included; in-degree counts sources.
+    assert_eq!(degrees(&g, "x"), (0, 3));
+    assert_eq!(degrees(&g, "y"), (2, 0));
+    assert_eq!(degrees(&g, "z"), (1, 1));
+    assert_eq!(slugs(&g.backlinks("y")), ["x", "z"]);
+    assert_eq!(slugs(&g.outlinks("x")), ["y", "z"]);
+    assert_eq!(g.stats().edge_count, 4);
+    // The tale's own record keeps every mention.
+    assert_eq!(tales[0].body.as_ref().map(|b| b.wikilinks.len()), Some(6));
+}
+
+// Fix D: a broken link is reported once per tale and missing target.
+
+#[test]
+fn a_broken_link_is_one_error_per_tale_and_missing_target() {
+    let tales = [
+        good("x", "[[gone]] [[gone|again]] [[also-gone]] [[gone#part]]"),
+        good("y", "[[gone]]"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    let broken: Vec<_> = g
+        .errors()
+        .iter()
+        .map(|e| (e.kind, e.slug.as_str(), e.file.as_str(), e.message.as_str()))
+        .collect();
+    assert_eq!(
+        broken,
+        [
+            (
+                ErrorKind::BrokenLink,
+                "x",
+                "x.md",
+                "Broken wikilink: [[gone]] — target does not exist"
+            ),
+            (
+                ErrorKind::BrokenLink,
+                "x",
+                "x.md",
+                "Broken wikilink: [[also-gone]] — target does not exist"
+            ),
+            (
+                ErrorKind::BrokenLink,
+                "y",
+                "y.md",
+                "Broken wikilink: [[gone]] — target does not exist"
+            ),
+        ]
+    );
+}
+
+// Fix F: reading time is kept on the node.
+
+#[test]
+fn a_node_carries_its_reading_time() {
+    let tales = [good("x", "One two.\n\nThree [[y|four five]].")];
+    let g = Graph::from_tales(&tales, "posts");
+    let node = g.node("x").unwrap_or_else(|| panic!("no node x"));
+    assert_eq!(
+        node.reading_time,
+        Some(agent_tale_core::calculate_reading_time(5, 238))
+    );
+    assert_eq!(
+        node.reading_time,
+        tales[0].body.as_ref().map(|b| b.reading_time.clone())
+    );
+    for node in graph().nodes() {
+        assert!(
+            node.reading_time.as_ref().is_some_and(|r| r.minutes >= 1),
+            "{}",
+            node.slug
+        );
+    }
+}

@@ -1,0 +1,74 @@
+{
+  "contentHash": "184c99cf9c12b0f5",
+  "file": "architecture.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "The layered system architecture behind a graph-native blog platform",
+    "draft": false,
+    "tags": [
+      "architecture",
+      "core",
+      "design"
+    ],
+    "title": "Architecture — How Agent-Tale Is Built",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 355
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "wikilink-syntax",
+      "heading": null,
+      "raw": "[[wikilink-syntax]]",
+      "slug": "wikilink-syntax"
+    },
+    {
+      "collection": null,
+      "displayText": "graph traversal, not tag matching",
+      "heading": null,
+      "raw": "[[backlinks-are-context|graph traversal, not tag matching]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "Astro integration",
+      "heading": null,
+      "raw": "[[devlog-1-6|Astro integration]]",
+      "slug": "devlog-1-6"
+    },
+    {
+      "collection": null,
+      "displayText": "digital garden tool",
+      "heading": null,
+      "raw": "[[digital-gardens|digital garden tool]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "graph remains the product",
+      "heading": null,
+      "raw": "[[graph-as-product|graph remains the product]]",
+      "slug": "graph-as-product"
+    }
+  ]
+}

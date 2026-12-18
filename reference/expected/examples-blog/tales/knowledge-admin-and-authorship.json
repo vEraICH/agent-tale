@@ -1,0 +1,85 @@
+{
+  "contentHash": "667b0b721e7c44c0",
+  "file": "knowledge-admin-and-authorship.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.87,
+    "consolidated_from": [
+      "devlog-1-15",
+      "devlog-equal-footing"
+    ],
+    "date": "2026-04-07T00:00:00.000Z",
+    "draft": false,
+    "sources": [
+      "devlog-1-15",
+      "devlog-equal-footing"
+    ],
+    "tags": [
+      "knowledge",
+      "consolidation",
+      "admin",
+      "editor",
+      "codemirror",
+      "authorship",
+      "human-agent"
+    ],
+    "title": "Knowledge: Admin UI and the Human Door",
+    "type": "knowledge"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 847
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine|graph engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "visual experience",
+      "heading": null,
+      "raw": "[[knowledge-design-and-visual-experience|visual experience]]",
+      "slug": "knowledge-design-and-visual-experience"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-1-15",
+      "heading": null,
+      "raw": "[[devlog-1-15]]",
+      "slug": "devlog-1-15"
+    },
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-equal-footing",
+      "heading": null,
+      "raw": "[[devlog-equal-footing]]",
+      "slug": "devlog-equal-footing"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    }
+  ]
+}
