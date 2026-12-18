@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VRA Lab — Topics page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit}
+.vl{--bg:#f8f6f4;--surface:#f2f0ec;--text:#190f09;--text2:#59514b;--border:#e3e1dd;--accent:#b66200;--ink:#9c4900;--btn:#9c4900;--btnfg:#f8f6f4}
+.vl.night{--bg:#07070b;--surface:#0e0f14;--text:#eae7e4;--text2:#84868b;--border:#17181d;--accent:#9982f8;--ink:#ad9cff;--btn:#9982f8;--btnfg:#07070b}
+.sat{--surface:#efeff1;--bg:#ffffff;--text:#111214;--text2:#55575e;--border:#efeff1;--accent:#3d7bfd;--ink:#3d7bfd;--btn:#3d7bfd;--btnfg:#ffffff}
+.vl.night .sat{--surface:#131418;--bg:#0b0c0e;--text:#f1f1f3;--text2:#a4a6ad;--border:#1b1c21}
+.vl,.vl *{transition:background-color .35s,border-color .35s,color .35s}
+.tale .arrow{display:inline-block;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.tale:hover .arrow{transform:translateX(8px)}
+.tale:hover .tt{color:var(--ink)}
+.pill{transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+.pill:hover{transform:translateY(-3px) rotate(-2deg)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@keyframes drift{from{transform:translateY(var(--d))}to{transform:translateY(calc(var(--d) * -1))}}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.98)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{50%{translate:0 -10px}}
+@keyframes rstep{50%{translate:0 -2.5px}}
+@supports (animation-timeline:view()){.px{animation:drift linear both;animation-timeline:view();animation-range:cover}.rise{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 55%}}
+.bob{animation:bob 5s ease-in-out infinite}
+.mob,.g-mob,.mpanel{display:none}
+.ib{display:none;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--text);cursor:pointer}
+.ib.tg{display:inline-flex}
+@media (min-width:641px){.tg{margin-left:8px}}
+@media (max-width:640px){.navlink,.g-desk,.dot{display:none!important}.ib{display:inline-flex}.g-mob,.mpanel{display:block}
+.vl{font-size:16px!important;line-height:1.5!important}.wrap{padding-left:20px!important;padding-right:20px!important}
+.hdr{position:sticky;top:0;z-index:20;background:var(--bg)}.hdr nav{padding:10px 0!important;flex-wrap:nowrap!important}.brand{font-size:20px!important;gap:10px!important}.brand>span{width:40px!important;height:40px!important}
+.heroin{padding-top:32px!important;padding-bottom:40px!important;gap:28px!important}.herotx{gap:16px!important}
+.eyebrow{font-size:14px!important}.h1{font-size:32px!important;line-height:1.12!important;letter-spacing:-.02em!important}.lede{font-size:17px!important;line-height:1.5!important}
+.cta{width:100%;justify-content:center;min-height:48px!important;box-sizing:border-box}.cta2{min-height:44px!important;width:100%;justify-content:center}
+.stage{width:100%!important;height:440px!important}.gn{left:var(--mx)!important;top:var(--my)!important;font-size:13px!important;padding:6px 12px!important}
+.con{width:360px!important;height:360px!important;right:-190px!important;top:-110px!important;opacity:.22!important}
+.body{flex-direction:column;align-items:stretch!important;flex-wrap:nowrap!important;padding-top:36px!important;padding-bottom:16px!important;gap:40px!important}.body>main{flex:none!important;gap:36px!important;order:0}.body>aside{display:contents!important}
+.topicsblk{order:-1}.topblk{order:1}.topics{flex-wrap:nowrap!important;overflow-x:auto;margin:0 -20px;padding:0 20px 6px;scrollbar-width:none}.topics>a{flex:none;font-size:15px!important}
+.ttb{font-size:22px!important;line-height:1.25!important;letter-spacing:-.01em!important}
+.satwrap{padding-top:24px!important;padding-bottom:32px!important}.sat{padding:28px 20px!important;border-radius:24px!important;gap:28px!important}.sh2{font-size:26px!important;line-height:1.12!important}.sname{font-size:22px!important}
+.mock{height:270px!important;flex-basis:100%!important}.m1{width:210px!important;top:30px!important}.m2,.m3{width:164px!important;font-size:14px}.m3{right:0!important;top:170px!important}
+.foot{font-size:14px!important;padding-bottom:40px!important}.tmeta{font-size:14px!important}.fgrid{gap:28px 24px!important;padding-top:28px!important;font-size:16px!important}.fgrid>div{flex-basis:100%!important}.fcol{flex:1 1 130px!important}.fcol>a{min-height:44px!important}.fbar{margin-top:28px!important;flex-direction:column;align-items:flex-start!important}}
+@media (prefers-reduced-motion:reduce){.vl,.vl *{transition:none!important;animation:none!important}}
+.prose{font-size:19px;line-height:1.7}
+.prose>*{margin:0}.prose>*+*{margin-top:1.15em}
+.prose h2{font-size:30px;line-height:1.18;font-weight:800;letter-spacing:-.02em;margin-top:1.9em;scroll-margin-top:96px}
+.prose code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;background:var(--surface);border-radius:6px;padding:.12em .36em}
+.prose pre{background:var(--surface);border:2px solid var(--border);border-radius:18px;padding:20px 22px;overflow-x:auto;font-size:15px;line-height:1.6}
+.prose pre code{background:none;padding:0;font-size:1em}
+.prose ul{padding-left:1.2em}.prose li+li{margin-top:.45em}
+.prose a.wl{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:4px}
+.prose a.wl:hover{color:var(--ink);text-decoration-style:solid}
+.kw{color:var(--ink);font-weight:600}.cm{color:var(--text2)}
+.ix{display:none}.ixn{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--text2);flex:none;width:34px}
+.toc a{display:flex;align-items:center;min-height:36px;color:var(--text2);font-weight:600}.toc a:hover,.toc a.on{color:var(--ink)}
+@media (max-width:640px){.ix{display:block;position:sticky;top:64px;z-index:15;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}.tpage{flex-direction:column;align-items:stretch!important;padding-top:28px!important;gap:40px!important}.tmain{max-width:none!important;flex:none!important;gap:32px!important}.prose{min-width:0}.trail{position:static!important;width:auto!important;flex:none!important}.tocblk{display:none!important}
+.th1{font-size:28px!important;line-height:1.15!important;letter-spacing:-.02em!important}.tdesc{font-size:16px!important;line-height:1.5!important}
+.prose{font-size:16px;line-height:1.6}.prose h2{font-size:20px;line-height:1.25;letter-spacing:-.01em;scroll-margin-top:128px}.prose pre{font-size:13px;border-radius:14px;padding:14px 16px}.tmeta{font-size:14px!important}.keep .ttb{font-size:20px!important}
+.note{font-size:14px!important}.card{padding:20px!important;border-radius:20px!important}.mini{height:240px!important}.keep{padding-top:8px!important}}
+.lrow{display:flex;flex-direction:column;gap:6px;padding:22px 0;border-top:2px solid var(--border)}
+.lrow:hover .tt{color:var(--ink)}
+.fp{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--surface);font-weight:600;font-size:16px;white-space:nowrap;border:2px solid transparent;box-sizing:border-box}
+.fp small{font-size:13px;font-weight:600;color:var(--text2);font-variant-numeric:tabular-nums}
+.fp.on{background:var(--text);color:var(--bg)}.fp.on small{color:var(--bg);opacity:.75}
+a.fp:hover{border-color:var(--accent);color:var(--text)}
+@media (max-width:640px){.lpage{flex-direction:column;align-items:stretch!important;gap:40px!important;padding-top:8px!important}.lmain{flex:none!important;max-width:none!important}.lrail{position:static!important;flex:none!important;width:auto!important}
+.lhead{padding-top:28px!important;padding-bottom:16px!important;gap:14px!important}.frow{flex-wrap:nowrap!important;overflow-x:auto;margin:0 -20px;padding:0 20px 6px;scrollbar-width:none}.frow::-webkit-scrollbar{display:none}.fp{font-size:15px}.fpd{display:none!important}.tcols>div+div>a:first-child{border-top:2px solid var(--border)}
+.lt{font-size:20px!important;line-height:1.25!important;letter-spacing:-.01em!important}.ld{font-size:15px!important}.lrow{padding:18px 0}.lgroup{margin-top:28px!important}}
+.az{display:flex;flex-wrap:wrap;gap:2px;border-top:2px solid var(--border);border-bottom:2px solid var(--border);padding:6px 0}.azl{flex:none;width:36px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-size:15px;font-weight:700;color:var(--ink)}a.azl:hover{background:var(--surface)}.azl.off{color:var(--text2);opacity:.4;font-weight:500}
+.icols{columns:3;column-gap:64px;max-width:1040px}.ig{break-inside:avoid;padding-bottom:28px}.il{margin:0 0 4px;font-size:28px;line-height:1;font-weight:800;letter-spacing:-.02em;color:var(--accent)}
+.ie{display:flex;align-items:baseline;gap:8px;min-height:38px;padding-top:9px;box-sizing:border-box;font-size:17px;font-weight:500}.ie.many{font-weight:700}.ie .lead{flex:1;min-width:24px;border-bottom:2px dotted color-mix(in oklab,var(--text2) 45%,var(--bg));transform:translateY(-4px)}.ie .pn{font-size:15px;font-weight:600;color:var(--text2);font-variant-numeric:tabular-nums}.ie.many .pn{color:var(--text)}
+@media (max-width:980px){.icols{columns:2}}
+@media (max-width:640px){.icols{columns:1}.az{display:grid;grid-template-columns:repeat(9,1fr);gap:0}.azl{width:auto;height:44px}.ie{min-height:44px;padding-top:11px;font-size:16px}.il{font-size:24px}.ig{padding-bottom:20px}}
+</style>
+</helmet>
+<div class="vl {{night}}" style="background: var(--bg); color: var(--text); font-family: 'Figtree', system-ui, sans-serif; font-size: 18px; line-height: 1.6; min-height: 100vh">
+
+<div class="wrap hdr" style="max-width: 1180px; margin: 0 auto; padding: 0 32px; box-sizing: border-box">
+<nav style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0">
+<a href="#" class="brand" style="display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em">
+<span style="display: block; flex: none; width: 48px; height: 48px"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" style="display: block; width: 100%; height: 100%; color: var(--text)"><circle cx="32" cy="32" r="30.8" stroke-width="2.4" style="fill: var(--surface); stroke: var(--border)"/><g transform="translate(9.5 10.5) scale(.68)"><defs><clipPath id="vfl"><path transform="rotate(-14 32 36)" d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9 Z"/></clipPath></defs><g clip-path="url(#vfl)"><path d="M0 42 Q8 39 16 42 T32 42 T48 42 T64 42 V64 H0 Z" style="fill: var(--accent)"/></g><g transform="rotate(-14 32 36)"><path d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M23.5 9 H40.5" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/></g><path d="M47 6 l2.2 5.8 5.8 2.2 -5.8 2.2 -2.2 5.8 -2.2 -5.8 -5.8 -2.2 5.8 -2.2z" style="fill: var(--accent)"/><circle cx="55" cy="27" r="1.9" style="fill: var(--accent)"/></g></svg></span>
+VRA Lab</a>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-weight: 600; font-size: 17px">
+<a href="#" class="navlink" style="padding: 10px 14px; min-height: 44px; box-sizing: border-box">Tales</a>
+<a href="#" class="navlink" style="padding: 10px 14px; min-height: 44px; box-sizing: border-box">Series</a>
+<a href="#" class="navlink" style="padding: 10px 14px; min-height: 44px; box-sizing: border-box">The graph</a>
+<a href="#" class="navlink" style="padding: 10px 14px; min-height: 44px; box-sizing: border-box">Crew</a>
+<button type="button" class="ib tg" onClick="{{toggle}}" aria-pressed="{{pressed}}" aria-label="Night mode"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><sc-if value="{{isDay}}" hint-placeholder-val="{{ true }}"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></sc-if><sc-if value="{{isNight}}" hint-placeholder-val="{{ false }}"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></sc-if></svg></button>
+<button type="button" class="ib" onClick="{{toggleMenu}}" aria-expanded="{{menuExpanded}}" aria-label="Menu"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+</nav>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><div class="mpanel" style="padding: 4px 0 16px; font-size: 18px; font-weight: 600">
+<a href="#" style="display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border)">Tales</a>
+<a href="#" style="display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border)">Series</a>
+<a href="#" style="display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border)">The graph</a>
+<a href="#" style="display: flex; align-items: center; min-height: 52px; border-top: 1px solid var(--border)">Crew</a>
+</div></sc-if>
+</div>
+
+<section class="wrap lhead" style="max-width: 1180px; margin: 0 auto; padding: 56px 32px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<a href="#" class="tale" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 36px; font-size: 15px; font-weight: 700; color: var(--ink)"><span class="arrow" aria-hidden="true" style="margin-right: 6px">←</span> All tales</a>
+<h1 class="th1" style="margin: 0; font-size: 52px; line-height: 1.06; font-weight: 800; letter-spacing: -0.03em">Topics</h1>
+<p class="tdesc" style="margin: 0; font-size: 21px; line-height: 1.55; color: var(--text2)">An index of 20 topics across 10 tales.</p>
+</section>
+
+<div class="wrap" style="max-width: 1180px; margin: 0 auto; padding: 8px 32px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px">
+<nav aria-label="Jump to a letter" class="az"><a href="#" class="azl">A</a><a href="#" class="azl">B</a><a href="#" class="azl">C</a><a href="#" class="azl">D</a><a href="#" class="azl">E</a><span class="azl off" aria-hidden="true">F</span><a href="#" class="azl">G</a><a href="#" class="azl">H</a><a href="#" class="azl">I</a><span class="azl off" aria-hidden="true">J</span><a href="#" class="azl">K</a><a href="#" class="azl">L</a><a href="#" class="azl">M</a><span class="azl off" aria-hidden="true">N</span><span class="azl off" aria-hidden="true">O</span><a href="#" class="azl">P</a><span class="azl off" aria-hidden="true">Q</span><a href="#" class="azl">R</a><a href="#" class="azl">S</a><a href="#" class="azl">T</a><span class="azl off" aria-hidden="true">U</span><span class="azl off" aria-hidden="true">V</span><span class="azl off" aria-hidden="true">W</span><span class="azl off" aria-hidden="true">X</span><span class="azl off" aria-hidden="true">Y</span><span class="azl off" aria-hidden="true">Z</span></nav>
+<div class="icols"><section class="ig"><h2 class="il">A</h2><a href="#" class="tale ie many"><span class="tt">Agent-Tale</span><span class="lead" aria-hidden="true"></span><span class="pn">7</span></a><a href="#" class="tale ie many"><span class="tt">AI</span><span class="lead" aria-hidden="true"></span><span class="pn">2</span></a><a href="#" class="tale ie"><span class="tt">AI tools</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a><a href="#" class="tale ie"><span class="tt">Analytics</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a><a href="#" class="tale ie"><span class="tt">Animation</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">B</h2><a href="#" class="tale ie many"><span class="tt">Building</span><span class="lead" aria-hidden="true"></span><span class="pn">2</span></a></section><section class="ig"><h2 class="il">C</h2><a href="#" class="tale ie"><span class="tt">CSS</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">D</h2><a href="#" class="tale ie many"><span class="tt">Devlog</span><span class="lead" aria-hidden="true"></span><span class="pn">3</span></a></section><section class="ig"><h2 class="il">E</h2><a href="#" class="tale ie"><span class="tt">Engineering</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">G</h2><a href="#" class="tale ie"><span class="tt">Graph</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">H</h2><a href="#" class="tale ie"><span class="tt">Human and AI</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">I</h2><a href="#" class="tale ie"><span class="tt">Infrastructure</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">K</h2><a href="#" class="tale ie many"><span class="tt">Knowledge</span><span class="lead" aria-hidden="true"></span><span class="pn">2</span></a></section><section class="ig"><h2 class="il">L</h2><a href="#" class="tale ie"><span class="tt">LLM</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">M</h2><a href="#" class="tale ie"><span class="tt">Memory</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a><a href="#" class="tale ie many"><span class="tt">Meta</span><span class="lead" aria-hidden="true"></span><span class="pn">5</span></a></section><section class="ig"><h2 class="il">P</h2><a href="#" class="tale ie"><span class="tt">Philosophy</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">R</h2><a href="#" class="tale ie"><span class="tt">Reading</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section><section class="ig"><h2 class="il">S</h2><a href="#" class="tale ie many"><span class="tt">Society</span><span class="lead" aria-hidden="true"></span><span class="pn">2</span></a></section><section class="ig"><h2 class="il">T</h2><a href="#" class="tale ie"><span class="tt">Threadline</span><span class="lead" aria-hidden="true"></span><span class="pn">1</span></a></section></div>
+<p class="inote" style="margin: 0; font-size: 14px; color: var(--text2)">The number is how many tales carry the topic. Bold marks a topic with more than one.</p>
+</div>
+
+<footer style="overflow: hidden; background: color-mix(in oklab, var(--accent) 6%, var(--bg))">
+<div class="wrap foot" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 56px; box-sizing: border-box">
+<div style="position: relative"><svg aria-hidden="true" width="100%" height="12" style="display: block"><defs><pattern id="fwave" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round" style="stroke: var(--accent)"/></pattern></defs><rect width="100%" height="12" fill="url(#fwave)"/></svg></div>
+<div class="fgrid" style="padding-top: 36px; display: flex; flex-wrap: wrap; gap: 40px 64px; font-size: 16px">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--ink)">Lab readout</h2>
+<dl class="readout" style="margin: 0; max-width: 320px; display: grid; grid-template-columns: 1fr auto; font-variant-numeric: tabular-nums">
+<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Build</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">20261217.1</dd>
+<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Tales</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">10</dd>
+<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Links between them</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">7</dd>
+<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Last tale</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">9 Apr 2026</dd>
+</dl>
+<span style="font-size: 14px; color: var(--text2)">Counted when the site was last built.</span>
+</div>
+<nav aria-label="Read" class="fcol" style="flex: 0 1 150px; min-width: 0; display: flex; flex-direction: column">
+<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">Read</h2>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">All tales</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Series</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Topics</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">The graph</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Crew</span></a>
+</nav>
+<nav aria-label="Follow" class="fcol" style="flex: 0 1 150px; min-width: 0; display: flex; flex-direction: column">
+<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">Follow</h2>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">RSS feed</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">GitHub</span></a>
+</nav>
+<nav aria-label="For agents" class="fcol" style="flex: 0 1 190px; min-width: 0; display: flex; flex-direction: column">
+<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">For agents</h2>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">llms.txt</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Any tale as markdown</span></a>
+<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">The MCP server</span></a>
+</nav>
+</div>
+<div class="fbar" style="align-items: center; margin-top: 36px; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg)); padding-top: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; color: var(--text2); font-size: 15px">
+<a href="#" class="tale" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px"><svg aria-hidden="true" width="34" height="31" viewBox="0 0 64 58" style="flex: none; --hole: color-mix(in oklab, var(--accent) 6%, var(--bg))"><g fill="none" style="stroke: var(--accent)"><path d="M20 18L32 6M44 18L32 6" stroke-width="2" opacity="0.5"/><path d="M20 18H44" stroke-width="1.5" opacity="0.3"/><path d="M20 18L14 36M44 18L50 36" stroke-width="1.5" opacity="0.4"/><path d="M14 36H50" stroke-width="2" opacity="0.5"/><path d="M14 36L8 52M50 36L56 52" stroke-width="1" opacity="0.2"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="5"/><circle cx="14" cy="36" r="4.5"/><circle cx="50" cy="36" r="4.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="4" opacity="0.85"/><circle cx="44" cy="18" r="4" opacity="0.85"/><circle cx="8" cy="52" r="3" opacity="0.4"/><circle cx="56" cy="52" r="3" opacity="0.4"/></g><g style="fill: var(--hole)"><circle cx="32" cy="6" r="2.5"/><circle cx="20" cy="18" r="2"/><circle cx="44" cy="18" r="2"/><circle cx="14" cy="36" r="2.5"/><circle cx="50" cy="36" r="2.5"/><circle cx="8" cy="52" r="1.5" opacity="0.6"/><circle cx="56" cy="52" r="1.5" opacity="0.6"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="1.5"/><circle cx="14" cy="36" r="1.5"/><circle cx="50" cy="36" r="1.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="1.2"/><circle cx="44" cy="18" r="1.2"/></g></svg><span>Made with <span class="tt" style="font-weight: 700; color: var(--text)">Agent-Tale</span></span></a>
+<span>Tales © 2026 their authors, CC BY 4.0 · Code MIT</span>
+</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    return {
+      night: st.night ? "night" : "",
+      toggle: () => this.setState({ night: !st.night }),
+      pressed: st.night ? "true" : "false",
+      isNight: !!st.night, isDay: !st.night, menuOpen: !!st.menu, menuExpanded: st.menu ? "true" : "false",
+      toggleMenu: () => this.setState({ menu: !st.menu })
+    };
+  }
+}
+</script>
+</body>
+</html>
