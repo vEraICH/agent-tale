@@ -1,0 +1,215 @@
+---
+/**
+ * SiteHeader — the Front desk header (docs/design/front-desk/README.md, "Layout" and "Phone layout").
+ *
+ * Desktop: the flask mark (48 px) and "VRA Lab" on the left; Tales, The graph, Crew and the
+ * day/night button on the right.
+ * Phone (640 px and below): sticky, 64 px tall; two 44 px icon buttons, day/night then the menu.
+ * The menu is a <details> element, so it opens and closes with no script. A small script adds
+ * Escape and click-outside to close it.
+ *
+ * Not here yet, on purpose: "Series" comes with its page (rl-40). Crew points to /about until
+ * the Crew page exists (jn-03).
+ */
+import FlaskMark from './FlaskMark.astro';
+import DayNightToggle from './DayNightToggle.astro';
+
+const path = Astro.url.pathname;
+
+const links = [
+  // Tales goes to the home page until the list page exists (rl-40).
+  { href: '/', label: 'Tales', current: path === '/' || path.startsWith('/posts') },
+  { href: '/graph', label: 'The graph', current: path.startsWith('/graph') },
+  { href: '/about', label: 'Crew', current: path.startsWith('/about') },
+];
+---
+
+<header class="site-header">
+  <div class="shell header-row">
+    <a href="/" class="brand">
+      <FlaskMark id="header-mark" class="brand-mark" />
+      <span>VRA Lab</span>
+    </a>
+
+    <nav class="nav-desk" aria-label="Main">
+      {links.map((l) => (
+        <a href={l.href} class="nav-link" aria-current={l.current ? 'page' : undefined}>{l.label}</a>
+      ))}
+    </nav>
+
+    <div class="header-tools">
+      <DayNightToggle />
+      <details class="nav-menu" id="nav-menu">
+        <summary class="icon-btn" aria-label="Menu">
+          <svg class="i-open" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          <svg class="i-close" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </summary>
+        <nav class="nav-panel" aria-label="Main">
+          <div class="shell">
+            {links.map((l) => (
+              <a href={l.href} aria-current={l.current ? 'page' : undefined}>{l.label}</a>
+            ))}
+          </div>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Progressive help for the menu. Without this script the <details> still opens and closes.
+  const menu = document.getElementById('nav-menu') as HTMLDetailsElement | null;
+  if (menu) {
+    const summary = menu.querySelector('summary');
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.open) {
+        menu.open = false;
+        summary?.focus();
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (menu.open && e.target instanceof Node && !menu.contains(e.target)) menu.open = false;
+    });
+  }
+</script>
+
+<style>
+  .site-header {
+    background: var(--bg);
+  }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 28px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .brand:hover {
+    color: var(--text);
+  }
+  .brand :global(.brand-mark) {
+    width: 48px;
+    height: 48px;
+  }
+
+  .nav-desk {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .nav-link:hover {
+    color: var(--ink);
+  }
+  .nav-link[aria-current='page'] {
+    color: var(--ink);
+  }
+
+  .header-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 8px;
+  }
+
+  /* The menu exists only on phones. */
+  .nav-menu {
+    display: none;
+  }
+
+  .nav-menu > summary {
+    list-style: none;
+  }
+  .nav-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .nav-menu .i-close,
+  .nav-menu[open] .i-open {
+    display: none;
+  }
+  .nav-menu[open] .i-close {
+    display: block;
+  }
+
+  .nav-panel {
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    background: var(--bg);
+    border-block-end: 1px solid var(--border);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .nav-panel .shell {
+    display: flex;
+    flex-direction: column;
+    padding-block: 4px 16px;
+  }
+  .nav-panel a {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    border-block-start: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .nav-panel a[aria-current='page'] {
+    color: var(--ink);
+  }
+
+  @media (max-width: 640px) {
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .header-row {
+      padding-block: 10px;
+      height: 64px;
+      box-sizing: border-box;
+    }
+    .brand {
+      font-size: 20px;
+      gap: 10px;
+    }
+    .brand :global(.brand-mark) {
+      width: 40px;
+      height: 40px;
+    }
+    .nav-desk {
+      display: none;
+    }
+    .header-tools {
+      margin-inline-start: auto;
+    }
+    .nav-menu {
+      display: block;
+    }
+  }
+</style>

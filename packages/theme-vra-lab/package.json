@@ -1,12 +1,16 @@
 {
   "name": "@agent-tale/theme-vra-lab",
   "version": "0.0.1",
-  "description": "VRA Lab personal theme — claude.ai-inspired palette, Plus Jakarta Sans",
+  "description": "VRA Lab theme — the Front desk design: amber by day, violet by night, Figtree",
   "type": "module",
+  "scripts": {
+    "test": "node --test src/lib/*.test.ts"
+  },
   "exports": {
     "./layouts/*": "./src/layouts/*",
     "./components/*": "./src/components/*",
-    "./styles/*": "./src/styles/*"
+    "./styles/*": "./src/styles/*",
+    "./fonts/*": "./src/fonts/*"
   },
   "dependencies": {
     "@agent-tale/theme-default": "workspace:*"

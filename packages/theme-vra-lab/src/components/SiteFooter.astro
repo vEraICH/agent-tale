@@ -1,0 +1,298 @@
+---
+/**
+ * SiteFooter — the Front desk footer (docs/design/front-desk/README.md, "The footer").
+ *
+ * full: wavy accent line, the lab readout (counted at build time), three link groups, bottom line.
+ * slim: the bottom line only. For the Not found page (rl-40).
+ *
+ * No robot here: it runs on the home page only (rl-24).
+ * Links go only to addresses that exist today. Waiting for their pages: Series (rl-40), the list
+ * page (rl-40; "All tales" goes home until then), Topics (rl-40; /tags until then), Crew (jn-03;
+ * /about until then). The licence line becomes a link in rl-41.
+ */
+import { nodes, edges } from 'agent-tale:graph';
+import { computeLabReadout, formatReadoutDate, displayBuildNumber } from '../lib/lab-readout';
+
+interface Props {
+  variant?: 'full' | 'slim';
+}
+
+const { variant = 'full' } = Astro.props;
+
+declare const __BUILD_NO__: string | undefined;
+const buildNo = typeof __BUILD_NO__ !== 'undefined' ? displayBuildNumber(__BUILD_NO__) : null;
+
+const readout = computeLabReadout(nodes, edges);
+const newest = nodes
+  .filter((n) => n.date)
+  .sort((a, b) => new Date(b.date!).getTime() - new Date(a.date!).getTime())[0];
+
+const REPO = 'https://github.com/vEraICH/agent-tale';
+
+const groups = [
+  {
+    label: 'Read',
+    links: [
+      { href: '/', text: 'All tales' },
+      { href: '/tags', text: 'Topics' },
+      { href: '/graph', text: 'The graph' },
+      { href: '/about', text: 'Crew' },
+    ],
+  },
+  {
+    label: 'Follow',
+    links: [
+      { href: '/rss.xml', text: 'RSS feed' },
+      { href: 'https://github.com/vEraICH', text: 'GitHub' },
+    ],
+  },
+  {
+    label: 'For agents',
+    links: [
+      { href: '/llms.txt', text: 'llms.txt' },
+      ...(newest ? [{ href: `/posts/${newest.slug}.md`, text: 'Any tale as markdown' }] : []),
+      { href: `${REPO}/blob/main/docs/mcp-server.md`, text: 'The MCP server' },
+    ],
+  },
+];
+
+const rows = [
+  buildNo ? { k: 'Build', v: buildNo } : null,
+  { k: 'Tales', v: String(readout.tales) },
+  { k: 'Links between them', v: String(readout.links) },
+  readout.lastTale ? { k: 'Last tale', v: formatReadoutDate(readout.lastTale) } : null,
+].filter((r): r is { k: string; v: string } => r !== null);
+
+const year = 2026;
+---
+
+<footer class:list={['site-footer', `site-footer--${variant}`]}>
+  <div class="shell foot">
+    {variant === 'full' && (
+      <>
+        <svg class="foot-wave" aria-hidden="true" focusable="false" width="100%" height="12">
+          <defs>
+            <pattern id="foot-wave" width="40" height="12" patternUnits="userSpaceOnUse">
+              <path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="12" fill="url(#foot-wave)" />
+        </svg>
+
+        <div class="foot-grid">
+          <section class="readout" aria-labelledby="readout-title">
+            <h2 id="readout-title" class="foot-label">Lab readout</h2>
+            <dl>
+              {rows.map((r) => (
+                <>
+                  <dt>{r.k}</dt>
+                  <dd>{r.v}</dd>
+                </>
+              ))}
+            </dl>
+            <p class="readout-note">Counted when the site was last built.</p>
+          </section>
+
+          {groups.map((g) => (
+            <nav class="foot-col" aria-label={g.label}>
+              <h2 class="foot-label">{g.label}</h2>
+              {g.links.map((l) => <a href={l.href}>{l.text}</a>)}
+            </nav>
+          ))}
+        </div>
+      </>
+    )}
+
+    <div class="foot-bar">
+      <a href={REPO} class="made-with">
+        <svg class="at-mark" aria-hidden="true" focusable="false" width="34" height="31" viewBox="0 0 64 58">
+          <g fill="none" class="at-accent-stroke"><path d="M20 18L32 6M44 18L32 6" stroke-width="2" opacity="0.5" /><path d="M20 18H44" stroke-width="1.5" opacity="0.3" /><path d="M20 18L14 36M44 18L50 36" stroke-width="1.5" opacity="0.4" /><path d="M14 36H50" stroke-width="2" opacity="0.5" /><path d="M14 36L8 52M50 36L56 52" stroke-width="1" opacity="0.2" /></g>
+          <g class="at-accent"><circle cx="32" cy="6" r="5" /><circle cx="14" cy="36" r="4.5" /><circle cx="50" cy="36" r="4.5" /></g>
+          <g class="at-ink"><circle cx="20" cy="18" r="4" opacity="0.85" /><circle cx="44" cy="18" r="4" opacity="0.85" /><circle cx="8" cy="52" r="3" opacity="0.4" /><circle cx="56" cy="52" r="3" opacity="0.4" /></g>
+          <g class="at-hole"><circle cx="32" cy="6" r="2.5" /><circle cx="20" cy="18" r="2" /><circle cx="44" cy="18" r="2" /><circle cx="14" cy="36" r="2.5" /><circle cx="50" cy="36" r="2.5" /><circle cx="8" cy="52" r="1.5" opacity="0.6" /><circle cx="56" cy="52" r="1.5" opacity="0.6" /></g>
+          <g class="at-accent"><circle cx="32" cy="6" r="1.5" /><circle cx="14" cy="36" r="1.5" /><circle cx="50" cy="36" r="1.5" /></g>
+          <g class="at-ink"><circle cx="20" cy="18" r="1.2" /><circle cx="44" cy="18" r="1.2" /></g>
+        </svg>
+        <span>Made with <strong>Agent-Tale</strong></span>
+      </a>
+      <span class="licence">Tales © {year} their authors, CC BY 4.0 · Code MIT</span>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    background: var(--band-footer);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .foot {
+    padding-block: 48px 56px;
+  }
+
+  .foot-wave {
+    display: block;
+  }
+  .foot-wave path {
+    stroke: var(--accent);
+  }
+
+  .foot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px 64px;
+    padding-block-start: 36px;
+    font-size: 16px;
+  }
+
+  .foot-label {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+
+  .readout {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .readout dl {
+    margin: 0;
+    max-width: 320px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .readout dt,
+  .readout dd {
+    margin: 0;
+    padding-block: 9px;
+    border-block-start: 2px dashed var(--rule-dashed);
+  }
+  .readout dt {
+    color: var(--text2);
+  }
+  .readout dd {
+    font-weight: 700;
+    text-align: end;
+  }
+  .readout-note {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text2);
+  }
+
+  .foot-col {
+    flex: 0 1 150px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .foot-col:last-child {
+    flex-basis: 190px;
+  }
+  .foot-col .foot-label {
+    margin-block-end: 6px;
+  }
+  .foot-col a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .foot-col a:hover {
+    color: var(--ink);
+  }
+
+  .foot-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-block-start: 36px;
+    padding-block-start: 20px;
+    border-block-start: 2px dashed var(--rule-dashed);
+    font-size: 15px;
+    color: var(--text2);
+  }
+
+  .made-with {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--text2);
+    text-decoration: none;
+  }
+  .made-with strong {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .made-with:hover strong {
+    color: var(--ink);
+  }
+  .at-mark {
+    flex: none;
+  }
+  .at-accent-stroke {
+    stroke: var(--accent);
+  }
+  .at-accent {
+    fill: var(--accent);
+  }
+  .at-ink {
+    fill: var(--ink);
+  }
+  .at-hole {
+    fill: var(--band-footer);
+  }
+
+  /* Slim: the bottom line alone (Not found page). */
+  .site-footer--slim .foot {
+    padding-block: 22px;
+  }
+  .site-footer--slim .foot-bar {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+  }
+
+  @media (max-width: 640px) {
+    .foot {
+      padding-block-end: 40px;
+      font-size: 14px;
+    }
+    .foot-grid {
+      gap: 28px 24px;
+      padding-block-start: 28px;
+    }
+    .readout {
+      flex-basis: 100%;
+    }
+    .readout dl {
+      max-width: none;
+    }
+    .foot-col,
+    .foot-col:last-child {
+      flex: 1 1 130px;
+    }
+    .foot-bar {
+      flex-direction: column;
+      align-items: flex-start;
+      margin-block-start: 28px;
+    }
+    .site-footer--slim .foot {
+      padding-block: 22px;
+    }
+  }
+</style>

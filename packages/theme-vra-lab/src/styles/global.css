@@ -1,61 +1,167 @@
 @import "tailwindcss";
 
 /* ─────────────────────────────────────────────
-   VRA Lab Theme — Dark only.
-   Background: claude.ai rgb(38,38,36) = oklch(0.168 0.005 88)
-   Accent: warm coral
-   Font: Plus Jakarta Sans
+   VRA Lab Theme — "Front desk" (docs/design/front-desk/README.md)
+   Day is amber, night is violet. Both are first-class.
+   Font: Figtree, hosted by the site (src/fonts/README.md).
    ───────────────────────────────────────────── */
 
+@font-face {
+  font-family: "Figtree";
+  src: url("@agent-tale/theme-vra-lab/fonts/figtree-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
-  --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-prose: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-heading: "Figtree", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --font-prose: "Figtree", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", "Fira Code", monospace;
 }
 
+/* ─── Tokens ───
+   Day is the base. Night applies when the reader picked it (data-theme="dark"),
+   or, with no pick and no script, when the system asks for dark. */
+
 :root {
-  --color-bg: oklch(0.268 0.003 102);
-  --color-surface: oklch(0.300 0.004 98);
-  --color-text: oklch(0.920 0.010 72);
-  --color-text-secondary: oklch(0.62 0.010 62);
-  --color-text-tertiary: oklch(0.45 0.008 58);
-  --color-accent: oklch(0.655 0.135 32);
-  --color-accent-hover: oklch(0.722 0.125 32);
-  --color-link: oklch(0.655 0.135 32);
-  --color-link-hover: oklch(0.722 0.125 32);
-  --color-border: oklch(0.338 0.005 95);
-  --color-border-strong: oklch(0.390 0.006 92);
-  --color-code-bg: oklch(0.300 0.004 98);
-  --color-selection: oklch(0.655 0.135 32 / 0.20);
+  --bg: #f8f6f4;
+  --surface: #f2f0ec;
+  --text: #190f09;
+  --text2: #59514b;
+  --border: #e3e1dd;
+  --accent: #b66200;
+  --ink: #9c4900;
+  --btn: #9c4900;
+  --btnfg: #f8f6f4;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #07070b;
+  --surface: #0e0f14;
+  --text: #eae7e4;
+  --text2: #84868b;
+  --border: #17181d;
+  --accent: #9982f8;
+  --ink: #ad9cff;
+  --btn: #9982f8;
+  --btnfg: #07070b;
 
   color-scheme: dark;
 }
 
-[data-theme="light"] {
-  --color-bg: oklch(0.965 0.008 72);
-  --color-surface: oklch(0.940 0.010 72);
-  --color-text: oklch(0.18 0.008 62);
-  --color-text-secondary: oklch(0.38 0.008 62);
-  --color-text-tertiary: oklch(0.55 0.008 62);
-  --color-accent: oklch(0.50 0.150 32);
-  --color-accent-hover: oklch(0.44 0.160 32);
-  --color-link: oklch(0.50 0.150 32);
-  --color-link-hover: oklch(0.44 0.160 32);
-  --color-border: oklch(0.870 0.010 72);
-  --color-border-strong: oklch(0.820 0.012 72);
-  --color-code-bg: oklch(0.940 0.010 72);
-  --color-selection: oklch(0.56 0.150 32 / 0.15);
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #07070b;
+    --surface: #0e0f14;
+    --text: #eae7e4;
+    --text2: #84868b;
+    --border: #17181d;
+    --accent: #9982f8;
+    --ink: #ad9cff;
+    --btn: #9982f8;
+    --btnfg: #07070b;
 
-  color-scheme: light;
+    color-scheme: dark;
+  }
+}
+
+/* Bands and rules built from the tokens */
+:root {
+  --band-hero: color-mix(in oklab, var(--accent) 13%, var(--bg));
+  --band-footer: color-mix(in oklab, var(--accent) 6%, var(--bg));
+  --rule-dashed: color-mix(in oklab, var(--accent) 40%, var(--bg));
+
+  /* Layout */
+  --shell-width: 1180px;
+  --shell-pad: 32px;
+
+  /* Older names, still used by the page bodies and the default theme's components.
+     They follow the tokens above until those pages are rebuilt. */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text2);
+  --color-text-tertiary: var(--text2);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--ink);
+  --color-link: var(--ink);
+  --color-link-hover: var(--ink);
+  --color-border: var(--border);
+  --color-border-strong: color-mix(in oklab, var(--text) 14%, var(--bg));
+  --color-code-bg: var(--surface);
+  --color-selection: color-mix(in oklab, var(--accent) 24%, transparent);
+}
+
+/* ─── Type scale ───
+   Desktop, then phone (640 px and below). Body is set on <body>; the rest are
+   for the page tasks to use (rl-24, rl-27, rl-40). */
+
+:root {
+  --fs-body: 18px;       --lh-body: 1.6;
+  --fs-lede: 21px;       --lh-lede: 1.55;
+  --fs-hero: 60px;       --lh-hero: 1.04;   --ls-hero: -0.03em;
+  --fs-tale: 30px;       --lh-tale: 1.15;   --ls-tale: -0.02em;
+  --fs-label: 15px;
+  --fs-sathana: 44px;    --lh-sathana: 1.06;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --shell-pad: 20px;
+    --fs-body: 16px;     --lh-body: 1.5;
+    --fs-lede: 17px;     --lh-lede: 1.5;
+    --fs-hero: 32px;     --lh-hero: 1.12;   --ls-hero: -0.02em;
+    --fs-tale: 22px;     --lh-tale: 1.25;   --ls-tale: -0.01em;
+    --fs-label: 14px;
+    --fs-sathana: 26px;  --lh-sathana: 1.12;
+  }
+}
+
+.t-hero { font-size: var(--fs-hero); line-height: var(--lh-hero); font-weight: 800; letter-spacing: var(--ls-hero); }
+.t-tale { font-size: var(--fs-tale); line-height: var(--lh-tale); font-weight: 800; letter-spacing: var(--ls-tale); }
+.t-lede { font-size: var(--fs-lede); line-height: var(--lh-lede); color: var(--text2); }
+.t-label { font-size: var(--fs-label); font-weight: 700; color: var(--ink); }
+.t-sathana { font-size: var(--fs-sathana); line-height: var(--lh-sathana); font-weight: 800; }
+
+/* ─── Shell ─── */
+
+/* Content width: 1180 px with 32 px side padding; 20 px on phones. */
+.shell {
+  width: 100%;
+  max-width: var(--shell-width);
+  margin-inline: auto;
+  padding-inline: var(--shell-pad);
+  box-sizing: border-box;
+}
+
+/* Icon button: 44 × 44, used by the day/night switch and the phone menu. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--surface);
 }
 
 /* ─── Base ─── */
 
 html {
   font-family: var(--font-body);
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  background-color: var(--bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -65,8 +171,26 @@ html {
 body {
   background-color: transparent;
   min-height: 100dvh;
-  line-height: 1.7;
-  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* Day/night cross-fade: on only while the switch is turning (the button adds the class),
+   so first paint and ordinary hovers are never animated. */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-fading,
+  html.theme-fading *,
+  html.theme-fading *::before,
+  html.theme-fading *::after {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease,
+      fill 0.35s ease, stroke 0.35s ease !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 /* ─── Headings ─── */
@@ -105,13 +229,11 @@ a[data-wikilink]:hover {
   text-decoration-style: solid;
 }
 
-.site-nav-links a,
 .post-link,
 .post-backlinks-list a {
   text-decoration: none;
 }
 
-.site-nav-links a:hover,
 .post-link:hover {
   opacity: 0.85;
 }
@@ -120,14 +242,22 @@ a[data-wikilink]:hover {
 
 :root .astro-code,
 :root .astro-code span {
+  color: var(--shiki-light) !important;
+  background-color: var(--shiki-light-bg) !important;
+}
+
+[data-theme="dark"] .astro-code,
+[data-theme="dark"] .astro-code span {
   color: var(--shiki-dark) !important;
   background-color: var(--shiki-dark-bg) !important;
 }
 
-[data-theme="light"] .astro-code,
-[data-theme="light"] .astro-code span {
-  color: var(--shiki-light) !important;
-  background-color: var(--shiki-light-bg) !important;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .astro-code,
+  :root:not([data-theme]) .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
 }
 
 .astro-code {
@@ -158,9 +288,8 @@ a[data-wikilink]:hover {
 /* ─── Focus ─── */
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 2px;
 }
 
 /* ─── Scrollbar ─── */

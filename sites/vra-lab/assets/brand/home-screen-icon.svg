@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<!-- Phone home-screen tile: the flask and its spark on #f2f0ec, no ring. The phone rounds the corners.
+     Rendered to public/apple-touch-icon.png (180 px) by scripts/make-home-screen-icon.mjs.
+     Flask from docs/design/front-desk/assets/vra-lab-icon-day.svg. -->
+<rect width="64" height="64" fill="#f2f0ec"/>
+<g transform="translate(7 7.4) scale(.78)">
+<defs><clipPath id="c"><path transform="rotate(-14 32 36)" d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9 Z"/></clipPath></defs>
+<g clip-path="url(#c)"><path d="M0 42 Q8 39 16 42 T32 42 T48 42 T64 42 V64 H0 Z" fill="#b66200"/></g>
+<g transform="rotate(-14 32 36)" stroke="#190f09" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M27 9 V25 L11.6 50 Q9 56 15 56 H49 Q55 56 52.4 50 L37 25 V9"/><path d="M23.5 9 H40.5"/></g>
+<path d="M47 6 l2.2 5.8 5.8 2.2 -5.8 2.2 -2.2 5.8 -2.2 -5.8 -5.8 -2.2 5.8 -2.2z" fill="#b66200"/><circle cx="55" cy="27" r="1.9" fill="#b66200"/>
+</g>
+</svg>
