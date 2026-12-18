@@ -8,7 +8,8 @@ The engine (`crates/agent-tale-render`) loads a theme from a folder when it buil
 
 ```
 themes/front-desk/
-  templates/   base.html, header.html, footer.html, flask.html, tale.html, author-row.html (minijinja)
+  templates/   base.html, header.html, footer.html, flask.html, tale.html, author-row.html, series-nav.html,
+               neighbours.html, index-bar.html (minijinja)
   assets/      every file here is published at /assets/ (files starting with "." are not)
 ```
 
@@ -22,6 +23,7 @@ template folder can replace any of these templates by name.
 | `assets/style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
 | `assets/theme.js` | Day/night: picks the theme before first paint, and runs the button |
 | `assets/menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
+| `assets/index.js` | "In this tale": names the section being read in the phone bar and marks it in the side list; closes the phone list after a pick and on Escape |
 | `assets/figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
 | `assets/OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |
 | `assets/favicon.svg` | The tab icon: the flask alone, amber by day and violet by night |

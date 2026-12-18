@@ -437,3 +437,122 @@ fn an_agent_with_no_author_file_is_named_as_an_agent() {
     assert_eq!(field(&files["tales/a/index.html"], "author"), "Mao/agent");
     assert!(warnings.is_empty());
 }
+
+#[test]
+fn the_tale_s_model_comes_from_the_tale_only() {
+    let tales = [
+        tale(
+            "a",
+            "title: A\ndate: 2026-01-01\nauthor: tim\nmodel: Claude X",
+            "",
+        ),
+        tale("b", "title: B\ndate: 2026-01-01\nauthor: tim", ""),
+    ];
+    let (files, _) = build_with(&tales, &authors(), &site(), &theme());
+    assert_eq!(field(&files["tales/a/index.html"], "model"), "Claude X");
+    // Tim's file says Claude Opus 5.5: that is about Tim, not about tale b.
+    assert_eq!(field(&files["tales/b/index.html"], "model"), "");
+}
+
+// ─── Series ───
+
+fn series_tales() -> Vec<Tale> {
+    vec![
+        tale(
+            "third",
+            "title: Third\ndate: 2026-01-03\nseries: A Series\nseriesOrder: 3",
+            "",
+        ),
+        tale(
+            "first",
+            "title: First\ndate: 2026-01-01\nseries: A Series\nseriesOrder: 1",
+            "",
+        ),
+        tale(
+            "second",
+            "title: Second\ndate: 2026-01-02\nseries: A Series\nseriesOrder: 2",
+            "",
+        ),
+        tale("alone", "title: Alone\ndate: 2026-01-04", ""),
+    ]
+}
+
+#[test]
+fn a_part_knows_its_number_and_the_parts_before_and_after() {
+    let files = build(&series_tales(), &site(), &theme());
+    let series = |slug: &str| field(&files[&format!("tales/{slug}/index.html")], "series");
+    assert_eq!(series("first"), "A Series|/series/a-series/|1/3|:|second:2");
+    assert_eq!(
+        series("second"),
+        "A Series|/series/a-series/|2/3|first:1|third:3"
+    );
+    assert_eq!(series("third"), "A Series|/series/a-series/|3/3|second:2|:");
+    assert_eq!(series("alone"), "");
+}
+
+#[test]
+fn two_parts_with_one_number_are_a_warning() {
+    let tales = [
+        tale(
+            "a",
+            "title: A\ndate: 2026-01-01\nseries: S\nseriesOrder: 1",
+            "",
+        ),
+        tale(
+            "b",
+            "title: B\ndate: 2026-01-02\nseries: S\nseriesOrder: 1",
+            "",
+        ),
+    ];
+    let (files, warnings) = build_with(&tales, &Authors::default(), &site(), &theme());
+    assert_eq!(
+        warnings,
+        ["a.md and b.md are both part 1 of the series \"S\"; they are ordered by date, then slug"]
+    );
+    assert_eq!(
+        field(&files["tales/b/index.html"], "series"),
+        "S|/series/s/|2/2|a:1|:"
+    );
+}
+
+#[test]
+fn a_draft_is_not_a_part() {
+    let mut tales = series_tales();
+    tales.push(tale(
+        "draft",
+        "title: Draft\ndate: 2026-01-05\nseries: A Series\nseriesOrder: 4\ndraft: true",
+        "",
+    ));
+    let files = build(&tales, &site(), &theme());
+    assert_eq!(
+        field(&files["tales/third/index.html"], "series"),
+        "A Series|/series/a-series/|3/3|second:2|:"
+    );
+}
+
+// ─── Neighbours ───
+
+#[test]
+fn neighbours_come_linked_from_first_then_links_to_each_by_date_once() {
+    let tales = [
+        tale(
+            "hub",
+            "title: Hub\ndate: 2026-01-05",
+            "[[late]] [[early]] [[both]] [[missing]] [[hub]]",
+        ),
+        tale("late", "title: Late\ndate: 2026-01-09", ""),
+        tale("early", "title: Early\ndate: 2026-01-01", ""),
+        tale("both", "title: Both\ndate: 2026-01-03", "[[hub]]"),
+        tale("fan-b", "title: Fan B\ndate: 2026-01-02", "[[hub]]"),
+        tale("fan-a", "title: Fan A\ndate: 2026-01-02", "[[hub]]"),
+        tale("stranger", "title: Stranger\ndate: 2026-01-02", ""),
+    ];
+    let files = build(&tales, &site(), &theme());
+    // Linked from (by date, then slug): fan-a, fan-b, both. Then links to: early, late (both is
+    // already listed; the broken link and the self-link are no neighbours).
+    assert_eq!(
+        field(&files["tales/hub/index.html"], "neighbours"),
+        "fan-a<;fan-b<;both<>;early>;late>;"
+    );
+    assert_eq!(field(&files["tales/stranger/index.html"], "neighbours"), "");
+}

@@ -18,9 +18,11 @@ mod author;
 mod date;
 mod frontmatter;
 mod graph;
+mod id;
 mod js;
 mod matter;
 mod reading_time;
+mod series;
 mod tale;
 mod traverse;
 mod wikilinks;
@@ -31,7 +33,9 @@ pub use author::{
 pub use date::Date;
 pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
+pub use id::heading_id;
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
+pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
 pub use tale::{
     Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
 };

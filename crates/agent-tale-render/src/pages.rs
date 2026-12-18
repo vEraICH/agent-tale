@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use std::collections::BTreeSet;
 
-use agent_tale_core::{Author, Authors, Body, Frontmatter, Graph, GraphNode, Tale};
+use agent_tale_core::{Author, Authors, Body, Frontmatter, Graph, GraphNode, SeriesSet, Tale};
 use markdown::mdast::{Node, Root};
 use minijinja::Value;
 use minijinja::context;
@@ -33,6 +33,11 @@ pub struct Built {
 /// An author's address: `/authors/<slug>/`.
 pub fn author_href(slug: &str) -> String {
     format!("/authors/{slug}/")
+}
+
+/// A series' address: `/series/<slug>/`.
+pub fn series_href(slug: &str) -> String {
+    format!("/series/{slug}/")
 }
 
 /// A tale's address: `/tales/<slug>/`.
@@ -65,7 +70,12 @@ struct Published<'a> {
 /// - `readout`: `tales`, `links`, `last_tale` (a date), `build`;
 /// - `page`: `path`, `canonical`, `description`;
 /// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`,
-///   `tags` (`label`, `href`), `body` (safe HTML), `markdown` (its address),
+///   `tags` (`label`, `href`), `model` (what the tale was written on, from its own frontmatter),
+///   `series` (`name`, `slug`, `href`, `part`, `count`, and the `previous` and `next` parts, each
+///   a tale as listed below with its `part` number), `neighbours` (every tale it links to or is
+///   linked from, each once: linked-from first, then links-to, each by date then slug; each
+///   with `from` and `to` saying which way the links go),
+///   `body` (safe HTML), `markdown` (its address),
 ///   `sections` (the level-2 headings: `id`, `text`), and `linked_from`, `links_to` and
 ///   `related` (each tale's `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`,
 ///   `author`).
@@ -87,16 +97,21 @@ pub fn build_tale_pages(
     let published = published(tales, graph);
     let readout = readout_value(site, &count(&published, graph));
     let href = |slug: &str| published.contains_key(slug).then(|| tale_href(slug));
+    let series = SeriesSet::collect(tales, graph);
     let ctx = Context {
         published: &published,
         graph,
         authors,
+        series: &series,
         site,
         readout: &readout,
         href: &href,
     };
 
     let mut built = Built::default();
+    built
+        .warnings
+        .extend(series.ties().iter().map(|tie| tie.describe()));
     let mut unknown: BTreeSet<String> = BTreeSet::new();
     for p in published.values() {
         if let Some(name) = &p.fm.author
@@ -134,6 +149,7 @@ struct Context<'a> {
     published: &'a BTreeMap<&'a str, Published<'a>>,
     graph: &'a Graph,
     authors: &'a Authors,
+    series: &'a SeriesSet,
     site: &'a Site,
     readout: &'a Value,
     href: &'a dyn Fn(&str) -> Option<String>,
@@ -210,6 +226,57 @@ fn known_author(author: &Author, ctx: &Context) -> Value {
         words => Value::from_safe_string(words),
         lead => maybe(lead.map(Value::from_safe_string)),
     }
+}
+
+/// The tale's series, if it is a part of one.
+fn series_value(slug: &str, ctx: &Context) -> Value {
+    let Some(part) = ctx.series.part_of(slug) else {
+        return Value::UNDEFINED;
+    };
+    let neighbour = |slug: Option<&str>, number: usize| {
+        maybe(slug.and_then(|s| ctx.published.get(s)).map(|p| {
+            context! { part => number, ..summary(p, ctx) }
+        }))
+    };
+    context! {
+        name => part.series.name.clone(),
+        slug => part.series.slug.clone(),
+        href => series_href(&part.series.slug),
+        part => part.index + 1,
+        count => part.series.parts.len(),
+        previous => neighbour(part.previous(), part.index),
+        next => neighbour(part.next(), part.index + 2),
+    }
+}
+
+/// The tales this one links to or is linked from, each once (see [`build_tale_pages`]).
+fn neighbours_value(slug: &str, ctx: &Context) -> Vec<Value> {
+    let by_date = |nodes: Vec<&GraphNode>| {
+        let mut found: Vec<&Published> = nodes
+            .into_iter()
+            .filter_map(|n| ctx.published.get(n.slug.as_str()))
+            .collect();
+        found.sort_by(|a, b| {
+            (a.fm.date.as_millisecond(), &a.tale.slug)
+                .cmp(&(b.fm.date.as_millisecond(), &b.tale.slug))
+        });
+        found
+    };
+    let from = by_date(ctx.graph.backlinks(slug));
+    let to = by_date(ctx.graph.outlinks(slug));
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    from.iter()
+        .chain(to.iter())
+        .filter(|p| seen.insert(p.tale.slug.as_str()))
+        .map(|p| {
+            let s = p.tale.slug.as_str();
+            context! {
+                from => from.iter().any(|q| q.tale.slug == s),
+                to => to.iter().any(|q| q.tale.slug == s),
+                ..summary(p, ctx)
+            }
+        })
+        .collect()
 }
 
 /// The body cut to its first paragraph, if it has one.
@@ -330,6 +397,9 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
         },
         tale => context! {
             tags => tags,
+            model => maybe(p.fm.model.clone()),
+            series => series_value(slug, ctx),
+            neighbours => neighbours_value(slug, ctx),
             body => Value::from_safe_string(rendered.html),
             markdown => format!("/tales/{slug}.md"),
             sections => sections,

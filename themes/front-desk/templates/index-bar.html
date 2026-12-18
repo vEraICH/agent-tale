@@ -1,0 +1,6 @@
+<details class="ix" id="tale-index">
+<summary class="ix-bar"><span class="ixn" data-ix-number>01</span><span class="ix-name" data-ix-name>{{ toc[0].text }}</span><svg class="ix-chevron" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+<nav class="ix-panel" aria-label="In this tale">
+<ol>{% for item in toc %}<li><a href="#{{ item.id }}"><span class="ixn" aria-hidden="true">{% if loop.index < 10 %}0{% endif %}{{ loop.index }}</span><span>{{ item.text }}</span></a></li>{% endfor %}</ol>
+</nav>
+</details>

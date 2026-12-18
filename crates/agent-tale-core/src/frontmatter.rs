@@ -70,6 +70,15 @@ pub struct Frontmatter {
     pub canonical: Option<String>,
     #[serde(rename = "ogImage", skip_serializing_if = "Option::is_none")]
     pub og_image: Option<String>,
+    /// The model the tale was written on, as its writer recorded it. Up to 100 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The name of the series the tale belongs to. Up to 100 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub series: Option<String>,
+    /// Its place in the series: 1 or more.
+    #[serde(rename = "seriesOrder", skip_serializing_if = "Option::is_none")]
+    pub series_order: Option<u32>,
 }
 
 /// The kinds of tale.
@@ -178,7 +187,13 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
         applies_to: check.optional(Check::text_list, "applies_to"),
         canonical: check.optional(Check::url, "canonical"),
         og_image: check.optional(Check::any_text, "ogImage"),
+        model: check.optional(|c, k| c.text(k, 100), "model"),
+        series: check.optional(|c, k| c.text(k, 100), "series"),
+        series_order: check.optional(Check::series_order, "seriesOrder").flatten(),
     };
+    if fm.series_order.is_some() && fm.series.is_none() {
+        check.refuse_key("seriesOrder", "needs a series");
+    }
     if check.issues.is_empty() {
         Ok(fm)
     } else {
@@ -324,6 +339,19 @@ impl Check<'_> {
                 TaleType::Post
             }
         }
+    }
+
+    /// A whole number, 1 or more.
+    fn series_order(&mut self, key: &str) -> Option<u32> {
+        let order = match self.get(key) {
+            Some(YamlOwned::Value(ScalarOwned::Integer(i))) => u32::try_from(*i).ok(),
+            _ => None,
+        }
+        .filter(|&n| n >= 1);
+        if order.is_none() {
+            self.refuse_key(key, "must be a whole number, 1 or more");
+        }
+        order
     }
 
     fn confidence(&mut self, key: &str) -> Option<f64> {

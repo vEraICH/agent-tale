@@ -362,7 +362,8 @@ fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
             with_row.push(tale.slug.as_str());
             assert!(html.contains("<a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Tim</span></a>, agent · "));
             assert!(html.contains("<img class=\"author-avatar\" src=\"/images/tim-avatar.svg\""));
-            assert!(html.contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+            // No live tale records its model, so no model line: never the author's model.
+            assert!(!html.contains("Wrote this tale on"), "{}", tale.slug);
             assert!(
                 html.contains("<a class=\"tale-link\" href=\"/authors/tim/\">More by Tim<span")
             );
@@ -382,4 +383,140 @@ fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
             "why-we-built-our-own-analytics",
         ]
     );
+}
+
+#[test]
+fn the_model_line_is_the_tale_s_own_model_or_nothing() {
+    let tales = [
+        tale(
+            "with-model",
+            "title: A\ndate: 2026-04-04\nauthor: tim\nmodel: Claude Opus 5.5",
+            "Words.",
+        ),
+        tale(
+            "without",
+            "title: B\ndate: 2026-04-04\nauthor: tim",
+            "Words.",
+        ),
+    ];
+    let files = build(&tales, &site(None));
+    let page = |slug: &str| {
+        String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned()
+    };
+    assert!(page("with-model").contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+    // Tim's own file names a model; the tale doesn't, so there is no line.
+    assert!(!page("without").contains("Wrote this tale on"));
+    assert!(page("without").contains("More by Tim"));
+}
+
+// ─── rust-03d: series, neighbours, the index bar ───
+
+fn live_page(files: &BTreeMap<String, Vec<u8>>, slug: &str) -> String {
+    String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned()
+}
+
+#[test]
+fn the_three_series_tales_show_their_line_and_the_parts_around_them() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let line = |part: usize| {
+        format!(
+            "<p class=\"tseries\">Series: <a href=\"/series/building-vra-lab/\">Building VRA Lab</a> · part {part} of 3</p>"
+        )
+    };
+    let one = live_page(&files, "vra-lab-story-1");
+    let two = live_page(&files, "vra-lab-story-2");
+    let three = live_page(&files, "vra-lab-story-3");
+    assert!(one.contains(&line(1)) && two.contains(&line(2)) && three.contains(&line(3)));
+
+    let prev = |to: &str, part: usize| {
+        format!(
+            "<a class=\"tale-link series-prev\" href=\"/tales/{to}/\"><span class=\"spart\"><span class=\"arrow-back\" aria-hidden=\"true\">←</span> Part {part}</span>"
+        )
+    };
+    let next = |to: &str, part: usize| {
+        format!(
+            "<a class=\"tale-link series-next\" href=\"/tales/{to}/\"><span class=\"spart\">Part {part} "
+        )
+    };
+    assert!(!one.contains("series-prev") && one.contains(&next("vra-lab-story-2", 2)));
+    assert!(two.contains(&prev("vra-lab-story-1", 1)) && two.contains(&next("vra-lab-story-3", 3)));
+    assert!(three.contains(&prev("vra-lab-story-2", 2)) && !three.contains("series-next"));
+    for slug in ["welcome", "threadline", "building-a-bounce"] {
+        let page = live_page(&files, slug);
+        assert!(
+            !page.contains("tseries") && !page.contains("series-nav"),
+            "{slug}"
+        );
+    }
+}
+
+/// The neighbour pills of a page, in slot order.
+fn pills(page: &str) -> Vec<String> {
+    page.split("<span class=\"n n-")
+        .skip(2) // the text before, and slot 0 (the tale itself)
+        .map(|s| s[s.find('>').unwrap_or(0) + 1..s.find("</span>").unwrap_or(0)].to_owned())
+        .collect()
+}
+
+#[test]
+fn a_tale_with_one_neighbour_and_one_with_none() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let welcome = live_page(&files, "welcome");
+    assert_eq!(
+        pills(&welcome),
+        ["Building a Bounce: Physics-Inspired CSS Animations"]
+    );
+    assert!(welcome.contains(
+        "<line x1=\"50\" y1=\"51\" x2=\"26\" y2=\"21\" vector-effect=\"non-scaling-stroke\"/>"
+    ));
+    assert!(welcome.contains("<div class=\"mini\" aria-hidden=\"true\">"));
+    let alone = live_page(&files, "devlog-equal-footing");
+    assert!(!alone.contains("neighbours"));
+}
+
+#[test]
+fn six_neighbours_at_most_then_how_many_more() {
+    let mut tales: Vec<Tale> = (1..=8)
+        .map(|i| {
+            tale(
+                &format!("n{i}"),
+                &format!("title: N{i}\ndate: 2026-01-0{i}"),
+                "",
+            )
+        })
+        .collect();
+    let links: Vec<String> = (1..=8).map(|i| format!("[[n{i}]]")).collect();
+    tales.push(tale(
+        "hub",
+        "title: Hub\ndate: 2026-01-09",
+        &links.join(" "),
+    ));
+    tales.push(tale(
+        "six",
+        "title: Six\ndate: 2026-01-09",
+        &links[..6].join(" "),
+    ));
+    let files = build(&tales, &site(None));
+    let hub = live_page(&files, "hub");
+    assert_eq!(pills(&hub), ["N1", "N2", "N3", "N4", "N5", "N6"]);
+    assert_eq!(hub.matches("<line ").count(), 6);
+    assert!(hub.contains("<div class=\"mini mini-many\" aria-hidden=\"true\">"));
+    assert!(
+        hub.contains("<p class=\"mini-more\"><a href=\"/graph/\">and 2 more on the graph</a></p>")
+    );
+    let six = live_page(&files, "six");
+    assert_eq!(pills(&six).len(), 6);
+    assert!(!six.contains("mini-more"));
+}
+
+#[test]
+fn the_index_bar_and_its_script_come_with_three_sections() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let bounce = live_page(&files, "building-a-bounce");
+    assert!(bounce.contains("<script src=\"/assets/index.js\" defer></script>"));
+    // With no script, the bar names the first section and opens as a <details>.
+    assert!(bounce.contains("<details class=\"ix\" id=\"tale-index\">\n<summary class=\"ix-bar\"><span class=\"ixn\" data-ix-number>01</span><span class=\"ix-name\" data-ix-name>The easy part: animation-play-state</span>"));
+    let welcome = live_page(&files, "welcome");
+    assert!(!welcome.contains("tale-index") && !welcome.contains("index.js"));
+    assert!(files.contains_key("assets/index.js"));
 }

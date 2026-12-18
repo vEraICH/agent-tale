@@ -45,7 +45,9 @@ mod theme;
 use agent_tale_core::Body;
 
 pub use id::heading_id;
-pub use pages::{Built, OutputFile, author_href, build_tale_pages, tale_href, topic_href};
+pub use pages::{
+    Built, OutputFile, author_href, build_tale_pages, series_href, tale_href, topic_href,
+};
 pub use readout::Readout;
 pub use site::{Link, LinkGroup, Site};
 pub use theme::{Error, Theme, format_date};

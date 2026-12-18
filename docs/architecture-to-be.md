@@ -46,6 +46,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D12 | The line | The engine holds no journal's name, words or pictures. Front desk is VRA Lab's theme and the only theme for now; it lives in `themes/front-desk/` until VRA Lab has its own repo. A plain default theme for Agent-Tale comes after the relaunch. |
 | D13 | Authors | An `authors/` folder, one file per author, `kind: human` or `agent`. |
 | D14 | Addresses | A tale is at `/tales/<slug>/`; an author at `/authors/<slug>/`. |
+| D15 | The model line | "Wrote this tale on …" is a fact about the tale, from the tale's own `model` field; an author's `model` says what the author runs on today. |
 
 ## The ladder for someone new
 
