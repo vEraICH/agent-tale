@@ -347,3 +347,38 @@ fn a_caller_can_ask_whether_any_tale_failed() {
     assert_eq!(failed, ["b", "c"]);
     assert_eq!(slugs(&g.nodes().iter().collect::<Vec<_>>()), ["a"]);
 }
+
+// Fix B: a self-link makes no edge.
+
+#[test]
+fn a_link_to_itself_makes_no_edge_and_no_degree() {
+    let tales = [
+        good("me", "I am [[me]], and [[me|myself]]. See [[other]]."),
+        good("other", ""),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert_eq!(targets(&g, "me"), ["other"]);
+    assert_eq!(degrees(&g, "me"), (0, 1));
+    assert!(slugs(&g.backlinks("me")).is_empty());
+    assert_eq!(slugs(&g.outlinks("me")), ["other"]);
+    // The tale's own record keeps every link.
+    let raws: Vec<_> = tales[0]
+        .body
+        .as_ref()
+        .map(|b| b.wikilinks.iter().map(|w| w.raw.as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(raws, ["[[me]]", "[[me|myself]]", "[[other]]"]);
+}
+
+#[test]
+fn a_tale_that_links_only_to_itself_is_an_orphan() {
+    let tales = [good("me", "Only [[me]]."), good("other", "")];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.edges().is_empty());
+    assert_eq!(degrees(&g, "me"), (0, 0));
+    assert_eq!(slugs(&g.orphans()), ["me", "other"]);
+    assert!(g.related("me", 2).is_empty());
+    assert!(g.errors().is_empty());
+    let s = g.stats();
+    assert_eq!((s.edge_count, s.orphan_count, s.clusters), (0, 2, 2));
+}

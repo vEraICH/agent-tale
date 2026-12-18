@@ -94,7 +94,8 @@ impl Graph {
             .collect()
     }
 
-    /// Tales with no links in or out. A tale that only links to itself is not one.
+    /// Tales with no links in or out. Links to itself don't count, so a tale that only links to
+    /// itself is one.
     pub fn orphans(&self) -> Vec<&GraphNode> {
         self.nodes
             .iter()

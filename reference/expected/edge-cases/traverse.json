@@ -6,7 +6,8 @@
     "date-time-no-zone",
     "date-time-zone",
     "title-at-limit-thai-emoji",
-    "title-thai-emoji"
+    "title-thai-emoji",
+    "wikilink-self"
   ],
   "slugs": {
     "body-empty": {
@@ -306,12 +307,8 @@
       }
     },
     "wikilink-self": {
-      "backlinks": [
-        "wikilink-self"
-      ],
-      "outlinks": [
-        "wikilink-self"
-      ],
+      "backlinks": [],
+      "outlinks": [],
       "related": {
         "depth1": [],
         "depth2": []
@@ -335,8 +332,8 @@
   },
   "stats": {
     "clusters": 9,
-    "edgeCount": 14,
+    "edgeCount": 13,
     "nodeCount": 20,
-    "orphanCount": 7
+    "orphanCount": 8
   }
 }

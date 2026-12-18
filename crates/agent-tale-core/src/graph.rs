@@ -5,6 +5,8 @@
 //! - A tale whose frontmatter breaks the rules, or can't be read, is not in the graph: no node,
 //!   no edges. Its error is reported, and a link to it is a broken link. (Node made a node and
 //!   edges for it.) Stopping a build is the caller's job: see [`Graph::any_tale_failed`].
+//! - A link from a tale to itself makes no edge and counts in no degree. It is still in the
+//!   tale's `wikilinks`. (Node made an edge, so such a tale was never an orphan.)
 //! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
 //!   last (JavaScript's `Map.set`). Kept from the Node core.
 //! - Two links to one tale are two edges, counted twice in every degree.
@@ -151,6 +153,7 @@ impl Graph {
                     &[]
                 }
             };
+            let links: Vec<_> = links.iter().filter(|l| l.slug != tale.slug).collect();
             node.out_degree = links.len();
             match by_slug.get(&tale.slug) {
                 Some(&i) => nodes[i] = node,
