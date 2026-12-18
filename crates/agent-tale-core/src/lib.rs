@@ -20,6 +20,8 @@ mod frontmatter;
 mod graph;
 mod id;
 mod js;
+pub mod json;
+pub mod layout;
 mod matter;
 mod reading_time;
 mod series;
