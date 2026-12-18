@@ -18,8 +18,8 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | # | Task | Owner | Status | Depends | Context Doc | Notes |
 |---|---|---|---|---|---|---|
 | rust-00 | Write the to-be architecture and get it approved | Merlin | review | — | `docs/architecture-to-be.md` | Approved in chat by Vashira 2026-12-18; this PR puts it in the repo |
-| rust-01 | Reference outputs from the Node core: JSON for the live tales, the example tales and a set of odd cases | Tim | in-progress | — | `docs/architecture-to-be.md` ("Reference outputs") | The last job for the Node code. No change to `packages/core/src`, no new dependency |
-| rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | pending | rust-01 | `docs/architecture-to-be.md` | Must match the references exactly. Merlin writes the task |
+| rust-01 | Reference outputs from the Node core: JSON for the live tales, the example tales and a set of odd cases | Tim | completed | — | `docs/architecture-to-be.md` ("Reference outputs") | PR #23. The last job for the Node code. No change to `packages/core/src`, no new dependency |
+| rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | review | rust-01 | `docs/architecture-to-be.md` | `crates/agent-tale-core`. All 75 reference files match, with only the three allowed differences. Oddities kept; fixing them is rust-02b |
 | rust-03 | Renderer, page by page | Tim | pending | rust-02 | `docs/design/front-desk/pages.md` | Tale page first |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03 | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
