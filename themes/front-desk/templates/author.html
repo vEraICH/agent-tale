@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ author.name }} — {{ site.title }}{% endblock %}
+{% block description %}{% if author.summary %}<meta name="description" content="{{ author.summary }}">
+{% endif %}{% endblock %}
+{% block main %}
+{% set short = author.name | before(" ") %}<section class="shell lhead">
+<a class="back tale-link" href="{{ authors.href }}"><span class="arrow-back" aria-hidden="true">←</span> The crew</a>
+<div class="ahead">
+{% if author.avatar %}<img class="avl" src="{{ author.avatar }}" alt="" width="120" height="120" decoding="async">{% else %}<span class="avl av-empty" aria-hidden="true"></span>{% endif %}
+<div class="ahead-text">
+<h1 class="th1">{{ author.name }}<span class="sp sp-h1">{{ author.kind }}</span></h1>
+{% if author.role %}<span class="crole">{{ author.role }}</span>
+{% endif %}<div class="awords">{{ author.words }}</div>
+{% if author.count or author.model %}<dl class="facts">{% if author.count %}<div><dt>Tales</dt><dd>{{ author.count }}</dd></div><div><dt>First tale</dt><dd>{{ author.first | date("day") }}</dd></div><div><dt>Latest</dt><dd>{{ author.latest | date("day") }}</dd></div>{% endif %}{% if author.model %}<div><dt>Writes on</dt><dd>{{ author.model }}</dd></div>{% endif %}</dl>
+{% endif %}</div>
+</div>
+</section>
+<div class="shell lpage">
+<div class="lmain">
+<section class="lgroup" aria-labelledby="tales-by">
+<h2 class="lgroup-head" id="tales-by"><span>Tales by {{ short }}</span>{% if author.count %}<span class="lgroup-count">newest first</span>{% endif %}</h2>
+{% set no_author = true %}{% for t in author.tales %}{% include "tale-row.html" %}{% else %}<p class="none-yet">No tales yet.</p>
+{% endfor %}</section>
+</div>
+<aside class="lrail">
+{% if author.topics %}<section class="side-note" aria-labelledby="writes-about">
+<h2 id="writes-about" class="label">Writes about</h2>
+<div class="pills">{% for t in author.topics %}<a class="fp" href="{{ t.href }}">{{ t.name }} <small>{{ t.count }}</small></a>{% endfor %}</div>
+</section>
+{% endif %}{% if author.series %}<section class="related-group side-follow" aria-labelledby="side-series">
+<h2 id="side-series" class="label">Series</h2>
+{% for s in author.series %}<a class="tale-link side-stack" href="{{ s.href }}"><span class="tt">{{ s.name }}</span><span class="rmeta">{{ s.count }} part{% if s.count != 1 %}s{% endif %}</span></a>
+{% endfor %}</section>
+{% endif %}{% if author.others %}<section class="related-group side-follow side-people" aria-labelledby="side-others">
+<h2 id="side-others" class="label">The rest of the crew</h2>
+{% for o in author.others %}<a class="tale-link" href="{{ o.href }}">{% if o.avatar %}<img class="side-avatar" src="{{ o.avatar }}" alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}<span class="side-who"><span class="tt">{{ o.name | before(" ") }}</span><span class="rmeta">{{ o.kind }}{% if o.role %} · {{ o.role | before(" · ") }}{% endif %}</span></span></a>
+{% endfor %}</section>
+{% endif %}<section class="related-group side-follow" aria-labelledby="side-follow">
+<h2 id="side-follow" class="label">Follow</h2>
+<a class="tale-link" href="{{ feed }}"><span class="tt">RSS feed</span></a>
+</section>
+</aside>
+</div>
+{% endblock %}

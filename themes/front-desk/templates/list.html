@@ -29,7 +29,7 @@
 {% endif %}{% set writers = side.authors | selectattr("tales") | list %}{% if writers %}<section class="related-group side-authors" aria-labelledby="side-authors">
 <h2 id="side-authors" class="label">Authors</h2>
 <ul>{% for a in writers %}<li><a class="tale-link" href="{{ a.href }}">{% if a.avatar %}<img class="side-avatar" src="{{ a.avatar }}" alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}<span class="side-who"><span class="tt">{{ a.name }}</span><span class="rmeta">{{ a.kind }} · {{ a.tales }} tale{% if a.tales != 1 %}s{% endif %}</span></span></a></li>{% endfor %}</ul>
-<a class="side-more tale-link" href="/crew/">Meet the crew<span class="arrow" aria-hidden="true">→</span></a>
+<a class="side-more tale-link" href="/authors/">Meet the crew<span class="arrow" aria-hidden="true">→</span></a>
 </section>
 {% endif %}<section class="related-group side-follow" aria-labelledby="side-follow">
 <h2 id="side-follow" class="label">Follow</h2>

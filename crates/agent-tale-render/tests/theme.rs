@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Authors, Date, Graph, Tale, parse_tale};
-use agent_tale_render::{Link, Site, Theme, build_pages, format_date};
+use agent_tale_core::{Authors, Date, Graph, SeriesFiles, Tale, parse_tale};
+use agent_tale_render::{Journal, Link, Site, Theme, build_pages, format_date};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -49,7 +49,13 @@ fn build_with(
     theme: &Theme,
 ) -> (BTreeMap<String, String>, Vec<String>) {
     let graph = Graph::from_tales(tales, "posts");
-    let built = build_pages(tales, &graph, authors, site, theme).unwrap_or_else(|e| panic!("{e}"));
+    let journal = Journal {
+        tales,
+        graph: &graph,
+        authors,
+        series: &SeriesFiles::default(),
+    };
+    let built = build_pages(journal, site, theme).unwrap_or_else(|e| panic!("{e}"));
     let files = built
         .files
         .into_iter()
@@ -93,9 +99,13 @@ fn a_theme_is_every_template_and_every_asset_in_its_folder() {
     assert_eq!(
         theme.template_names(),
         [
+            "author.html",
+            "authors.html",
             "base.html",
             "list.html",
             "parts/body.html",
+            "series-list.html",
+            "series.html",
             "tale.html",
             "topics.html"
         ]
@@ -201,10 +211,19 @@ fn a_template_cannot_include_a_file_by_path() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_pages(&tales, &graph, &Authors::default(), &site(), &theme)
-        .err()
-        .map(|e| e.to_string())
-        .unwrap_or_default();
+    let e = build_pages(
+        Journal {
+            tales: &tales,
+            graph: &graph,
+            authors: &Authors::default(),
+            series: &SeriesFiles::default(),
+        },
+        &site(),
+        &theme,
+    )
+    .err()
+    .map(|e| e.to_string())
+    .unwrap_or_default();
     assert!(e.contains("not found"), "{e}");
 }
 
@@ -360,10 +379,19 @@ fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_pages(&tales, &graph, &Authors::default(), &site(), &theme)
-        .err()
-        .map(|e| e.to_string())
-        .unwrap_or_default();
+    let e = build_pages(
+        Journal {
+            tales: &tales,
+            graph: &graph,
+            authors: &Authors::default(),
+            series: &SeriesFiles::default(),
+        },
+        &site(),
+        &theme,
+    )
+    .err()
+    .map(|e| e.to_string())
+    .unwrap_or_default();
     assert!(e.contains("unknown pattern \"long\""), "{e}");
 }
 
@@ -705,4 +733,161 @@ fn the_side_column_has_the_series_the_authors_and_the_feed() {
         "Tim|agent|/authors/tim/|3;Vashira|human|/authors/vashira/|1;"
     );
     assert_eq!(field(list, "feed"), "/rss.xml");
+}
+
+// ─── rust-03f: authors and series pages ───
+
+fn team() -> Authors {
+    Authors::from_files([
+        (
+            "tim.md",
+            "---\nname: Tim\nkind: agent\nrole: Builder\nmodel: Claude Opus 5.5\norder: 2\nsummary: Short words.\n---\nLong words.\n\nMore.\n",
+        ),
+        (
+            "vashira.md",
+            "---\nname: Vashira\nkind: human\norder: 1\n---\nFirst paragraph.\n\nSecond.\n",
+        ),
+        ("mao.md", "---\nname: Mao\nkind: agent\n---\nMao's words.\n"),
+    ])
+}
+
+fn journal_tales() -> Vec<Tale> {
+    vec![
+        tale(
+            "one",
+            "title: One\ndate: 2026-04-02\nauthor: tim\ntags: [x, y]\nseries: Two Hands\nseriesOrder: 1",
+            "Words.",
+        ),
+        tale(
+            "two",
+            "title: Two\ndate: 2026-04-05\nauthor: tim\ntags: [x]\nseries: Two Hands\nseriesOrder: 2",
+            "Words.",
+        ),
+        tale(
+            "three",
+            "title: Three\ndate: 2026-04-09\nauthor: vashira\ntags: [x]\nseries: Two Hands\nseriesOrder: 3",
+            "Words.",
+        ),
+        tale(
+            "solo",
+            "title: Solo\ndate: 2026-04-10\nauthor: tim\nseries: Alone\nseriesOrder: 1",
+            "Words.",
+        ),
+        tale(
+            "free",
+            "title: Free\ndate: 2026-04-11\nauthor: tim",
+            "Words.",
+        ),
+    ]
+}
+
+fn build_journal(series: &SeriesFiles, settings: &Site) -> (BTreeMap<String, String>, Vec<String>) {
+    let tales = journal_tales();
+    let graph = Graph::from_tales(&tales, "posts");
+    let journal = Journal {
+        tales: &tales,
+        graph: &graph,
+        authors: &team(),
+        series,
+    };
+    let built = build_pages(journal, settings, &theme()).unwrap_or_else(|e| panic!("{e}"));
+    let files = built
+        .files
+        .into_iter()
+        .map(|f| (f.path, String::from_utf8_lossy(&f.bytes).into_owned()))
+        .collect();
+    (files, built.warnings)
+}
+
+#[test]
+fn the_authors_page_lists_them_in_order_with_counts_by_kind() {
+    let (files, _) = build_journal(&SeriesFiles::default(), &site());
+    let page = &files["authors/index.html"];
+    assert_eq!(field(page, "counts"), "3/1/2");
+    // By order (Vashira 1, Tim 2), then those with none (Mao).
+    assert_eq!(
+        field(page, "rows"),
+        "vashira:1:2026-04-09;tim:4:2026-04-11;mao:0:;"
+    );
+    // Tim's summary; the others' first paragraph.
+    assert!(
+        page.contains("leads=<p>First paragraph.</p>\n<p>Short words.</p><p>Mao's words.</p>"),
+        "{page}"
+    );
+}
+
+#[test]
+fn an_author_page_has_facts_tales_topics_series_and_the_others() {
+    let (files, _) = build_journal(&SeriesFiles::default(), &site());
+    let tim = &files["authors/tim/index.html"];
+    assert_eq!(field(tim, "name"), "Tim|agent|Builder");
+    assert_eq!(
+        field(tim, "facts"),
+        "4|2026-04-02|2026-04-11|Claude Opus 5.5"
+    );
+    assert_eq!(field(tim, "tales"), "free,solo,two,one,");
+    assert_eq!(field(tim, "topics"), "x(2);");
+    assert_eq!(field(tim, "series"), "Alone(1);Two Hands(3);");
+    assert_eq!(field(tim, "others"), "vashira,mao,");
+    assert_eq!(field(tim, "feed"), "/rss.xml");
+    // No tales: the facts that don't exist are absent.
+    let mao = &files["authors/mao/index.html"];
+    assert_eq!(field(mao, "facts"), "0|||");
+    assert_eq!(field(mao, "tales"), "");
+}
+
+#[test]
+fn the_series_pages_have_their_facts_with_one_author_and_with_two() {
+    let series = SeriesFiles::from_files([(
+        "two-hands",
+        "---\nname: Two Hands\ndescription: Told by two.\n---\n",
+    )]);
+    let (files, warnings) = build_journal(&series, &site());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let list = &files["series/index.html"];
+    assert_eq!(field(list, "count"), "2");
+    // Newest latest part first: Alone (10 Apr), then Two Hands (9 Apr).
+    assert_eq!(
+        field(list, "all"),
+        "alone[1|Tim,|2026-04-10..2026-04-10|1|/tales/solo/|];two-hands[3|Tim,Vashira,|2026-04-02..2026-04-09|3|/tales/one/|Told by two.];"
+    );
+    assert_eq!(field(list, "parts"), "1:solo,;1:one,2:two,3:three,;");
+    let two = &files["series/two-hands/index.html"];
+    assert_eq!(field(two, "series"), "Two Hands|3|3|Told by two.");
+    assert_eq!(field(two, "topics"), "x(3);y(1);");
+    assert_eq!(field(two, "more"), "free,solo,");
+    // A series with no folder still works, with no description.
+    assert_eq!(
+        field(&files["series/alone/index.html"], "series"),
+        "Alone|1|1|"
+    );
+}
+
+#[test]
+fn a_series_folder_no_tale_names_is_a_warning_and_no_page() {
+    let series = SeriesFiles::from_files([("unused", "---\nname: Unused\n---\n")]);
+    let (files, warnings) = build_journal(&series, &site());
+    assert_eq!(
+        warnings,
+        ["unused/series.md: no tale names this series, so it makes no page"]
+    );
+    assert!(!files.contains_key("series/unused/index.html"));
+}
+
+#[test]
+fn the_menu_marks_the_section_of_each_new_page() {
+    let mut settings = site();
+    settings.menu = vec![
+        Link::new("Series", "/series/"),
+        Link::new("People", "/authors/"),
+    ];
+    let (files, _) = build_journal(&SeriesFiles::default(), &settings);
+    assert_eq!(
+        field(&files["authors/index.html"], "menu"),
+        "Series;People*;"
+    );
+    assert_eq!(
+        field(&files["series/index.html"], "menu"),
+        "Series*;People;"
+    );
 }

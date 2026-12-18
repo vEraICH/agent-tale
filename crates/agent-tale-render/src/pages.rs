@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use agent_tale_core::{
-    Author, Authors, Body, Frontmatter, Graph, GraphNode, SeriesSet, Tale, Topic, TopicSet,
+    Author, Authors, Body, Frontmatter, Graph, GraphNode, SeriesFiles, SeriesSet, Tale, Topic,
+    TopicSet,
 };
 use markdown::mdast::{Node, Root};
 use minijinja::Value;
@@ -53,6 +54,12 @@ pub const TALES_HREF: &str = "/tales/";
 /// The address of the topics index.
 pub const TOPICS_HREF: &str = "/topics/";
 
+/// The address of the page of all authors.
+pub const AUTHORS_HREF: &str = "/authors/";
+
+/// The address of the page of all series.
+pub const SERIES_HREF: &str = "/series/";
+
 /// The address of the journal's feed (it waits for its own task).
 pub const FEED_HREF: &str = "/rss.xml";
 
@@ -98,13 +105,22 @@ struct Published<'a> {
 /// `agent`. With neither, there is none: no author is invented.
 ///
 /// Dates are ISO 8601; the theme's `date` filter writes them.
-pub fn build_pages(
-    tales: &[Tale],
-    graph: &Graph,
-    authors: &Authors,
-    site: &Site,
-    theme: &Theme,
-) -> Result<Built, Error> {
+/// What a journal holds, read: its tales and their graph, its authors, and its series files.
+#[derive(Clone, Copy)]
+pub struct Journal<'a> {
+    pub tales: &'a [Tale],
+    pub graph: &'a Graph,
+    pub authors: &'a Authors,
+    pub series: &'a SeriesFiles,
+}
+
+pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built, Error> {
+    let Journal {
+        tales,
+        graph,
+        authors,
+        series: series_files,
+    } = journal;
     let published = published(tales, graph);
     let readout = readout_value(site, &count(&published, graph));
     let href = |slug: &str| published.contains_key(slug).then(|| tale_href(slug));
@@ -115,6 +131,7 @@ pub fn build_pages(
         graph,
         authors,
         series: &series,
+        series_files,
         topics: &topics,
         site,
         readout: &readout,
@@ -128,6 +145,13 @@ pub fn build_pages(
     built
         .warnings
         .extend(topics.merges().iter().map(|merge| merge.describe()));
+    built.warnings.extend(
+        series_files
+            .all()
+            .iter()
+            .filter(|f| !series.all().iter().any(|s| s.slug == f.slug))
+            .map(|f| format!("{}: no tale names this series, so it makes no page", f.file)),
+    );
     let mut unknown: BTreeSet<String> = BTreeSet::new();
     for p in published.values() {
         if let Some(name) = &p.fm.author
@@ -171,6 +195,26 @@ pub fn build_pages(
             list_page(Some(topic), &ctx, theme)?,
         ));
     }
+    files.push(page(
+        "authors/index.html".to_owned(),
+        authors_page(&ctx, theme)?,
+    ));
+    for author in authors.all() {
+        files.push(page(
+            format!("authors/{}/index.html", author.slug),
+            author_page(author, &ctx, theme)?,
+        ));
+    }
+    files.push(page(
+        "series/index.html".to_owned(),
+        series_list_page(&ctx, theme)?,
+    ));
+    for s in series.all() {
+        files.push(page(
+            format!("series/{}/index.html", s.slug),
+            series_page(s, &ctx, theme)?,
+        ));
+    }
     files.extend(theme.assets.iter().map(|(path, bytes)| OutputFile {
         path: path.clone(),
         bytes: bytes.clone(),
@@ -184,6 +228,7 @@ struct Context<'a> {
     graph: &'a Graph,
     authors: &'a Authors,
     series: &'a SeriesSet,
+    series_files: &'a SeriesFiles,
     topics: &'a TopicSet,
     site: &'a Site,
     readout: &'a Value,
@@ -248,8 +293,12 @@ fn author_value(fm: &Frontmatter, ctx: &Context) -> Value {
 
 fn known_author(author: &Author, ctx: &Context) -> Value {
     let words = render(&author.body, ctx.href, &Options::default()).html;
-    let lead =
-        first_paragraph(&author.body).map(|body| render(&body, ctx.href, &Options::default()).html);
+    // The short words: the author's summary, or else the first paragraph of their words.
+    let lead = match &author.summary {
+        Some(summary) => Some(format!("<p>{}</p>", crate::theme::escape_html(summary))),
+        None => first_paragraph(&author.body)
+            .map(|body| render(&body, ctx.href, &Options::default()).html),
+    };
     context! {
         name => author.name.clone(),
         kind => author.kind.as_str(),
@@ -681,4 +730,238 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
         },
     };
     Ok(theme.env.get_template("tale.html")?.render(ctx)?)
+}
+
+// ─── The authors pages and the series pages ───
+
+/// An author's published tales, newest first.
+fn tales_by<'a>(author: &Author, ctx: &'a Context) -> Vec<&'a Published<'a>> {
+    let slugs = ctx.published.values().filter(|p| {
+        p.fm.author
+            .as_deref()
+            .and_then(|name| ctx.authors.find(name))
+            .is_some_and(|a| a.slug == author.slug)
+    });
+    newest_first(slugs.map(|p| p.tale.slug.as_str()), ctx)
+}
+
+/// An author as the authors page lists them: with `tales` (how many), `latest` and `first`
+/// (dates, when there are tales).
+fn author_row(author: &Author, ctx: &Context) -> Value {
+    let tales = tales_by(author, ctx);
+    context! {
+        tales => tales.len(),
+        latest => maybe(tales.first().map(|p| p.fm.date.to_string())),
+        first => maybe(tales.last().map(|p| p.fm.date.to_string())),
+        ..known_author(author, ctx)
+    }
+}
+
+fn authors_value(ctx: &Context) -> Value {
+    let all = ctx.authors.all();
+    let humans = all
+        .iter()
+        .filter(|a| a.kind == agent_tale_core::AuthorKind::Human)
+        .count();
+    context! {
+        href => AUTHORS_HREF,
+        all => all.iter().map(|a| author_row(a, ctx)).collect::<Vec<_>>(),
+        count => context! { all => all.len(), human => humans, agent => all.len() - humans },
+    }
+}
+
+/// Topics with two or more of these tales, most first, ties by name.
+fn topics_of(tales: &[&Published], least: usize, ctx: &Context) -> Vec<Value> {
+    let slugs: BTreeSet<&str> = tales.iter().map(|p| p.tale.slug.as_str()).collect();
+    let mut found: Vec<(&Topic, usize)> = ctx
+        .topics
+        .all()
+        .iter()
+        .map(|t| {
+            (
+                t,
+                t.tales
+                    .iter()
+                    .filter(|s| slugs.contains(s.as_str()))
+                    .count(),
+            )
+        })
+        .filter(|(_, n)| *n >= least)
+        .collect();
+    found.sort_by(|(a, x), (b, y)| {
+        y.cmp(x)
+            .then_with(|| (a.name.to_lowercase(), &a.name).cmp(&(b.name.to_lowercase(), &b.name)))
+    });
+    found
+        .into_iter()
+        .map(|(t, n)| context! { count => n, ..topic_value(t) })
+        .collect()
+}
+
+/// `/authors/<slug>/`.
+fn author_page(author: &Author, ctx: &Context, theme: &Theme) -> Result<String, Error> {
+    let tales = tales_by(author, ctx);
+    let path = author_href(&author.slug);
+    let series: Vec<Value> = ctx
+        .series
+        .all()
+        .iter()
+        .filter(|s| {
+            s.parts
+                .iter()
+                .any(|p| tales.iter().any(|t| &t.tale.slug == p))
+        })
+        .map(|s| series_full(s, ctx))
+        .collect();
+    let others: Vec<Value> = ctx
+        .authors
+        .all()
+        .iter()
+        .filter(|a| a.slug != author.slug)
+        .map(|a| author_row(a, ctx))
+        .collect();
+    let page = context! {
+        site => site_value(ctx.site, AUTHORS_HREF),
+        readout => ctx.readout.clone(),
+        page => context! { path => path.clone(), canonical => format!("{}{}", ctx.site.url, path) },
+        author => context! {
+            tales => tales.iter().map(|p| summary(p, ctx)).collect::<Vec<_>>(),
+            count => tales.len(),
+            first => maybe(tales.last().map(|p| p.fm.date.to_string())),
+            latest => maybe(tales.first().map(|p| p.fm.date.to_string())),
+            topics => topics_of(&tales, 2, ctx),
+            series => series,
+            others => others,
+            ..known_author(author, ctx)
+        },
+        authors => authors_value(ctx),
+        feed => FEED_HREF,
+    };
+    Ok(theme.env.get_template("author.html")?.render(page)?)
+}
+
+/// `/authors/`.
+fn authors_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
+    let page = context! {
+        site => site_value(ctx.site, AUTHORS_HREF),
+        readout => ctx.readout.clone(),
+        page => context! { path => AUTHORS_HREF, canonical => format!("{}{}", ctx.site.url, AUTHORS_HREF) },
+        authors => authors_value(ctx),
+    };
+    Ok(theme.env.get_template("authors.html")?.render(page)?)
+}
+
+/// A series with everything a page shows of it: `name`, `slug`, `href`, `description` (from its
+/// file), `parts` (each tale with its `part` number), `count`, `authors` (of its parts, each
+/// once, in reading order), `first` and `last` (dates), `minutes` (the parts' reading times
+/// added up), `start` (part 1's address).
+fn series_full(series: &agent_tale_core::Series, ctx: &Context) -> Value {
+    let parts: Vec<&Published> = series
+        .parts
+        .iter()
+        .filter_map(|s| ctx.published.get(s.as_str()))
+        .collect();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let authors: Vec<Value> = parts
+        .iter()
+        .filter_map(|p| p.fm.author.as_deref().and_then(|n| ctx.authors.find(n)))
+        .filter(|a| seen.insert(a.slug.clone()))
+        .map(|a| known_author(a, ctx))
+        .collect();
+    let first = parts
+        .iter()
+        .min_by_key(|p| p.fm.date.as_millisecond())
+        .map(|p| p.fm.date.to_string());
+    let last = parts
+        .iter()
+        .max_by_key(|p| p.fm.date.as_millisecond())
+        .map(|p| p.fm.date.to_string());
+    let minutes: u64 = parts
+        .iter()
+        .filter_map(|p| p.tale.body.as_ref())
+        .map(|b| b.reading_time.minutes)
+        .sum();
+    context! {
+        name => series.name.clone(),
+        slug => series.slug.clone(),
+        href => series_href(&series.slug),
+        description => maybe(ctx.series_files.get(&series.slug).and_then(|f| f.description.clone())),
+        parts => parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| context! { part => i + 1, ..summary(p, ctx) })
+            .collect::<Vec<_>>(),
+        count => parts.len(),
+        authors => authors,
+        first => maybe(first),
+        last => maybe(last),
+        minutes => minutes,
+        start => maybe(parts.first().map(|p| tale_href(&p.tale.slug))),
+    }
+}
+
+/// Every series, its latest part newest first; ties by slug.
+fn series_newest_first<'a>(ctx: &'a Context) -> Vec<&'a agent_tale_core::Series> {
+    let latest = |s: &agent_tale_core::Series| {
+        s.parts
+            .iter()
+            .filter_map(|p| ctx.published.get(p.as_str()))
+            .map(|p| p.fm.date.as_millisecond())
+            .max()
+            .unwrap_or(i64::MIN)
+    };
+    let mut all: Vec<&agent_tale_core::Series> = ctx.series.all().iter().collect();
+    all.sort_by(|a, b| latest(b).cmp(&latest(a)).then_with(|| a.slug.cmp(&b.slug)));
+    all
+}
+
+/// `/series/`.
+fn series_list_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
+    let all: Vec<Value> = series_newest_first(ctx)
+        .into_iter()
+        .map(|s| series_full(s, ctx))
+        .collect();
+    let page = context! {
+        site => site_value(ctx.site, SERIES_HREF),
+        readout => ctx.readout.clone(),
+        page => context! { path => SERIES_HREF, canonical => format!("{}{}", ctx.site.url, SERIES_HREF) },
+        series => context! { href => SERIES_HREF, count => all.len(), all => all },
+        all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
+        topics => context! { href => TOPICS_HREF },
+    };
+    Ok(theme.env.get_template("series-list.html")?.render(page)?)
+}
+
+/// `/series/<slug>/`: the series, the topics across its parts, and the newest tales outside it.
+fn series_page(
+    series: &agent_tale_core::Series,
+    ctx: &Context,
+    theme: &Theme,
+) -> Result<String, Error> {
+    let parts: Vec<&Published> = series
+        .parts
+        .iter()
+        .filter_map(|s| ctx.published.get(s.as_str()))
+        .collect();
+    let outside = newest_first(
+        ctx.published
+            .keys()
+            .copied()
+            .filter(|s| !series.parts.iter().any(|p| p == s)),
+        ctx,
+    );
+    let path = series_href(&series.slug);
+    let page = context! {
+        site => site_value(ctx.site, SERIES_HREF),
+        readout => ctx.readout.clone(),
+        page => context! { path => path.clone(), canonical => format!("{}{}", ctx.site.url, path) },
+        series => context! {
+            topics => topics_of(&parts, 1, ctx),
+            more => outside.iter().map(|p| summary(p, ctx)).collect::<Vec<_>>(),
+            ..series_full(series, ctx)
+        },
+        all_series => context! { href => SERIES_HREF, count => ctx.series.all().len() },
+        all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
+    };
+    Ok(theme.env.get_template("series.html")?.render(page)?)
 }

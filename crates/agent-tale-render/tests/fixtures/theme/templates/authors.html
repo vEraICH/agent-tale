@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block main %}
+counts={{ authors.count.all }}/{{ authors.count.human }}/{{ authors.count.agent }}
+rows={% for a in authors.all %}{{ a.slug }}:{{ a.tales }}:{% if a.latest %}{{ a.latest | date("ymd") }}{% endif %};{% endfor %}
+leads={% for a in authors.all %}{{ a.lead }}{% endfor %}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+{% endblock %}

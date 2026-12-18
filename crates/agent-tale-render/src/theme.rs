@@ -146,6 +146,7 @@ fn new_environment() -> Environment<'static> {
 /// | Pattern | Example |
 /// |---|---|
 /// | `day` | `4 Apr 2026` |
+/// | `day_month` | `4 Apr` |
 /// | `month` | `Apr 2026` |
 /// | `month_full` | `April 2026` |
 /// | `year` | `2026` |
@@ -159,7 +160,7 @@ fn date_filter(value: String, pattern: String) -> Result<String, minijinja::Erro
     let date = Date::parse(&value).ok_or_else(|| bad(format!("date: not a date: {value:?}")))?;
     format_date(date, &pattern).ok_or_else(|| {
         bad(format!(
-            "date: unknown pattern {pattern:?} (use day, month, month_full, year, ymd or iso)"
+            "date: unknown pattern {pattern:?} (use day, day_month, month, month_full, year, ymd or iso)"
         ))
     })
 }
@@ -209,6 +210,7 @@ pub fn format_date(date: Date, pattern: &str) -> Option<String> {
         .unwrap_or("?");
     Some(match pattern {
         "day" => format!("{day} {name} {year}"),
+        "day_month" => format!("{day} {name}"),
         "month" => format!("{name} {year}"),
         "month_full" => format!("{full} {year}"),
         "year" => year.to_string(),
