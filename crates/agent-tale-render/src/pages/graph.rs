@@ -17,8 +17,8 @@ use minijinja::Value;
 use minijinja::context;
 
 use super::{
-    AUTHORS_HREF, Context, Published, TALES_HREF, TOPICS_HREF, maybe, newest_first, site_value,
-    summary, topics_value,
+    AUTHORS_HREF, Context, Published, TALES_HREF, TOPICS_HREF, author_shown, head, maybe,
+    newest_first, site_value, summary, topics_value,
 };
 use crate::theme::{Error, Theme};
 
@@ -346,20 +346,12 @@ impl<'a> GraphView<'a> {
 
 /// The author as a page shows them: `name`, and `kind` when it is known.
 fn author_json(p: &Published, ctx: &Context) -> Json {
-    let fm = p.fm;
-    if let Some(author) = fm.author.as_deref().and_then(|name| ctx.authors.find(name)) {
-        return Json::object([
-            ("name", Json::from(author.name.as_str())),
-            ("kind", Json::from(author.kind.as_str())),
-        ]);
-    }
-    match (&fm.agent, &fm.author) {
-        (Some(agent), _) => Json::object([
-            ("name", Json::from(agent.as_str())),
-            ("kind", Json::from("agent")),
-        ]),
-        (None, Some(author)) => Json::object([("name", Json::from(author.as_str()))]),
-        (None, None) => Json::Null,
+    match author_shown(p.fm, ctx) {
+        Some((name, Some(kind))) => {
+            Json::object([("name", Json::from(name)), ("kind", Json::from(kind))])
+        }
+        Some((name, None)) => Json::object([("name", Json::from(name))]),
+        None => Json::Null,
     }
 }
 
@@ -377,7 +369,7 @@ pub(super) fn graph_page(view: &GraphView, ctx: &Context, theme: &Theme) -> Resu
     let page = context! {
         site => site_value(ctx.site, GRAPH_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => GRAPH_HREF, canonical => format!("{}{}", ctx.site.url, GRAPH_HREF) },
+        page => head(ctx, GRAPH_HREF, None, None),
         graph => view.page_value(ctx),
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
     };
@@ -507,7 +499,7 @@ pub(super) fn home_page(
     let page = context! {
         site => site_value(ctx.site, "/"),
         readout => ctx.readout.clone(),
-        page => context! { path => "/", canonical => format!("{}/", ctx.site.url) },
+        page => head(ctx, "/", None, None),
         home => context! {
             newest => maybe(tales.first().cloned()),
             tales => tales,

@@ -8,7 +8,19 @@
 {% block description %}{% if page.description %}<meta name="description" content="{{ page.description }}">
 {% endif %}{% endblock %}{% if page.canonical %}<link rel="canonical" href="{{ page.canonical }}">
 {% endif %}{% if page.noindex %}<meta name="robots" content="noindex">
-{% endif %}
+{% endif %}{% if page.feed %}<link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ page.feed }}">
+{% endif %}{% if page.markdown %}<link rel="alternate" type="text/markdown" href="{{ page.markdown }}">
+{% endif %}{% set share = page.share %}{% if share %}<meta property="og:type" content="{{ share.kind }}">
+<meta property="og:title" content="{{ share.title }}">
+{% if share.description %}<meta property="og:description" content="{{ share.description }}">
+{% endif %}<meta property="og:url" content="{{ share.url }}">
+<meta property="og:site_name" content="{{ share.site_name }}">
+{% if share.published_time %}<meta property="article:published_time" content="{{ share.published_time }}">
+{% endif %}{% if share.author %}<meta property="article:author" content="{{ share.author }}">
+{% endif %}<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ share.title }}">
+{% if share.description %}<meta name="twitter:description" content="{{ share.description }}">
+{% endif %}{% endif %}
 <link rel="preload" href="/assets/figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">

@@ -19,8 +19,10 @@ use crate::theme::{Error, Theme, generated_path};
 use crate::{Options, render};
 
 mod graph;
+mod machine;
 
 pub use graph::{GRAPH_HREF, GRAPH_JSON_HREF};
+pub use machine::FEED_LIMIT;
 
 /// A file of the built site: its path from the site's root (with `/`), and its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +118,10 @@ pub struct Journal<'a> {
     pub graph: &'a Graph,
     pub authors: &'a Authors,
     pub series: &'a SeriesFiles,
+    /// The journal's own files, by their path in the site (`robots.txt`, `images/a.png`). A file
+    /// the engine would write at the same path is left out, and the build says so: the journal's
+    /// own file wins. Pages are not covered.
+    pub public: &'a [String],
 }
 
 pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built, Error> {
@@ -124,13 +130,17 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         graph,
         authors,
         series: series_files,
+        public,
     } = journal;
+    let has_url = !site.url.trim().is_empty();
     let published = published(tales, graph);
     let readout = readout_value(site, &count(&published, graph));
     let href = |slug: &str| published.contains_key(slug).then(|| tale_href(slug));
     let series = SeriesSet::collect(tales, graph);
     let topics = TopicSet::collect(tales, graph);
     let ctx = Context {
+        has_url,
+        feed: has_url || public.iter().any(|p| p == machine::FEED_PATH),
         published: &published,
         graph,
         authors,
@@ -250,11 +260,127 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
             bytes: text.into_bytes(),
         });
     }
+
+    // What machines read. The feed and the sitemap need the site's address.
+    let file = |path: &str, text: String| OutputFile {
+        path: path.to_owned(),
+        bytes: text.into_bytes(),
+    };
+    if has_url {
+        let sitemap = machine::sitemap(files, &ctx);
+        files.push(file(machine::FEED_PATH, machine::feed(&ctx)));
+        files.push(file(machine::SITEMAP_PATH, sitemap));
+    } else {
+        built.warnings.push(
+            "the site has no address (url), so the feed, the sitemap, the sitemap line in robots.txt, canonical links and share tags are left out"
+                .to_owned(),
+        );
+    }
+    let files = &mut built.files;
+    files.push(file(
+        machine::LLMS_PATH,
+        machine::llms(&ctx, has_url, GRAPH_JSON_HREF),
+    ));
+    files.push(file(machine::ROBOTS_PATH, machine::robots(&ctx, has_url)));
+
+    // The journal's own file at an address the engine would write wins. Pages are not covered.
+    let mut kept = Vec::new();
+    built.files.retain(|f| {
+        let theirs = !f.path.ends_with(".html") && public.contains(&f.path);
+        if theirs {
+            kept.push(format!(
+                "{}: the journal has its own file at this address, so the engine's is not written",
+                f.path
+            ));
+        }
+        !theirs
+    });
+    built.warnings.extend(kept);
     Ok(built)
+}
+
+/// The author as a page shows them: the name, and the kind when it is known. A known author by
+/// their file; else the tale's `agent:`, an agent; else its `author:` as written.
+fn author_shown(fm: &Frontmatter, ctx: &Context) -> Option<(String, Option<&'static str>)> {
+    if let Some(author) = fm.author.as_deref().and_then(|name| ctx.authors.find(name)) {
+        return Some((author.name.clone(), Some(author.kind.as_str())));
+    }
+    match (&fm.agent, &fm.author) {
+        (Some(agent), _) => Some((agent.clone(), Some("agent"))),
+        (None, Some(author)) => Some((author.clone(), None)),
+        (None, None) => None,
+    }
+}
+
+/// How many published tales this one links to or is linked from, each once, as the graph page
+/// counts them.
+fn link_count(slug: &str, ctx: &Context) -> usize {
+    let mut around: BTreeSet<&str> = BTreeSet::new();
+    for n in ctx
+        .graph
+        .backlinks(slug)
+        .into_iter()
+        .chain(ctx.graph.outlinks(slug))
+    {
+        if n.slug != slug && ctx.published.contains_key(n.slug.as_str()) {
+            around.insert(n.slug.as_str());
+        }
+    }
+    around.len()
+}
+
+/// What a page's head gets as `page`: `path`; with the site's address, `canonical` (a tale's
+/// own `canonical:` if it has one) and `share` (`kind` "article" or "website", `title`,
+/// `description`, `url`, `site_name`, and for a tale `published_time` and `author`); `feed`
+/// (the feed's address) when there is a feed; and for a tale `description` and `markdown` (its
+/// markdown copy). `title` names a page that is not a tale (a topic, an author, a series); the
+/// journal's name otherwise.
+fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>) -> Value {
+    let site = ctx.site;
+    let canonical = ctx.has_url.then(|| {
+        tale.and_then(|p| p.fm.canonical.clone())
+            .unwrap_or_else(|| format!("{}{path}", site.url))
+    });
+    let description = tale.and_then(|p| p.fm.description.clone());
+    let share = canonical.as_ref().map(|address| {
+        let about = description
+            .clone()
+            .or_else(|| (!site.description.trim().is_empty()).then(|| site.description.clone()));
+        match tale {
+            Some(p) => context! {
+                kind => "article",
+                title => p.fm.title.clone(),
+                description => maybe(about),
+                url => address.clone(),
+                site_name => site.title.clone(),
+                published_time => p.fm.date.to_string(),
+                author => maybe(author_shown(p.fm, ctx).map(|(name, _)| name)),
+            },
+            None => context! {
+                kind => "website",
+                title => title.unwrap_or(&site.title).to_owned(),
+                description => maybe(about),
+                url => address.clone(),
+                site_name => site.title.clone(),
+            },
+        }
+    });
+    context! {
+        path => path,
+        canonical => maybe(canonical),
+        description => maybe(description),
+        feed => maybe(ctx.feed.then_some(FEED_HREF)),
+        markdown => maybe(tale.map(|p| format!("/tales/{}.md", p.tale.slug))),
+        share => maybe(share),
+    }
 }
 
 /// What every page of one build shares.
 struct Context<'a> {
+    /// Whether the site's address is set: absolute addresses need it.
+    has_url: bool,
+    /// Whether there is a feed to point to.
+    feed: bool,
     published: &'a BTreeMap<&'a str, Published<'a>>,
     graph: &'a Graph,
     authors: &'a Authors,
@@ -636,10 +762,7 @@ fn list_page(topic: Option<&Topic>, ctx: &Context, theme: &Theme) -> Result<Stri
     let page = context! {
         site => site_value(ctx.site, TALES_HREF),
         readout => ctx.readout.clone(),
-        page => context! {
-            path => path.clone(),
-            canonical => format!("{}{}", ctx.site.url, path),
-        },
+        page => head(ctx, &path, topic.map(|t| t.name.as_str()), None),
         list => context! {
             count => tales.len(),
             months => months_value(&tales, ctx),
@@ -658,10 +781,7 @@ fn topics_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
         site => site_value(ctx.site, TALES_HREF),
         readout => ctx.readout.clone(),
-        page => context! {
-            path => TOPICS_HREF,
-            canonical => format!("{}{}", ctx.site.url, TOPICS_HREF),
-        },
+        page => head(ctx, TOPICS_HREF, None, None),
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
         topics => context! { href => TOPICS_HREF, ..topics_value(ctx) },
     };
@@ -741,11 +861,7 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
     let ctx = context! {
         site => site_value(site, &path),
         readout => (*readout).clone(),
-        page => context! {
-            path => path.clone(),
-            canonical => format!("{}{}", site.url, path),
-            description => maybe(p.fm.description.clone()),
-        },
+        page => head(ctx, &path, None, Some(p)),
         tale => context! {
             tags => tags,
             model => maybe(p.fm.model.clone()),
@@ -854,7 +970,7 @@ fn author_page(author: &Author, ctx: &Context, theme: &Theme) -> Result<String, 
     let page = context! {
         site => site_value(ctx.site, AUTHORS_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => path.clone(), canonical => format!("{}{}", ctx.site.url, path) },
+        page => head(ctx, &path, Some(&author.name), None),
         author => context! {
             tales => tales.iter().map(|p| summary(p, ctx)).collect::<Vec<_>>(),
             count => tales.len(),
@@ -884,7 +1000,11 @@ fn not_found_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
         site => site_value(ctx.site, NOT_FOUND_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => NOT_FOUND_HREF, noindex => true },
+        page => context! {
+            path => NOT_FOUND_HREF,
+            noindex => true,
+            feed => maybe(ctx.feed.then_some(FEED_HREF)),
+        },
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
         home => context! { href => "/" },
         graph => context! { href => GRAPH_HREF },
@@ -897,7 +1017,7 @@ fn authors_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
         site => site_value(ctx.site, AUTHORS_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => AUTHORS_HREF, canonical => format!("{}{}", ctx.site.url, AUTHORS_HREF) },
+        page => head(ctx, AUTHORS_HREF, None, None),
         authors => authors_value(ctx),
     };
     Ok(theme.env.get_template("authors.html")?.render(page)?)
@@ -976,7 +1096,7 @@ fn series_list_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
         site => site_value(ctx.site, SERIES_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => SERIES_HREF, canonical => format!("{}{}", ctx.site.url, SERIES_HREF) },
+        page => head(ctx, SERIES_HREF, None, None),
         series => context! { href => SERIES_HREF, count => all.len(), all => all },
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
         topics => context! { href => TOPICS_HREF },
@@ -1006,7 +1126,7 @@ fn series_page(
     let page = context! {
         site => site_value(ctx.site, SERIES_HREF),
         readout => ctx.readout.clone(),
-        page => context! { path => path.clone(), canonical => format!("{}{}", ctx.site.url, path) },
+        page => head(ctx, &path, Some(&series.name), None),
         series => context! {
             topics => topics_of(&parts, 1, ctx),
             more => outside.iter().map(|p| summary(p, ctx)).collect::<Vec<_>>(),

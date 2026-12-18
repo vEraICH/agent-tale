@@ -63,6 +63,26 @@ impl Date {
         self.0.as_millisecond()
     }
 
+    /// The moment as RSS writes it (RFC 822, with a four-digit year), in UTC:
+    /// `Thu, 09 Apr 2026 10:00:00 GMT`.
+    pub fn rfc822(self) -> String {
+        const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let dt = Offset::UTC.to_datetime(self.0);
+        let day = DAYS[usize::from(dt.weekday().to_monday_zero_offset().unsigned_abs())];
+        let month = MONTHS[usize::from(dt.month().unsigned_abs()).saturating_sub(1)];
+        format!(
+            "{day}, {:02} {month} {:04} {:02}:{:02}:{:02} GMT",
+            dt.day(),
+            dt.year(),
+            dt.hour(),
+            dt.minute(),
+            dt.second()
+        )
+    }
+
     /// The day in UTC: year, month (1 to 12) and day of the month.
     pub fn ymd(self) -> (i16, i8, i8) {
         let dt = Offset::UTC.to_datetime(self.0);
@@ -195,6 +215,20 @@ impl Cursor<'_> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn rfc822_is_the_moment_in_utc_with_its_weekday() {
+        let at = |t: &str| Date::parse(t).map(Date::rfc822).unwrap_or_default();
+        assert_eq!(at("2026-04-09T10:00:00Z"), "Thu, 09 Apr 2026 10:00:00 GMT");
+        assert_eq!(at("2026-04-02"), "Thu, 02 Apr 2026 00:00:00 GMT");
+        // An offset is turned into UTC: the day can change.
+        assert_eq!(
+            at("2026-01-01T01:30:00+07:00"),
+            "Wed, 31 Dec 2025 18:30:00 GMT"
+        );
+        assert_eq!(at("2024-02-29T23:59:59Z"), "Thu, 29 Feb 2024 23:59:59 GMT");
+    }
+
     use super::*;
 
     fn iso(text: &str) -> Option<String> {

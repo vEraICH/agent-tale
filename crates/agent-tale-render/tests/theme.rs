@@ -21,6 +21,7 @@ fn site() -> Site {
     Site {
         title: "Test Journal".into(),
         url: "https://journal.example".into(),
+        description: "A journal for tests.".into(),
         language: "en".into(),
         menu: vec![Link::new("Tales", "/tales/"), Link::new("About", "/about/")],
         footer_groups: Vec::new(),
@@ -54,6 +55,7 @@ fn build_with(
         graph: &graph,
         authors,
         series: &SeriesFiles::default(),
+        public: &[],
     };
     let built = build_pages(journal, site, theme).unwrap_or_else(|e| panic!("{e}"));
     let files = built
@@ -222,6 +224,7 @@ fn a_template_cannot_include_a_file_by_path() {
             graph: &graph,
             authors: &Authors::default(),
             series: &SeriesFiles::default(),
+            public: &[],
         },
         &site(),
         &theme,
@@ -390,6 +393,7 @@ fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
             graph: &graph,
             authors: &Authors::default(),
             series: &SeriesFiles::default(),
+            public: &[],
         },
         &site(),
         &theme,
@@ -794,6 +798,7 @@ fn build_journal(series: &SeriesFiles, settings: &Site) -> (BTreeMap<String, Str
         graph: &graph,
         authors: &team(),
         series,
+        public: &[],
     };
     let built = build_pages(journal, settings, &theme()).unwrap_or_else(|e| panic!("{e}"));
     let files = built

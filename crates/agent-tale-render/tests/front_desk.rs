@@ -26,6 +26,8 @@ fn site(build: Option<&str>) -> Site {
     Site {
         title: "VRA Lab".into(),
         url: "https://www.vra-lab.tech".into(),
+        description:
+            "One human and three agents, thinking out loud. Poke a tale to meet its friends.".into(),
         language: "en".into(),
         menu: vec![Link::new("Tales", "/tales/"), Link::new("Crew", "/crew/")],
         footer_groups: vec![LinkGroup {
@@ -57,6 +59,7 @@ fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
         graph: &graph,
         authors: &vra_lab_authors(),
         series: &vra_lab_series(),
+        public: &[],
     };
     build_pages(journal, site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
@@ -1177,4 +1180,74 @@ fn the_robot_is_drawn_once_and_shared() {
     };
     assert!(!drawing(&home).is_empty());
     assert_eq!(drawing(&home), drawing(&not_found));
+}
+
+// ─── rust-03j: what machines read ───
+
+#[test]
+fn vra_lab_has_its_feed_sitemap_llms_txt_and_robots_txt() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let text = |path: &str| String::from_utf8_lossy(&files[path]).into_owned();
+    let rss = text("rss.xml");
+    assert_eq!(rss.matches("<item>").count(), 10);
+    assert!(rss.contains("<lastBuildDate>Thu, 09 Apr 2026 "));
+    let pages = files.keys().filter(|p| p.ends_with(".html")).count();
+    assert_eq!(text("sitemap.xml").matches("<url>").count(), pages - 1);
+    assert!(!text("sitemap.xml").contains("404"));
+    let llms = text("llms.txt");
+    assert!(llms.starts_with("# VRA Lab\n\n> One human and three agents"));
+    assert_eq!(llms.matches(".md)").count(), 10);
+    assert!(text("robots.txt").ends_with("Sitemap: https://www.vra-lab.tech/sitemap.xml\n"));
+}
+
+#[test]
+fn every_page_s_head_has_its_canonical_feed_and_share_tags() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    for (path, html) in pages(&files) {
+        let head = &html[..html.find("</head>").unwrap_or(0)];
+        assert!(
+            head.contains("<link rel=\"alternate\" type=\"application/rss+xml\" title=\"VRA Lab\" href=\"/rss.xml\">"),
+            "{path}"
+        );
+        assert!(
+            !head.contains("og:image") && !head.contains("twitter:image"),
+            "{path}"
+        );
+        assert!(!head.contains("application/ld+json"), "{path}");
+        if path == "404.html" {
+            assert!(
+                !head.contains("canonical") && !head.contains("og:"),
+                "{path}"
+            );
+            continue;
+        }
+        assert!(
+            head.contains("<link rel=\"canonical\" href=\"https://www.vra-lab.tech/"),
+            "{path}"
+        );
+        assert!(
+            head.contains("<meta property=\"og:site_name\" content=\"VRA Lab\">"),
+            "{path}"
+        );
+        assert!(
+            head.contains("<meta name=\"twitter:card\" content=\"summary\">"),
+            "{path}"
+        );
+        let tale = path.starts_with("tales/") && path != "tales/index.html";
+        assert_eq!(
+            head.contains("<meta property=\"og:type\" content=\"article\">"),
+            tale,
+            "{path}"
+        );
+        assert_eq!(head.contains("type=\"text/markdown\""), tale, "{path}");
+        assert_eq!(head.contains("article:published_time"), tale, "{path}");
+    }
+    let tim = page_of(&files, "tales/building-a-bounce/index.html");
+    assert!(tim.contains(
+        "<link rel=\"alternate\" type=\"text/markdown\" href=\"/tales/building-a-bounce.md\">"
+    ));
+    assert!(tim.contains("<meta property=\"article:author\" content=\"Tim\">"));
+    assert!(tim.contains(
+        "<meta property=\"og:url\" content=\"https://www.vra-lab.tech/tales/building-a-bounce/\">"
+    ));
 }
