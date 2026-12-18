@@ -23,6 +23,7 @@ mod js;
 mod matter;
 mod reading_time;
 mod series;
+mod series_file;
 mod tale;
 mod topics;
 mod traverse;
@@ -37,6 +38,9 @@ pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, bu
 pub use id::heading_id;
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
+pub use series_file::{
+    SeriesFile, SeriesFileProblem, SeriesFiles, parse_series_file, read_series_files,
+};
 pub use tale::{
     Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
 };

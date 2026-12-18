@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Series — {{ site.title }}{% endblock %}
+{% block description %}<meta name="description" content="{% include "series-lede.html" %}">
+{% endblock %}
+{% block main %}
+<section class="shell lhead">
+<h1 class="th1">Series</h1>
+<p class="tdesc tdesc-narrow">{% include "series-lede.html" %}</p>
+</section>
+<div class="shell lpage">
+<div class="lmain">
+{% for s in series.all %}<article class="sx">
+<a class="tale-link" href="{{ s.href }}"><span class="tt sx-t">{{ s.name }}</span></a>
+<span class="lmeta">{{ s.count }} part{% if s.count != 1 %}s{% endif %}{% include "series-facts.html" %}</span>
+{% if s.description %}<span class="ld">{{ s.description }}</span>
+{% endif %}<ol>{% for p in s.parts %}<li><a class="tale-link" href="{{ p.href }}"><span class="n">{% if p.part < 10 %}0{% endif %}{{ p.part }}</span><span class="tt">{{ p.title }}</span><span class="dt">{{ p.date | date("day") }}</span></a></li>{% endfor %}</ol>
+{% if s.start %}<a class="fp on fp-start tale-link" href="{{ s.start }}">Start at part 1<span class="arrow" aria-hidden="true">→</span></a>
+{% endif %}</article>
+{% endfor %}<div class="sx-end"></div>
+</div>
+<aside class="lrail">
+<section class="side-note" aria-labelledby="what-series">
+<h2 id="what-series" class="label">What a series is</h2>
+<p class="rtxt">An author marks tales as parts of one story. Each part links to the one before and the one after.</p>
+</section>
+<section class="related-group side-follow" aria-labelledby="one-tale">
+<h2 id="one-tale" class="label">Looking for one tale?</h2>
+<a class="side-link tale-link" href="{{ all_tales.href }}">All tales<span class="arrow" aria-hidden="true">→</span></a>
+<a class="side-link tale-link" href="{{ topics.href }}">All topics<span class="arrow" aria-hidden="true">→</span></a>
+</section>
+</aside>
+</div>
+{% endblock %}

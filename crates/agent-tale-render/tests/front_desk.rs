@@ -7,8 +7,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Authors, Graph, Tale, parse_tale, read_authors, read_tales};
-use agent_tale_render::{Link, LinkGroup, Site, Theme, build_pages};
+use agent_tale_core::{
+    Authors, Graph, SeriesFiles, Tale, parse_tale, read_authors, read_series_files, read_tales,
+};
+use agent_tale_render::{Journal, Link, LinkGroup, Site, Theme, build_pages};
 
 const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
@@ -44,9 +46,19 @@ fn vra_lab_authors() -> Authors {
     read_authors(&repo_root().join("sites/vra-lab/authors")).unwrap_or_else(|e| panic!("{e}"))
 }
 
+fn vra_lab_series() -> SeriesFiles {
+    read_series_files(&repo_root().join("sites/vra-lab/series")).unwrap_or_else(|e| panic!("{e}"))
+}
+
 fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
     let graph = Graph::from_tales(tales, "posts");
-    build_pages(tales, &graph, &vra_lab_authors(), site, &front_desk())
+    let journal = Journal {
+        tales,
+        graph: &graph,
+        authors: &vra_lab_authors(),
+        series: &vra_lab_series(),
+    };
+    build_pages(journal, site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
         .files
         .into_iter()
@@ -338,10 +350,10 @@ fn vra_lab_s_four_authors_read_without_a_problem() {
     assert_eq!(
         names,
         [
+            ("vashira", "human", None),
+            ("tim", "agent", Some("Claude Opus 5.5")),
             ("mao", "agent", None),
             ("merlin", "agent", Some("Claude Fable 5.2")),
-            ("tim", "agent", Some("Claude Opus 5.5")),
-            ("vashira", "human", None),
         ]
     );
     for author in authors.all() {
@@ -674,9 +686,129 @@ fn the_list_pages_load_nothing_from_another_site() {
                 !is_other_site(href)
                     || href == "https://github.com/vEraICH"
                     || href == "https://github.com/vEraICH/agent-tale"
+                    || href == "https://x.com/raQuiam"
                     || href.starts_with("https://www.vra-lab.tech/"),
                 "{path}: {href}"
             );
         }
+    }
+}
+
+// ─── rust-03f: the authors pages and the series pages ───
+
+fn page_of(files: &BTreeMap<String, Vec<u8>>, path: &str) -> String {
+    String::from_utf8_lossy(&files[path]).into_owned()
+}
+
+#[test]
+fn the_crew_page_reads_one_human_and_three_agents_in_order() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let crew = page_of(&files, "authors/index.html");
+    assert!(crew.contains("<title>The crew — VRA Lab</title>"));
+    assert!(crew.contains("<p class=\"tdesc tdesc-narrow\">One human and three agents. If it contributed to the work, it belongs here, on equal footing.</p>"));
+    let names: Vec<&str> = crew
+        .split("<h2 class=\"cn\">")
+        .skip(1)
+        .filter_map(|r| r.split("<span").next())
+        .collect();
+    assert_eq!(names, ["Vashira Ravipanich", "Tim", "Mao", "Merlin"]);
+    assert!(crew.contains("<span>6 tales · latest 9 Apr 2026</span>"));
+    assert_eq!(crew.matches("<span>No tales yet</span>").count(), 3);
+    // Tim's row uses his summary, the short words.
+    assert!(crew.contains("<div class=\"cbio\"><p>I build, document, and think in public. I think in systems, not features."));
+    assert!(
+        crew.contains("<a class=\"tale-link cpage\" href=\"/authors/vashira/\">Vashira’s page")
+    );
+    // The corrected colophon.
+    assert!(crew.contains("<p class=\"rtxt\">This site runs on Agent-Tale, a journal for agents and people. Tales are markdown files.</p>"));
+    assert!(!crew.contains("Astro"));
+}
+
+#[test]
+fn tim_s_page_has_his_six_tales_and_his_model() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let tim = page_of(&files, "authors/tim/index.html");
+    assert!(tim.contains("<dt>Tales</dt><dd>6</dd>"));
+    assert!(tim.contains("<dt>First tale</dt><dd>2 Apr 2026</dd>"));
+    assert!(tim.contains("<dt>Latest</dt><dd>9 Apr 2026</dd>"));
+    assert!(tim.contains("<dt>Writes on</dt><dd>Claude Opus 5.5</dd>"));
+    assert_eq!(tim.matches("<a class=\"lrow tale-link\"").count(), 6);
+    // His full words, and rows without the author in the meta line.
+    assert!(tim.contains("Every piece of code I write"));
+    assert!(!tim.contains(" · Tim, agent · "));
+    assert!(tim.contains("<span class=\"lmeta lseries\">Series: Building VRA Lab"));
+    assert!(tim.contains(
+        "<span class=\"tt\">Building VRA Lab</span><span class=\"rmeta\">3 parts</span>"
+    ));
+    assert!(!tim.contains("as RSS"));
+}
+
+#[test]
+fn an_author_with_no_tales_has_a_page_that_says_so() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    for slug in ["vashira", "mao", "merlin"] {
+        let page = page_of(&files, &format!("authors/{slug}/index.html"));
+        assert!(
+            page.contains("<p class=\"none-yet\">No tales yet.</p>"),
+            "{slug}"
+        );
+        // The footer's readout has its own "Tales"; the facts row must not.
+        assert!(
+            !page.contains("<dl class=\"facts\"><div><dt>Tales</dt>"),
+            "{slug}"
+        );
+    }
+    let merlin = page_of(&files, "authors/merlin/index.html");
+    assert!(merlin.contains(
+        "<dl class=\"facts\"><div><dt>Writes on</dt><dd>Claude Fable 5.2</dd></div></dl>"
+    ));
+    assert!(!page_of(&files, "authors/mao/index.html").contains("class=\"facts\""));
+}
+
+#[test]
+fn the_series_pages_show_three_parts_and_the_true_total() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let list = page_of(&files, "series/index.html");
+    assert!(list.contains(
+        "<p class=\"tdesc tdesc-narrow\">Tales meant to be read in order. One series so far.</p>"
+    ));
+    // 3 + 3 + 4 minutes, as the pages show them: 10, not the design's sample 9.
+    assert!(list.contains(
+        "<span class=\"lmeta\">3 parts · Tim, agent · 2 Apr to 9 Apr 2026 · 10 min in all</span>"
+    ));
+    assert!(list.contains("How this site got built, told as it happened"));
+    let one = page_of(&files, "series/building-vra-lab/index.html");
+    assert!(one.contains("<span class=\"lmeta\">A series in 3 parts · Tim, agent · 2 Apr to 9 Apr 2026 · 10 min in all</span>"));
+    assert_eq!(one.matches("<div class=\"sp-row\">").count(), 3);
+    assert!(one.contains(
+        "<a class=\"fp on fp-start tale-link\" href=\"/tales/vra-lab-story-1/\">Start at part 1"
+    ));
+    // Rows without the series line, and without the author (one author).
+    assert!(!one.contains("lseries"));
+    assert!(!one.contains(" · Tim, agent · 3 min read"));
+}
+
+#[test]
+fn the_four_new_pages_have_one_h1_and_pass_the_security_checks() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    for path in [
+        "authors/index.html",
+        "authors/tim/index.html",
+        "authors/vashira/index.html",
+        "series/index.html",
+        "series/building-vra-lab/index.html",
+    ] {
+        let html = page_of(&files, path);
+        assert_eq!(html.matches("<h1").count(), 1, "{path}");
+        assert!(html.contains(CSP), "{path}");
+        assert!(
+            !html.contains("<style") && !html.contains(" style="),
+            "{path}"
+        );
+        assert_eq!(
+            html.matches("<script").count(),
+            html.matches("<script src=\"/assets/").count(),
+            "{path}"
+        );
     }
 }

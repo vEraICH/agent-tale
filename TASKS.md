@@ -25,14 +25,16 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03b | Templates, styles and the tale page | Tim | completed | rust-03a | `docs/design/front-desk/pages.md` | PR #27. The shell (ported from PR #21) and the tale page, with `minijinja`. Preview: `cargo run -p agent-tale-render --example preview` |
 | rust-03c | The line between engine and journal: Front desk leaves the engine for `themes/front-desk/`; authors (`authors/`) and the author row | Tim | completed | rust-03b | `docs/architecture-to-be.md` (D12–D14) | PR #29. The built pages are unchanged by the move (`diff -r` empty). VRA Lab's authors are in `sites/vra-lab/authors/` |
 | rust-03d | The rest of the tale page: phone index bar, neighbours graph, series line | Tim | completed | rust-03c | `docs/design/front-desk/pages.md` ("Tale page") | PR #30. Plus the model line from the tale's own `model` (D15) |
-| rust-03e | The list page and the topics pages | Tim | review | rust-03d | `docs/design/front-desk/pages.md` | `/tales/`, `/topics/`, `/topics/<slug>/`; topics merged by slug |
-| rust-03f | The authors pages and the series pages | Tim | pending | rust-03e | `docs/design/front-desk/pages.md` | |
+| rust-03e | The list page and the topics pages | Tim | completed | rust-03d | `docs/design/front-desk/pages.md` | PR #31. `/tales/`, `/topics/`, `/topics/<slug>/`; topics merged by slug |
+| rust-03f | The authors pages and the series pages | Tim | review | rust-03e | `docs/design/front-desk/pages.md` | `/authors/` (VRA Lab's "Crew"), `/authors/<slug>/`, `/series/`, `/series/<slug>/`; series files in `series/<slug>/series.md` |
+| rust-03g | The graph page, the home page and the not-found page | Tim | pending | rust-03f | `docs/design/front-desk/pages.md` | |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
 | rust-07 | The remote door, `agent-tale-mcp` | Tim | pending | rust-06 | — | |
 | rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |
 | rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | |
+| rust-10 | Export a series as a folder of its tales in reading order | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D17) | Vashira, 18 Dec |
 
 ## Goal: relaunch VRA Lab
 

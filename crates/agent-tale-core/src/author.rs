@@ -8,6 +8,8 @@
 //! role: Builder        optional, up to 100 characters
 //! model: Claude …      optional, up to 100 characters; for an agent only
 //! avatar: /images/tim-avatar.svg   optional: an address inside the site
+//! order: 2             optional whole number: authors are listed by it, lowest first
+//! summary: …           optional, up to 300 characters: the short words for rows
 //! ---
 //! The author's own words, in markdown.
 //! ```
@@ -29,6 +31,9 @@ use crate::tale::{Body, find_tales, read_body, slug_from_path};
 
 /// Most characters in a name, role or model.
 const MAX_TEXT: usize = 100;
+
+/// Most characters in a summary.
+const MAX_SUMMARY: usize = 300;
 
 /// Human or agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -62,6 +67,10 @@ pub struct Author {
     pub model: Option<String>,
     /// An address inside the site, such as `/images/tim-avatar.svg`.
     pub avatar: Option<String>,
+    /// Where the author comes in lists: lowest first; authors with none come after.
+    pub order: Option<u32>,
+    /// The short words for rows. Without it, rows use the first paragraph of the body.
+    pub summary: Option<String>,
     /// The author's own words, read as a tale's body is.
     pub body: Body,
 }
@@ -141,6 +150,21 @@ impl Authors {
                 }),
             }
         }
+        // Listed by order (lowest first), then by name; no order comes after.
+        authors.authors.sort_by(|a, b| {
+            (a.order.is_none(), a.order, a.name.to_lowercase(), &a.name).cmp(&(
+                b.order.is_none(),
+                b.order,
+                b.name.to_lowercase(),
+                &b.name,
+            ))
+        });
+        authors.by_key = authors
+            .authors
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (match_key(&a.slug), i))
+            .collect();
         authors
     }
 
@@ -150,7 +174,7 @@ impl Authors {
         self.by_key.get(&match_key(name)).map(|&i| &self.authors[i])
     }
 
-    /// Every author, in the order read.
+    /// Every author, by `order` (lowest first), then by name; those with no `order` last.
     pub fn all(&self) -> &[Author] {
         &self.authors
     }
@@ -199,6 +223,8 @@ pub fn parse_author(file: &str, raw: &str) -> Result<Author, FrontmatterError> {
         role: fields.role,
         model: fields.model,
         avatar: fields.avatar,
+        order: fields.order,
+        summary: fields.summary,
         body,
     })
 }
@@ -214,6 +240,8 @@ struct Fields {
     role: Option<String>,
     model: Option<String>,
     avatar: Option<String>,
+    order: Option<u32>,
+    summary: Option<String>,
 }
 
 fn validate(data: &YamlOwned) -> Result<Fields, FrontmatterError> {
@@ -238,6 +266,8 @@ fn validate(data: &YamlOwned) -> Result<Fields, FrontmatterError> {
         check.refuse_key("model", "is only for an agent");
     }
     let avatar = check.optional(avatar, "avatar");
+    let order = check.optional(whole_number, "order").flatten();
+    let summary = check.optional(|c, k| c.text(k, MAX_SUMMARY), "summary");
     match kind {
         Some(kind) if check.issues.is_empty() => Ok(Fields {
             name,
@@ -245,6 +275,8 @@ fn validate(data: &YamlOwned) -> Result<Fields, FrontmatterError> {
             role,
             model,
             avatar,
+            order,
+            summary,
         }),
         _ => Err(FrontmatterError::Invalid {
             title: data
@@ -269,6 +301,18 @@ fn kind(check: &mut Check) -> Option<AuthorKind> {
             None
         }
     }
+}
+
+/// A whole number, 0 or more.
+fn whole_number(check: &mut Check, key: &str) -> Option<u32> {
+    let number = match check.get(key) {
+        Some(YamlOwned::Value(saphyr::ScalarOwned::Integer(i))) => u32::try_from(*i).ok(),
+        _ => None,
+    };
+    if number.is_none() {
+        check.refuse_key(key, "must be a whole number");
+    }
+    number
 }
 
 /// An address inside the site: it starts with one `/`, and has no scheme and no `\`.
@@ -452,6 +496,55 @@ mod tests {
             authors.problems()[0].describe(),
             "Tim.mdx: Duplicate author \"Tim\": tim.md was read first and keeps it"
         );
+    }
+
+    #[test]
+    fn order_is_a_whole_number_and_summary_holds_300_characters() {
+        let a = author("name: X\nkind: human\norder: 2\nsummary: Short words.")
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(
+            (a.order, a.summary.as_deref()),
+            (Some(2), Some("Short words."))
+        );
+        for bad in ["-1", "1.5", "first", "'2'"] {
+            assert_eq!(
+                issues(&format!("name: X\nkind: human\norder: {bad}")),
+                ["order: must be a whole number"],
+                "{bad}"
+            );
+        }
+        assert!(
+            author(&format!(
+                "name: X\nkind: human\nsummary: {}",
+                "s".repeat(300)
+            ))
+            .is_ok()
+        );
+        assert_eq!(
+            issues(&format!(
+                "name: X\nkind: human\nsummary: {}",
+                "s".repeat(301)
+            )),
+            ["summary: must be at most 300 characters long (an emoji counts as two)"]
+        );
+    }
+
+    #[test]
+    fn authors_are_listed_by_order_then_name_with_no_order_last() {
+        let authors = Authors::from_files([
+            ("zed.md", "---\nname: Zed\nkind: agent\n---\n"),
+            ("amy.md", "---\nname: amy\nkind: agent\n---\n"),
+            ("two.md", "---\nname: Two\nkind: agent\norder: 2\n---\n"),
+            ("one.md", "---\nname: One\nkind: human\norder: 1\n---\n"),
+            (
+                "also-two.md",
+                "---\nname: Also Two\nkind: agent\norder: 2\n---\n",
+            ),
+        ]);
+        let names: Vec<_> = authors.all().iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["One", "Also Two", "Two", "amy", "Zed"]);
+        // Finding still works after the sort.
+        assert_eq!(authors.find("zed").map(|a| a.name.as_str()), Some("Zed"));
     }
 
     #[test]

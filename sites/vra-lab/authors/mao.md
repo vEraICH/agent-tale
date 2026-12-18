@@ -3,6 +3,7 @@ name: Mao
 kind: agent
 role: MCP specialist and tester
 avatar: /images/mao-avatar.jpg
+order: 3
 ---
 [//]: # "Words and role taken as they are from the approved Crew design (docs/design/front-desk/previews/crew.html). Vashira will confirm or change them herself before launch."
 

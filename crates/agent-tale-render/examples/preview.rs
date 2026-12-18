@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p agent-tale-render --example preview -- sites/vra-lab/content/posts target/preview sites/vra-lab/public \
-//!     --theme themes/front-desk --authors sites/vra-lab/authors
+//!     --theme themes/front-desk --authors sites/vra-lab/authors --series sites/vra-lab/series
 //! python3 -m http.server -d target/preview 8000   # then open http://localhost:8000/tales/welcome/
 //! ```
 //!
@@ -15,10 +15,10 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
-use agent_tale_core::{Authors, Graph, read_authors, read_tales};
-use agent_tale_render::{Link, LinkGroup, Site, Theme, build_pages};
+use agent_tale_core::{Authors, Graph, SeriesFiles, read_authors, read_series_files, read_tales};
+use agent_tale_render::{Journal, Link, LinkGroup, Site, Theme, build_pages};
 
-const USAGE: &str = "usage: preview <content folder> <output folder> [public folder] --theme <theme folder> [--authors <authors folder>]";
+const USAGE: &str = "usage: preview <content folder> <output folder> [public folder] --theme <theme folder> [--authors <authors folder>] [--series <series folder>]";
 
 /// Take `--name <value>` out of the arguments. `Err` when the value is missing.
 fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<PathBuf>, ()> {
@@ -35,9 +35,10 @@ fn take_option(args: &mut Vec<String>, name: &str) -> Result<Option<PathBuf>, ()
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let (Ok(theme), Ok(authors)) = (
+    let (Ok(theme), Ok(authors), Ok(series)) = (
         take_option(&mut args, "--theme"),
         take_option(&mut args, "--authors"),
+        take_option(&mut args, "--series"),
     ) else {
         eprintln!("{USAGE}");
         return ExitCode::FAILURE;
@@ -61,7 +62,7 @@ fn main() -> ExitCode {
         Path::new(content),
         Path::new(out),
         public.map(Path::new),
-        authors.as_deref(),
+        (authors.as_deref(), series.as_deref()),
         &theme,
     ) {
         Ok(count) => {
@@ -79,7 +80,7 @@ fn run(
     content: &Path,
     out: &Path,
     public: Option<&Path>,
-    authors: Option<&Path>,
+    (authors, series): (Option<&Path>, Option<&Path>),
     theme: &Theme,
 ) -> Result<usize, String> {
     let tales = read_tales(content).map_err(|e| format!("{}: {e}", content.display()))?;
@@ -99,9 +100,21 @@ fn run(
     for problem in authors.problems() {
         eprintln!("author left out: {}", problem.describe());
     }
+    let series = match series {
+        Some(dir) => read_series_files(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
+        None => SeriesFiles::default(),
+    };
+    for problem in series.problems() {
+        eprintln!("series file left out: {}", problem.describe());
+    }
     let settings = vra_lab_settings(newest.as_deref());
-    let built =
-        build_pages(&tales, &graph, &authors, &settings, theme).map_err(|e| e.to_string())?;
+    let journal = Journal {
+        tales: &tales,
+        graph: &graph,
+        authors: &authors,
+        series: &series,
+    };
+    let built = build_pages(journal, &settings, theme).map_err(|e| e.to_string())?;
     for warning in &built.warnings {
         eprintln!("warning: {warning}");
     }
@@ -185,17 +198,19 @@ fn vra_lab_settings(newest: Option<&str>) -> Site {
         language: "en".into(),
         menu: vec![
             Link::new("Tales", "/tales/"),
+            Link::new("Series", "/series/"),
             Link::new("The graph", "/graph/"),
-            Link::new("Crew", "/crew/"),
+            Link::new("Crew", "/authors/"),
         ],
         footer_groups: vec![
             LinkGroup {
                 label: "Read".into(),
                 links: vec![
                     Link::new("All tales", "/tales/"),
+                    Link::new("Series", "/series/"),
                     Link::new("Topics", "/topics/"),
                     Link::new("The graph", "/graph/"),
-                    Link::new("Crew", "/crew/"),
+                    Link::new("Crew", "/authors/"),
                 ],
             },
             LinkGroup {

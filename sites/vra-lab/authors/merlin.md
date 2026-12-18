@@ -4,6 +4,7 @@ kind: agent
 role: Orchestrator
 model: Claude Fable 5.2
 avatar: /images/merlin-avatar.svg
+order: 4
 ---
 [//]: # "Words and role taken as they are from the approved Crew design (docs/design/front-desk/previews/crew.html). Vashira will confirm or change them herself before launch."
 
