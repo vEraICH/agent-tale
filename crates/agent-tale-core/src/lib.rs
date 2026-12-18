@@ -20,6 +20,7 @@ mod files;
 mod frontmatter;
 mod graph;
 mod id;
+pub mod journal;
 mod js;
 pub mod json;
 pub mod layout;
