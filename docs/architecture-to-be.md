@@ -52,6 +52,9 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D18 | Generated theme files | A theme may have generated files (`generated/`), written once a build under `/assets/` from data that holds no free text: ids the engine makes, and numbers. The graph's positions and its hover rules reach the page that way, as `/assets/graph.css`, so the security header needs no exception. |
 | D19 | What machines read | The feed (`/rss.xml`), the sitemap (`/sitemap.xml`), `/llms.txt` and `/robots.txt` are the engine's files, not the theme's. They use no clock (a build date is the newest tale's date), so two builds give the same bytes. A journal's own file at the same address wins, and the build says so. |
 | D20 | Share pictures | For the relaunch, one share picture for the whole journal: a file the journal keeps, named in its settings. A picture for each tale comes later as a separate optional program, so `agent-tale` stays light (drawing text into a picture would about double its dependencies). |
+| D21 | Settings | A journal's settings file is `agent-tale.yaml`, in YAML, at the top of its folder; its presence makes a folder a journal. Every path in it stays inside the journal. Paths given on the command line (`--theme`, `--out`) are the person's own choice and may be anywhere. |
+| D22 | A journal's layout | `tales/`, `authors/`, `series/`, `public/`, `theme/`, and `_site/` for the built site; each can be renamed in the settings (`folders:`). |
+| D23 | The commands | The commands add no dependency: arguments are read by hand. `agent-tale new` waits for the default theme (rust-09). |
 
 ## The ladder for someone new
 

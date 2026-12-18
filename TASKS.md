@@ -30,14 +30,15 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03g | The graph page | Tim | completed | rust-03f | `docs/design/front-desk/pages.md` ("Graph page", "The turning graph") | PR #33. `/graph/`, `/graph.json`, generated `/assets/graph.css` (D18) |
 | rust-03h | The home page | Tim | completed | rust-03g | `docs/design/front-desk/README.md` | PR #34. `/`: the hero with the turning graph (generated `/assets/hero.css`), the newest tales, topics, most connected, Sathana, the robot |
 | rust-03i | The not-found page | Tim | completed | rust-03h | `docs/design/front-desk/pages.md` ("Not found page") | PR #35. `/404.html`: the robot at the gap, three ways out, the slim footer |
-| rust-03j | What machines read: the feed, the sitemap, llms.txt, robots.txt | Tim | review | rust-03i | `docs/architecture-to-be.md` (D19) | `/rss.xml`, `/sitemap.xml`, `/llms.txt`, `/robots.txt`, canonical, feed and share tags |
-| rust-03k | One share picture for the whole journal: the file for VRA Lab, and the setting that puts it in each page's head | Merlin (file), Tim (setting, with rust-04) | in-progress | rust-03j | `docs/architecture-to-be.md` (D20) | Vashira, 18 Dec. The file is `sites/vra-lab/public/share.png`, 1200 × 630, made from the approved design |
-| rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
-| rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
+| rust-03j | What machines read: the feed, the sitemap, llms.txt, robots.txt | Tim | completed | rust-03i | `docs/architecture-to-be.md` (D19) | PR #36. `/rss.xml`, `/sitemap.xml`, `/llms.txt`, `/robots.txt`, canonical, feed and share tags |
+| rust-03k | One share picture for the whole journal: the file for VRA Lab, and the setting that puts it in each page's head | Merlin (file), Tim (setting, with rust-04) | review | rust-03j | `docs/architecture-to-be.md` (D20) | Vashira, 18 Dec. The file is `sites/vra-lab/public/share.png`, 1200 × 630, made from the approved design. The file: PR #37. The setting (`share_image`, `share_image_alt`): rust-04a |
+| rust-04a | The `agent-tale` program: `build`, `check` and the settings file (`agent-tale.yaml`) | Tim | review | rust-03j | `docs/journal.md`; `docs/architecture-to-be.md` (D21–D23) | The preview example is retired; VRA Lab builds with `agent-tale build sites/vra-lab --theme themes/front-desk` |
+| rust-04b | `agent-tale dev`: a preview on your own machine | Tim | pending | rust-04a | — | |
+| rust-05 | The local door and the first prompts | Tim | pending | rust-04b | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
 | rust-07 | The remote door, `agent-tale-mcp` | Tim | pending | rust-06 | — | |
 | rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |
-| rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | |
+| rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | `agent-tale new` comes with it (D23) |
 | rust-10 | Export a series as a folder of its tales in reading order | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D17) | Vashira, 18 Dec |
 | rust-11 | A share picture for each tale, as a separate optional program | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D20) | Not inside `agent-tale`: drawing text into a picture would add about 75 crates, as many as the whole project has today. The design is approved (`docs/design/front-desk/pages.md`, "Icon, tab icon and share image") |
 

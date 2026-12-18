@@ -1,0 +1,80 @@
+# A journal, and the `agent-tale` program
+
+A journal is a folder of markdown files. `agent-tale build` turns it into a website: plain files you can put on any static host. `agent-tale check` looks for problems without writing anything.
+
+## What a journal folder holds
+
+```
+my-journal/
+  agent-tale.yaml    the settings (this file is what makes a folder a journal)
+  tales/             the tales, as markdown; sub-folders are fine
+  authors/           one markdown file per author
+  series/            one sub-folder per series, each with a series.md
+  public/            files copied into the site as they are (pictures, a robots.txt of your own…)
+  theme/             the journal's theme
+  _site/             the built site (written by agent-tale build)
+```
+
+Only `agent-tale.yaml` and a theme are required. Each folder can be given another name in the settings.
+
+## The settings file: `agent-tale.yaml`
+
+```yaml
+title: My Journal
+address: https://journal.example
+description: Notes on what I build.
+menu:
+  - { label: Tales, to: /tales/ }
+```
+
+| Key | What it is |
+|---|---|
+| `title` | The journal's name. Required; up to 100 characters. |
+| `address` | The site's address, such as `https://journal.example`, with nothing after the `/`. Without it there is no feed, no sitemap, and no canonical or share tags (the build says so). |
+| `description` | One sentence about the journal, up to 300 characters. Used by the feed, `llms.txt` and share tags. |
+| `language` | The pages' language, such as `en` or `th`. `en` if left out. |
+| `build` | A label for this build that a theme may show, in quotes: `"20261217.1"`. |
+| `share_image` | The picture shown when a page is shared, as an address inside the site: `/share.png` (put the file in `public/`). |
+| `share_image_alt` | What that picture shows, in words, up to 200 characters. |
+| `menu` | The header's links: a list of `{ label, to }`. `to` is an address in the site (`/tales/`) or a full URL. |
+| `footer` | The footer's groups: a list of `{ title, links: [ { label, to } ] }`. |
+| `licence` | The licence line, such as `Tales © 2026 their authors, CC BY 4.0`. |
+| `folders` | Other names for `tales`, `authors`, `series`, `public`, `theme` and `out` (the built site), such as `tales: content/posts`. |
+| `extra` | Values of your theme's own, by name: `extra: { shop: "https://shop.example" }`. |
+
+A key the program does not know is a warning that names it, so a typo like `adress` does not pass unnoticed.
+
+## The commands
+
+```
+agent-tale build [journal folder] [--theme <folder>] [--out <folder>] [--strict]
+agent-tale check [journal folder] [--theme <folder>] [--strict]
+agent-tale --help
+agent-tale --version
+```
+
+- The journal folder is the current folder unless you give one. It must hold `agent-tale.yaml`; parent folders are not searched.
+- `--theme` uses a theme from anywhere, instead of the journal's `theme/`.
+- `--out` writes the site anywhere, instead of `_site/` (build only).
+- `--strict` treats every warning as an error. Use it in CI.
+
+`build` checks everything first. If there is any error, it stops before writing or removing anything, and lists every problem, not only the first. Two builds of the same journal give the same bytes.
+
+**Exit codes:** `0` done; `1` the journal has problems; `2` the command was used wrongly (an unknown command or option, or a folder that is not a journal).
+
+Messages go to standard error, name the file (and the line, when known), and are coloured only in a terminal. Set `NO_COLOR` to turn colour off.
+
+## Errors and warnings
+
+**Errors stop the build:** a bad settings file; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, or a theme template that fails to load; a file in `public/` where the build writes a page.
+
+**Warnings let it go on:** a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
+
+## Safety rules you may meet
+
+- **Paths in the settings stay inside the journal.** A folder named with `..`, an absolute path, or a link that leads out is an error. `share_image` is an address in the site, never a file path. Paths you type on the command line (`--theme`, `--out`) are your own choice and may be anywhere.
+- **Links are not followed out of the journal.** A link (symlink) in `tales/`, `authors/`, `series/`, `public/` or the theme that leads outside is skipped, with a warning.
+- **The output folder.** `build` replaces the output folder's contents, but only if the folder is empty or holds the file `.agent-tale-site` that an earlier build left there. Any other folder is left as it is, and the build stops and says why. It is never the journal's own folder, or a folder that holds the journal. A link inside it is removed, never followed. The output folder is never read as input.
+- **Your own files win.** A file in `public/` at an address where the program writes one of its own files (`robots.txt`, `rss.xml`, `sitemap.xml`, `llms.txt`, `graph.json`) is kept, and the build says so. At an address where the program writes a page, it is an error.
+- **Secrets stay out of tales.** If a tale, an author file, a series file or the settings seems to hold a private key, an AWS access key id, a GitHub or Slack token, or an `sk-…` API key, the build warns with the file and the line. It never prints the secret, only its first four characters and its length. It is a warning, so a tale that explains a token's format still builds; `--strict` stops the build.
+- **Drafts are never built.** A tale with `draft: true` stays out of the site.
