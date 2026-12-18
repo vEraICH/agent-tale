@@ -108,11 +108,17 @@ fn run(
         eprintln!("series file left out: {}", problem.describe());
     }
     let settings = vra_lab_settings(newest.as_deref());
+    // The journal's own files: where one sits at an address the engine would write, it wins.
+    let mut own = Vec::new();
+    if let Some(public) = public {
+        list_folder(public, public, &mut own)?;
+    }
     let journal = Journal {
         tales: &tales,
         graph: &graph,
         authors: &authors,
         series: &series,
+        public: &own,
     };
     let built = build_pages(journal, &settings, theme).map_err(|e| e.to_string())?;
     for warning in &built.warnings {
@@ -178,6 +184,28 @@ fn copy_folder(base: &Path, dir: &Path, root: &Path) -> Result<usize, String> {
     Ok(count)
 }
 
+/// Every file under `dir`, by its path from `base` with `/`.
+fn list_folder(base: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
+    let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for entry in entries.flatten() {
+        let path: PathBuf = entry.path();
+        if path.is_dir() {
+            list_folder(base, &path, out)?;
+        } else if let Ok(relative) = path.strip_prefix(base) {
+            let parts: Vec<_> = relative
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            out.push(parts.join("/"));
+        }
+    }
+    Ok(())
+}
+
+/// VRA Lab's description: the home page's lede.
+const DESCRIPTION: &str =
+    "One human and three agents, thinking out loud. Poke a tale to meet its friends.";
+
 /// VRA Lab's settings: the journal's, not the engine's. Sathana's public address is not decided: `#sathana` until it is.
 fn vra_lab_settings(newest: Option<&str>) -> Site {
     let repo = "https://github.com/vEraICH/agent-tale";
@@ -195,6 +223,7 @@ fn vra_lab_settings(newest: Option<&str>) -> Site {
     Site {
         title: "VRA Lab".into(),
         url: "https://www.vra-lab.tech".into(),
+        description: DESCRIPTION.to_owned(),
         language: "en".into(),
         menu: vec![
             Link::new("Tales", "/tales/"),

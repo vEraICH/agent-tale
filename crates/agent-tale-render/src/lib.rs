@@ -46,9 +46,9 @@ use agent_tale_core::Body;
 
 pub use id::heading_id;
 pub use pages::{
-    AUTHORS_HREF, Built, FEED_HREF, GRAPH_HREF, GRAPH_JSON_HREF, Journal, NOT_FOUND_HREF,
-    OutputFile, SERIES_HREF, TALES_HREF, TOPICS_HREF, author_href, build_pages, series_href,
-    tale_href, topic_href,
+    AUTHORS_HREF, Built, FEED_HREF, FEED_LIMIT, GRAPH_HREF, GRAPH_JSON_HREF, Journal,
+    NOT_FOUND_HREF, OutputFile, SERIES_HREF, TALES_HREF, TOPICS_HREF, author_href, build_pages,
+    series_href, tale_href, topic_href,
 };
 pub use readout::Readout;
 pub use site::{Link, LinkGroup, Site};

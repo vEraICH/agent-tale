@@ -30,8 +30,12 @@ pub struct LinkGroup {
 pub struct Site {
     /// The journal's name, for the theme to show: `My Journal`.
     pub title: String,
-    /// The site's address, with no `/` at the end: `https://journal.example`.
+    /// The site's address, with no `/` at the end: `https://journal.example`. Empty when it is
+    /// not set: then everything that needs absolute addresses (the feed, the sitemap, canonical
+    /// links, share tags) is left out, and the build says so.
     pub url: String,
+    /// What the journal is, in a sentence: for the feed, `llms.txt` and share tags.
+    pub description: String,
     /// The pages' language, for `<html lang>`: `en`.
     pub language: String,
     /// The header's links.
