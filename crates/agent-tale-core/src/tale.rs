@@ -32,6 +32,11 @@ pub struct Tale {
 /// What the body of a tale holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Body {
+    /// The markdown after the frontmatter, as written.
+    pub markdown: String,
+    /// The markdown read once, with [`parse_options`]: the core takes its wikilinks and words
+    /// from this tree, and the renderer writes the page from it.
+    pub tree: Node,
     /// Every readable `[[wikilink]]`, in document order.
     pub wikilinks: Vec<WikilinkData>,
     pub reading_time: ReadingTime,
@@ -84,15 +89,17 @@ pub fn parse_options() -> ParseOptions {
     }
 }
 
-/// Parse the body with [`parse_options`], and walk it once: wikilinks from the text, and the text
-/// for the word count.
-fn read_body(content: &str) -> Option<Body> {
-    // `to_mdast` can only fail when MDX is on, and it is off.
-    let tree = markdown::to_mdast(content, &parse_options()).ok()?;
+/// Read a body (the markdown after the frontmatter) with [`parse_options`], and walk it once:
+/// wikilinks from the text, and the text for the word count. `None` only if the markdown can't
+/// be read, which can't happen while MDX is off.
+pub fn read_body(markdown: &str) -> Option<Body> {
+    let tree = markdown::to_mdast(markdown, &parse_options()).ok()?;
     let mut wikilinks = Vec::new();
     let mut text = String::new();
     walk(&tree, &mut wikilinks, &mut text);
     Some(Body {
+        markdown: markdown.to_owned(),
+        tree,
         wikilinks,
         reading_time: calculate_reading_time(count_words(&text), WORDS_PER_MINUTE),
     })

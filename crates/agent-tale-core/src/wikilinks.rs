@@ -32,14 +32,15 @@ pub struct WikilinkData {
 
 /// A piece of a text node: plain text, or a link that took the place of its `[[...]]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Segment<'a> {
+pub enum Segment<'a> {
     Text(&'a str),
     Link(WikilinkData),
 }
 
 /// Split a text node the way the remark plugin did. A `[[...]]` the inner pattern can't read
-/// stays text, as written.
-pub(crate) fn split_text(value: &str) -> Vec<Segment<'_>> {
+/// stays text, as written. Only text nodes hold wikilinks: the core and the renderer both split
+/// them with this, so a page shows exactly the links the graph has.
+pub fn split_text(value: &str) -> Vec<Segment<'_>> {
     let bytes = value.as_bytes();
     let mut segments = Vec::new();
     let mut last = 0;
