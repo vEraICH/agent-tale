@@ -1,0 +1,25 @@
+{
+  "contentHash": "fc4855df6e99d7e5",
+  "file": "wikilink-fenced-code.md",
+  "frontmatter": {
+    "date": "2026-01-08T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "Wikilink inside a fenced code block",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 22
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[target-a]]",
+      "slug": "target-a"
+    }
+  ]
+}

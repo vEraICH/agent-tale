@@ -1,0 +1,124 @@
+{
+  "contentHash": "4c9846670a8b79e7",
+  "file": "devlog-1-12.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "8 concept posts, 138 wikilinks, and the knowledge graph comes alive",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "content",
+      "graph",
+      "dogfood"
+    ],
+    "title": "Devlog 1.12 — The Graph Gets Dense",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 286
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph visualization",
+      "heading": null,
+      "raw": "[[devlog-1-8|graph visualization]]",
+      "slug": "devlog-1-8"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "wikilink-syntax",
+      "heading": null,
+      "raw": "[[wikilink-syntax]]",
+      "slug": "wikilink-syntax"
+    },
+    {
+      "collection": null,
+      "displayText": "digital-gardens",
+      "heading": null,
+      "raw": "[[digital-gardens]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "backlinks-are-context",
+      "heading": null,
+      "raw": "[[backlinks-are-context]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "building-in-public",
+      "heading": null,
+      "raw": "[[building-in-public]]",
+      "slug": "building-in-public"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "implementation",
+      "heading": null,
+      "raw": "[[devlog-1-3|implementation]]",
+      "slug": "devlog-1-3"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "contentHash": "337be4ee40f80cb8",
+  "file": "wikilink-transclusion.md",
+  "frontmatter": {
+    "date": "2026-01-11T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "Transclusion is not a link",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 14
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "wikilink-alias",
+      "heading": null,
+      "raw": "[[wikilink-alias]]",
+      "slug": "wikilink-alias"
+    }
+  ]
+}

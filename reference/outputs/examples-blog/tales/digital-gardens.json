@@ -1,0 +1,74 @@
+{
+  "contentHash": "bf27543694bad5bc",
+  "file": "digital-gardens.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.85,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "Blogs are streams. Gardens are networks. Agent-Tale is both.",
+    "draft": false,
+    "tags": [
+      "philosophy",
+      "digital-gardens",
+      "design"
+    ],
+    "title": "Digital Gardens — Where Agent-Tale Fits",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 366
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "backlinks-are-context",
+      "heading": null,
+      "raw": "[[backlinks-are-context]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "wikilink syntax",
+      "heading": null,
+      "raw": "[[wikilink-syntax|wikilink syntax]]",
+      "slug": "wikilink-syntax"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge graph",
+      "heading": null,
+      "raw": "[[graph-as-product|knowledge graph]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "the first graph",
+      "heading": null,
+      "raw": "[[devlog-1-8|the first graph]]",
+      "slug": "devlog-1-8"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    }
+  ]
+}

@@ -1,0 +1,520 @@
+{
+  "edges": [
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "crlf",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "fm-confidence-2",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a#setup|the setup]]",
+      "linkType": "wikilink",
+      "source": "wikilink-alias-heading",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a|this article]]",
+      "linkType": "wikilink",
+      "source": "wikilink-alias",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-broken",
+      "target": "target-a"
+    },
+    {
+      "context": "[[post-z]]",
+      "linkType": "wikilink",
+      "source": "wikilink-broken",
+      "target": "post-z"
+    },
+    {
+      "context": "[[posts:target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-collection",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-duplicate",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a|Target A]]",
+      "linkType": "wikilink",
+      "source": "wikilink-duplicate",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-empty",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-fenced-code",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a#setup]]",
+      "linkType": "wikilink",
+      "source": "wikilink-heading",
+      "target": "target-a"
+    },
+    {
+      "context": "[[target-a]]",
+      "linkType": "wikilink",
+      "source": "wikilink-inline-code",
+      "target": "target-a"
+    },
+    {
+      "context": "[[wikilink-self]]",
+      "linkType": "wikilink",
+      "source": "wikilink-self",
+      "target": "wikilink-self"
+    },
+    {
+      "context": "[[wikilink-alias]]",
+      "linkType": "wikilink",
+      "source": "wikilink-transclusion",
+      "target": "wikilink-alias"
+    }
+  ],
+  "errors": [
+    {
+      "file": "fm-bad-date.md",
+      "message": "date: Invalid input: expected date, received Date",
+      "slug": "fm-bad-date",
+      "type": "frontmatter"
+    },
+    {
+      "file": "fm-canonical-not-url.md",
+      "message": "canonical: Invalid url",
+      "slug": "fm-canonical-not-url",
+      "type": "frontmatter"
+    },
+    {
+      "file": "fm-confidence-2.md",
+      "message": "confidence: Too big: expected number to be <=1",
+      "slug": "fm-confidence-2",
+      "type": "frontmatter"
+    },
+    {
+      "file": "fm-missing-title.md",
+      "message": "title: Invalid input: expected string, received undefined",
+      "slug": "fm-missing-title",
+      "type": "frontmatter"
+    },
+    {
+      "file": "fm-title-too-long.md",
+      "message": "title: Must contain at most 200 character(s)",
+      "slug": "fm-title-too-long",
+      "type": "frontmatter"
+    },
+    {
+      "file": "title-over-limit-emoji.md",
+      "message": "title: Must contain at most 200 character(s)",
+      "slug": "title-over-limit-emoji",
+      "type": "frontmatter"
+    },
+    {
+      "file": "wikilink-broken.md",
+      "message": "Broken wikilink: [[post-z]] — target does not exist",
+      "slug": "wikilink-broken",
+      "type": "broken-link"
+    }
+  ],
+  "nodes": [
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "2a27429c63f25840",
+      "date": "2026-01-13T00:00:00.000Z",
+      "description": null,
+      "filePath": "body-empty.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "body-empty",
+      "tags": [],
+      "title": "An empty body",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "25616f23ea940801",
+      "date": "2026-01-14T00:00:00.000Z",
+      "description": null,
+      "filePath": "body-heading-only.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "body-heading-only",
+      "tags": [],
+      "title": "Only a heading",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "643bc9f03cd86d67",
+      "date": "2026-01-25T00:00:00.000Z",
+      "description": null,
+      "filePath": "crlf.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "crlf",
+      "tags": [],
+      "title": "CRLF line endings",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "7a657ce392360512",
+      "date": "2026-01-23T00:00:00.000Z",
+      "description": null,
+      "filePath": "date-plain.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "date-plain",
+      "tags": [
+        "dates"
+      ],
+      "title": "A plain date",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "8ee5112d92203ebf",
+      "date": "2026-04-09T10:00:00.000Z",
+      "description": null,
+      "filePath": "date-time-no-zone.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "date-time-no-zone",
+      "tags": [
+        "dates"
+      ],
+      "title": "A quoted date and time with no zone",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "dc6855c9a1f57671",
+      "date": "2026-01-24T03:30:00.000Z",
+      "description": null,
+      "filePath": "date-time-zone.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "date-time-zone",
+      "tags": [
+        "dates"
+      ],
+      "title": "A date with a time and a zone",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "937d3710c428acd7",
+      "date": "<now>",
+      "description": null,
+      "filePath": "fm-bad-date.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "fm-bad-date",
+      "tags": [],
+      "title": "A bad date",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "3a56a372ed04f6a5",
+      "date": "<now>",
+      "description": null,
+      "filePath": "fm-canonical-not-url.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "fm-canonical-not-url",
+      "tags": [],
+      "title": "A canonical that is not a URL",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "06ae349fa7b1f9ea",
+      "date": "<now>",
+      "description": null,
+      "filePath": "fm-confidence-2.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "fm-confidence-2",
+      "tags": [],
+      "title": "Confidence above one",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "1fb458aa0659cc9b",
+      "date": "<now>",
+      "description": null,
+      "filePath": "fm-missing-title.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "fm-missing-title",
+      "tags": [],
+      "title": "fm-missing-title",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "242754ea1e302282",
+      "date": "<now>",
+      "description": null,
+      "filePath": "fm-title-too-long.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "fm-title-too-long",
+      "tags": [],
+      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "type": "post"
+    },
+    {
+      "agent": "tim",
+      "collection": "posts",
+      "contentHash": "8b874e1a2a728430",
+      "date": "2026-01-01T00:00:00.000Z",
+      "description": null,
+      "filePath": "target-a.md",
+      "inDegree": 12,
+      "outDegree": 0,
+      "slug": "target-a",
+      "tags": [
+        "graph",
+        "links"
+      ],
+      "title": "Target A",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "bb1b85e899ef6df4",
+      "date": "2026-01-21T00:00:00.000Z",
+      "description": null,
+      "filePath": "title-at-limit-thai-emoji.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "title-at-limit-thai-emoji",
+      "tags": [],
+      "title": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "decba3717939d47e",
+      "date": "<now>",
+      "description": null,
+      "filePath": "title-over-limit-emoji.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "title-over-limit-emoji",
+      "tags": [],
+      "title": "🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱a",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "d9b594c4cc63e6fa",
+      "date": "2026-01-20T00:00:00.000Z",
+      "description": null,
+      "filePath": "title-thai-emoji.md",
+      "inDegree": 0,
+      "outDegree": 0,
+      "slug": "title-thai-emoji",
+      "tags": [],
+      "title": "สวัสดี 🌱 Hello: Thai and emoji",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "45656bac8fba8d0c",
+      "date": "2026-01-02T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-alias.md",
+      "inDegree": 1,
+      "outDegree": 1,
+      "slug": "wikilink-alias",
+      "tags": [
+        "links"
+      ],
+      "title": "Wikilink with an alias",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "f556cc0c5912448e",
+      "date": "2026-01-04T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-alias-heading.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-alias-heading",
+      "tags": [],
+      "title": "Wikilink with a heading and an alias",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "7f9269d52513c451",
+      "date": "2026-01-06T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-broken.md",
+      "inDegree": 0,
+      "outDegree": 2,
+      "slug": "wikilink-broken",
+      "tags": [],
+      "title": "Wikilink to a tale that does not exist",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "2920b4951270efbd",
+      "date": "2026-01-05T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-collection.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-collection",
+      "tags": [],
+      "title": "Wikilink with a collection prefix",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "ed068d6db49bfd0f",
+      "date": "2026-01-09T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-duplicate.md",
+      "inDegree": 0,
+      "outDegree": 2,
+      "slug": "wikilink-duplicate",
+      "tags": [
+        "links",
+        "graph"
+      ],
+      "title": "Two links to the same tale",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "e5f1a6778e522cf6",
+      "date": "2026-01-12T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-empty.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-empty",
+      "tags": [],
+      "title": "An empty wikilink",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "fc4855df6e99d7e5",
+      "date": "2026-01-08T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-fenced-code.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-fenced-code",
+      "tags": [],
+      "title": "Wikilink inside a fenced code block",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "0465c5371e1d76fa",
+      "date": "2026-01-03T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-heading.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-heading",
+      "tags": [
+        "links"
+      ],
+      "title": "Wikilink with a heading anchor",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "bd5c7a0809a9e26a",
+      "date": "2026-01-07T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-inline-code.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-inline-code",
+      "tags": [],
+      "title": "Wikilink inside inline code",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "a0b0e8a50c83d8d8",
+      "date": "2026-01-10T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-self.md",
+      "inDegree": 1,
+      "outDegree": 1,
+      "slug": "wikilink-self",
+      "tags": [],
+      "title": "A tale that links to itself",
+      "type": "post"
+    },
+    {
+      "agent": null,
+      "collection": "posts",
+      "contentHash": "337be4ee40f80cb8",
+      "date": "2026-01-11T00:00:00.000Z",
+      "description": null,
+      "filePath": "wikilink-transclusion.md",
+      "inDegree": 0,
+      "outDegree": 1,
+      "slug": "wikilink-transclusion",
+      "tags": [],
+      "title": "Transclusion is not a link",
+      "type": "post"
+    }
+  ]
+}

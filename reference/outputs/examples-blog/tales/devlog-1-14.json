@@ -1,0 +1,40 @@
+{
+  "contentHash": "6bf0f6be40490933",
+  "file": "devlog-1-14.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.85,
+    "date": "2026-03-16T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "graph",
+      "visualization",
+      "canvas",
+      "starfield"
+    ],
+    "title": "Devlog: The Stars Came Out",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 389
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "create-agent-tale",
+      "heading": null,
+      "raw": "[[devlog-1-11|create-agent-tale]]",
+      "slug": "devlog-1-11"
+    }
+  ]
+}

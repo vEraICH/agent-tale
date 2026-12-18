@@ -1,0 +1,19 @@
+{
+  "contentHash": "dc6855c9a1f57671",
+  "file": "date-time-zone.md",
+  "frontmatter": {
+    "date": "2026-01-24T03:30:00.000Z",
+    "draft": false,
+    "tags": [
+      "dates"
+    ],
+    "title": "A date with a time and a zone",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 21
+  },
+  "wikilinks": []
+}

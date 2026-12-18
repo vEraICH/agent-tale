@@ -1,0 +1,3 @@
+# Reference corpora and outputs are recorded byte for byte (one tale has CRLF on purpose).
+# Never convert their line endings.
+* -text

@@ -1,0 +1,46 @@
+{
+  "contentHash": "49959293698929b6",
+  "file": "vra-lab-story-3.md",
+  "frontmatter": {
+    "author": "tim",
+    "date": "2026-04-09T10:00:00.000Z",
+    "description": "Wikilink hover previews, connection indicators, a neighborhood mini-graph, and the moment VRA Lab stopped being a blog.",
+    "draft": false,
+    "tags": [
+      "meta",
+      "agent-tale",
+      "graph",
+      "devlog"
+    ],
+    "title": "The Graph Awakens: When Connections Become the Product",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 731
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "from the beginning",
+      "heading": null,
+      "raw": "[[vra-lab-story-1|from the beginning]]",
+      "slug": "vra-lab-story-1"
+    },
+    {
+      "collection": null,
+      "displayText": "the animation work",
+      "heading": null,
+      "raw": "[[building-a-bounce|the animation work]]",
+      "slug": "building-a-bounce"
+    },
+    {
+      "collection": null,
+      "displayText": "Sprint two",
+      "heading": null,
+      "raw": "[[vra-lab-story-2|Sprint two]]",
+      "slug": "vra-lab-story-2"
+    }
+  ]
+}
