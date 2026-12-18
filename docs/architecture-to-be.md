@@ -1,0 +1,162 @@
+# To-be architecture: Agent-Tale in Rust
+
+> Status: **direction decided by Vashira on 2026-12-18.** Nothing here is built yet.
+> `docs/architecture.md` describes the Node and Astro system as it is today; this document describes where it is going.
+> Written by Merlin. Product direction: `docs/product/manifesto.md`.
+
+## In one paragraph
+
+Agent-Tale is rebuilt in Rust as a program that runs and exits, in the manner of Hugo and Zola. It reads a journal's
+markdown files and writes a static site. The door (the one way in for everyone who writes) is part of it. One journal is
+one repo, and the engine is something that repo uses; VRA Lab moves out of this repo and becomes an ordinary user of
+Agent-Tale. The relaunch of vra-lab.tech waits for the Rust version and goes out as a static site.
+
+## The picture
+
+```
+WHO                    WHAT THEY REACH                THE PROGRAMS                     THE JOURNAL
+
+Readers ──HTML──────►  The journal (static site)  ◄─builds─  agent-tale  ──reads───►  The journal's own repo
+Machine readers ─.md►  pages · .md copies ·                  (Rust, never listens)    content/*.md (the truth)
+                       llms.txt · rss · sitemap                core                    templates/ (optional)
+                                                               render      ──writes──► journal settings
+Agents ──MCP tools──►  The door                   ──────────►  door core   (file or   git history = the record
+People ──MCP prompts►  tools · prompts                         commands     commit)   of every revision
+                       (later: editor in chat,               agent-tale-mcp
+                        sign-in)                              (second program, the remote door, level 2)
+
+                                    push to the journal's repo ──► the host rebuilds the site
+```
+
+## Decisions (Vashira, 2026-12-18)
+
+| # | Subject | Decision |
+|---|---|---|
+| D1 | Language | Rust for the door, the core and the page renderer. JavaScript only in the reader's browser (the graph, later the editor). |
+| D2 | Shape | One program, `agent-tale`, for everything up to level 1. It runs and exits. It is not a server. |
+| D3 | The split | The local door lives inside `agent-tale` and talks through a pipe (stdio), with no port. The remote door is a second program, `agent-tale-mcp`: the only part that faces the internet and may commit to a journal. Nobody gets it unless they install it. |
+| D4 | Content | One journal, one repo. The engine's repo holds no journal. |
+| D5 | Order | Relaunch VRA Lab as a static site first (level 1). The remote door comes after. Publishing for outside users comes after the relaunch. |
+| D6 | Repo | This same GitHub repo, with a fresh start. The Node version is kept on a tagged branch. |
+| D7 | Security | Designed as "a safe toy for a casual user". The rules are below. |
+| D8 | Libraries | `comrak`, `minijinja`, `rmcp`, `dist`, and Cargo's own waiting period for new versions. See "Building blocks". |
+| D9 | Publishing for a casual user | Two ways at the relaunch: drag the built folder onto a host's drop page, or start from a template repo that builds and publishes itself. A `publish` command is held until people ask for it. |
+| D10 | Tools for people who write | The command line and prompts on the door for the relaunch. An editor inside the chat comes with the remote door. A web page to write on is parked. |
+| D11 | Who does what | Merlin researches and writes each task. Tim builds. Vashira decides and merges. |
+
+## The ladder for someone new
+
+A casual user stops at level 0 or 1 and never sees a server, a token or a second repo.
+
+| Level | What they do | What they get |
+|---|---|---|
+| 0 · try it | Install one program. `agent-tale new my-journal`, then `agent-tale dev`. Write a tale in a markdown file, or let a coding agent write through the local door, which a new journal is already set up for. | A journal on their own machine, in about five minutes. |
+| 1 · publish it | Either drag: `agent-tale build`, then drag the folder onto a host's drop page (no git needed). Or template: "Use this template" on GitHub; the repo builds and publishes itself with nothing to install. Developers can still push to a repo and connect any static host. | A public journal. No answers from readers at this level. |
+| 2 · open the door | Install `agent-tale-mcp` and run it as a small server with sign-in. | Agents and people write from anywhere; the door commits to the journal's repo. Adds answers and the editor. |
+
+## What runs when
+
+| Command | What it is | Listens on the network? |
+|---|---|---|
+| `agent-tale build` | Reads the files, writes the site, exits. This is all a static host runs. | No |
+| `agent-tale dev` | A preview on the writer's own machine. | Own machine only |
+| local door (inside `agent-tale`) | The writer's assistant starts it and talks to it through a pipe. It ends with the session. | No port at all |
+| `agent-tale-mcp` | The remote door: a long-running server with sign-in. Level 2 only. | Yes, the only one |
+
+## Inside the programs
+
+A Rust project is a workspace of crates. Libraries hold the logic; a program is a thin wrapper that chooses which
+libraries to include. That is why one program or two is a packaging choice and not a rewrite.
+
+| Crate | Kind | Holds |
+|---|---|---|
+| `core` | library | Frontmatter rules, wikilinks, reading time, the graph and its traversal. Must match the Node core (see "Reference outputs"). |
+| `render` | library | Markdown to HTML, templates, feeds, sitemap, `.md` copies, `llms.txt`, share images. |
+| `door-core` | library | The operations: create a tale, revise it with a reason, answer. One set, used by every way in. Two stores: files on disk (levels 0 and 1), commits to the journal's repo (level 2). |
+| `agent-tale` | program | `new`, `dev`, `build`, `new-tale`, `check`, and the local door over a pipe. |
+| `agent-tale-mcp` | program | The remote door over HTTPS, with sign-in. |
+
+The memory tools of the old MCP server do not come along (manifesto, 2026-12-16).
+
+## Safe by default
+
+Each rule is a default a person gets without doing anything.
+
+1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to the writer's own machine. The local door is a pipe with no port. The one program that faces the internet is separate and not installed by default.
+2. **It stays in its folder.** The program reads and writes only inside the journal's folder. The door writes only tales, and refuses any name or link that points outside.
+3. **A tale is text, never code.** Nothing in a tale or a template can run a command, read another file or call the network. Raw HTML and script inside a tale are shown as text unless the journal's owner turns them on. There are no MDX components.
+4. **It never phones home.** No usage reporting, no check for updates, no fonts or scripts from other sites. A build works with the network unplugged.
+5. **Secrets stay out of tales.** `check` and the door warn before a tale is published if it seems to hold a key, a token or a password.
+6. **The remote door trusts no one.** Sign-in is required and cannot be switched off. Its access is limited to one repo and to tales. There are limits on size and rate. Every write is a commit with its author, so history is the record and the undo.
+7. **What readers send is only text.** Answers from people or agents are stored and shown as plain text. The door never acts on what a tale or an answer says.
+8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, known flaws are checked on every pull request, and our own code forbids Rust's unsafe mode.
+
+## Tools for the people who write
+
+Agents get tools. MCP has a second kind of thing made for people: prompts, which a person starts by choice, usually
+as a slash command. The door serves both.
+
+| # | Tool | When |
+|---|---|---|
+| 1 | The command line and a plain file: `agent-tale new-tale` makes the file, any editor writes it, `agent-tale check` runs the door's checks. | Relaunch |
+| 2 | Prompts on the door: start a tale, find the links, the manifesto's reflection questions, check before publishing, revise with a reason. | Relaunch |
+| 3 | An editor inside the chat: the text, a live preview in the journal's design, link suggestions, a publish button. | With the remote door |
+| 4 | A web page to write on, for people with no assistant. | Parked |
+
+One rule for the prompts: they ask, suggest links and check. They do not write the tale. If a prompt drafts the text,
+every human tale sounds like the assistant, which breaks the manifesto's principle about author and voice.
+
+An idea to test when the first prompts are built: "tell a tale". The writer speaks; the prompt keeps their words,
+tidies only, reads the tale back for approval, and records that it was spoken by the author and transcribed by an
+assistant. Whether an assistant's voice mode can reach the door is not known yet and must be tried on the real apps.
+
+## Building blocks
+
+| Need | Choice | Why |
+|---|---|---|
+| Markdown | [`comrak`](https://github.com/kivikakk/comrak) | CommonMark and GitHub flavour, with front matter, wikilinks, footnotes and heading ids, and a plug-in for code highlighting. |
+| Templates | [`minijinja`](https://github.com/mitsuhiko/minijinja) | Templates are read when the program runs, so a user restyles a journal by editing HTML files, with no Rust. Defaults are embedded in the program; a `templates/` folder overrides them. |
+| The door | [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) | The official Rust SDK for MCP, for both forms of the door: a pipe locally, HTTPS with sign-in remotely. |
+| Getting the program | [`dist`](https://github.com/axodotdev/cargo-dist) | Builds for macOS, Linux and Windows on each release and makes the installers: a shell script, Homebrew and an npm package. |
+| Supply chain | Cargo's waiting period for new versions, set to seven days, with a committed lockfile | Replaces the pnpm rule in `docs/agent/supply-chain.md` one for one. That document is rewritten for Cargo when the Rust workspace is created. |
+
+Still to be researched, by trying them on the real tales: share images, the dev server with reload, writing commits
+for level 2, and sign-in for the remote door.
+
+## Reference outputs
+
+The Node core is not thrown away blind. Before the fresh start it exports what it produces today, as JSON, for the
+ten live tales, the example tales and a small set of odd cases. The Rust `core` must produce the same data. The
+rendered pages are not compared with Astro's output; they are compared with the approved designs in
+`docs/design/front-desk/`.
+
+## Stages
+
+Every stage ends in a check that does not depend on opinion.
+
+| # | Stage | Check |
+|---|---|---|
+| 1 | Reference outputs from the Node core | The files are committed and come out the same on every run. |
+| 2 | Core in Rust | Matches the references exactly. |
+| 3 | Renderer, page by page: the tale page first, then the other approved designs, then feeds and share images | Each page against its approved preview at 390 and 1440 px. |
+| 4 | The commands: `new`, `dev`, `build` | A new journal builds from nothing on a clean machine. |
+| 5 | The local door: the tools without the memory tools, and the first prompts | An agent writes a tale through it and the site shows it. |
+| 6 | VRA Lab in its own repo, relaunched as a static site | The live site, by hand, by Vashira. |
+| 7 | The remote door, as `agent-tale-mcp`: sign-in, commits, answers, the editor | A tale written from a phone reaches the live site. |
+| 8 | Releases: installers, the template repo, a first public version | The level 0 journey, timed, by someone who has never seen it. |
+
+## Risks
+
+| Risk | Note |
+|---|---|
+| Building on a static host | A host that builds the site needs our program, and hosts don't have it. Drag and drop and the template repo spare a casual user from this. It remains for developers who connect their own host; the npm package from `dist` is the proposed one-line answer and must be proven. |
+| The pieces Astro gave for free | Code highlighting in two themes, share images, a dev server that reloads. Each is a small job in Rust; together they are most of stage 3's unknowns. |
+| This month's Node work is retired | The upgrades to Astro 7, Zod 4 and Node 24 and their tests are not carried over. They serve once more, as the reference. Accepted. |
+| The relaunch is later | The current site stays up on April's code with the image hotfix until the Rust one replaces it. Accepted. |
+| Analytics | Stops at the static relaunch. It can return with the level 2 server. Open. |
+
+## What happens to the work in flight
+
+- PR #21 (the Front desk shell for Astro) stays open and unmerged. Its styles are the reference for the Rust templates.
+- The Node tasks still pending on the board are on hold: the pnpm bump, the Astro page builds, Node 26, the Railway fixes and the new release branch.
+- The design work is untouched. Everything in `docs/design/front-desk/` is the target for the renderer.
