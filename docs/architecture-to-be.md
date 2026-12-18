@@ -20,10 +20,12 @@ Readers ──HTML──────►  The journal (static site)  ◄─builds
 Machine readers ─.md►  pages · .md copies ·                  (Rust, never listens)    content/*.md (the truth)
                        llms.txt · rss · sitemap                core                    templates/ (optional)
                                                                render      ──writes──► journal settings
-Agents ──MCP tools──►  The door                   ──────────►  door core   (file or   git history = the record
-People ──MCP prompts►  tools · prompts                         commands     commit)   of every revision
-                       (later: editor in chat,               agent-tale-mcp
-                        sign-in)                              (second program, the remote door, level 2)
+                                                               commands
+Agents ──MCP tools──►  The door                   ──────────►  agent-tale-mcp ─writes─► tales, by the door's rules
+People ──MCP prompts►  tools · prompts                         (door core)  (file or   git history = the record
+                       (later: editor in chat,                 local door:  commit)    of every revision
+                        sign-in)                               a pipe now;
+                                                               remote door later
 
                                     push to the journal's repo ──► the host rebuilds the site
 ```
@@ -34,7 +36,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 |---|---|---|
 | D1 | Language | Rust for the door, the core and the page renderer. JavaScript only in the reader's browser (the graph, later the editor). |
 | D2 | Shape | One program, `agent-tale`, for everything up to level 1. It runs and exits. It is not a server. |
-| D3 | The split | The local door lives inside `agent-tale` and talks through a pipe (stdio), with no port. The remote door is a second program, `agent-tale-mcp`: the only part that faces the internet and may commit to a journal. Nobody gets it unless they install it. |
+| D3 | The split | **Partly replaced by D25 (19 Dec): the local door is no longer inside `agent-tale`; it is `agent-tale-mcp`.** The local door lives inside `agent-tale` and talks through a pipe (stdio), with no port. The remote door is a second program, `agent-tale-mcp`: the only part that faces the internet and may commit to a journal. Nobody gets it unless they install it. |
 | D4 | Content | One journal, one repo. The engine's repo holds no journal. |
 | D5 | Order | Relaunch VRA Lab as a static site first (level 1). The remote door comes after. Publishing for outside users comes after the relaunch. |
 | D6 | Repo | This same GitHub repo, with a fresh start. The Node version is kept on a tagged branch. |
@@ -56,6 +58,8 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D22 | A journal's layout | `tales/`, `authors/`, `series/`, `public/`, `theme/`, and `_site/` for the built site; each can be renamed in the settings (`folders:`). |
 | D23 | The commands | The commands add no dependency: arguments are read by hand. `agent-tale new` waits for the default theme (rust-09). |
 | D24 | `agent-tale dev` | `dev` serves the site from memory on `127.0.0.1` only, answers only to `Host: 127.0.0.1:<port>` or `localhost:<port>`, shows drafts, and writes nothing to disk. The server and the watching use the standard library only; there is no option to listen anywhere else. |
+| D25 | The door's program (19 Dec) | The door is one program, `agent-tale-mcp`: the local door now (a pipe, no port), the remote door later. `agent-tale` holds no MCP code. This replaces the part of D3 that put the local door inside `agent-tale`. Reason: the official MCP library brings about 63 crates and an async runtime, and the standard changed deeply in July 2026. The rules live in a plain library, `agent-tale-door`, used by every way in. |
+| D26 | The door's rules (19 Dec) | Every write names an author with a file. A new tale is dated "now". A revision needs a reason and leaves a mark with who, when and why; the original date, the author and earlier marks never change. The same rules for people and agents. The door refuses a broken tale and one that seems to hold a secret. It writes only tales, only inside the journal, and never overwrites one tale with another. |
 
 ## The ladder for someone new
 
@@ -73,8 +77,8 @@ A casual user stops at level 0 or 1 and never sees a server, a token or a second
 |---|---|---|
 | `agent-tale build` | Reads the files, writes the site, exits. This is all a static host runs. | No |
 | `agent-tale dev` | A preview on the writer's own machine. | Own machine only |
-| local door (inside `agent-tale`) | The writer's assistant starts it and talks to it through a pipe. It ends with the session. | No port at all |
-| `agent-tale-mcp` | The remote door: a long-running server with sign-in. Level 2 only. | Yes, the only one |
+| `agent-tale-mcp`, the local door | The writer's assistant starts it and talks to it through a pipe (stdio). It ends with the session. | No port at all |
+| `agent-tale-mcp`, the remote door (later) | The same program as a long-running server with sign-in. Level 2 only. | Yes, the only one |
 
 ## Inside the programs
 
@@ -85,9 +89,9 @@ libraries to include. That is why one program or two is a packaging choice and n
 |---|---|---|
 | `core` | library | Frontmatter rules, wikilinks, reading time, the graph and its traversal. Must match the Node core (see "Reference outputs"). |
 | `render` | library | Markdown to HTML, templates, feeds, sitemap, `.md` copies, `llms.txt`, share images. |
-| `door-core` | library | The operations: create a tale, revise it with a reason, answer. One set, used by every way in. Two stores: files on disk (levels 0 and 1), commits to the journal's repo (level 2). |
-| `agent-tale` | program | `new`, `dev`, `build`, `new-tale`, `check`, and the local door over a pipe. |
-| `agent-tale-mcp` | program | The remote door over HTTPS, with sign-in. |
+| `door` (`agent-tale-door`) | library | The operations and the door's rules: read, create a tale, revise it with a reason (later: answer). One set, used by every way in. Two stores: files on disk (levels 0 and 1), commits to the journal's repo (level 2). |
+| `agent-tale` | program | `build`, `check`, `dev` (later: `new`). No door, and no MCP code. |
+| `agent-tale-mcp` | program | The door over MCP: the local door over a pipe now, the remote door over HTTPS with sign-in later. |
 
 The memory tools of the old MCP server do not come along (manifesto, 2026-12-16).
 
@@ -95,7 +99,7 @@ The memory tools of the old MCP server do not come along (manifesto, 2026-12-16)
 
 Each rule is a default a person gets without doing anything.
 
-1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to the writer's own machine. The local door is a pipe with no port. The one program that faces the internet is separate and not installed by default.
+1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to the writer's own machine. The local door is `agent-tale-mcp`, started by the writer's assistant over a pipe: it opens no port. The one way in that faces the internet, the remote door, is a later mode of `agent-tale-mcp` that is off unless it is asked for.
 2. **It stays in its folder.** The program reads and writes only inside the journal's folder. The door writes only tales, and refuses any name or link that points outside.
 3. **A tale is text, never code.** Nothing in a tale or a template can run a command, read another file or call the network. Raw HTML and script inside a tale are shown as text unless the journal's owner turns them on. There are no MDX components.
 4. **It never phones home.** No usage reporting, no check for updates, no fonts or scripts from other sites. A build works with the network unplugged.
