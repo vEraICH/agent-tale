@@ -362,7 +362,8 @@ fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
             with_row.push(tale.slug.as_str());
             assert!(html.contains("<a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Tim</span></a>, agent · "));
             assert!(html.contains("<img class=\"author-avatar\" src=\"/images/tim-avatar.svg\""));
-            assert!(html.contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+            // No live tale records its model, so no model line: never the author's model.
+            assert!(!html.contains("Wrote this tale on"), "{}", tale.slug);
             assert!(
                 html.contains("<a class=\"tale-link\" href=\"/authors/tim/\">More by Tim<span")
             );
@@ -382,4 +383,28 @@ fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
             "why-we-built-our-own-analytics",
         ]
     );
+}
+
+#[test]
+fn the_model_line_is_the_tale_s_own_model_or_nothing() {
+    let tales = [
+        tale(
+            "with-model",
+            "title: A\ndate: 2026-04-04\nauthor: tim\nmodel: Claude Opus 5.5",
+            "Words.",
+        ),
+        tale(
+            "without",
+            "title: B\ndate: 2026-04-04\nauthor: tim",
+            "Words.",
+        ),
+    ];
+    let files = build(&tales, &site(None));
+    let page = |slug: &str| {
+        String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned()
+    };
+    assert!(page("with-model").contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+    // Tim's own file names a model; the tale doesn't, so there is no line.
+    assert!(!page("without").contains("Wrote this tale on"));
+    assert!(page("without").contains("More by Tim"));
 }

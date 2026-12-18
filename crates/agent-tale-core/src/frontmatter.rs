@@ -70,6 +70,9 @@ pub struct Frontmatter {
     pub canonical: Option<String>,
     #[serde(rename = "ogImage", skip_serializing_if = "Option::is_none")]
     pub og_image: Option<String>,
+    /// The model the tale was written on, as its writer recorded it. Up to 100 characters.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
 }
 
 /// The kinds of tale.
@@ -178,6 +181,7 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
         applies_to: check.optional(Check::text_list, "applies_to"),
         canonical: check.optional(Check::url, "canonical"),
         og_image: check.optional(Check::any_text, "ogImage"),
+        model: check.optional(|c, k| c.text(k, 100), "model"),
     };
     if check.issues.is_empty() {
         Ok(fm)

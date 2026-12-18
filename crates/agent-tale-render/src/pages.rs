@@ -65,7 +65,8 @@ struct Published<'a> {
 /// - `readout`: `tales`, `links`, `last_tale` (a date), `build`;
 /// - `page`: `path`, `canonical`, `description`;
 /// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`,
-///   `tags` (`label`, `href`), `body` (safe HTML), `markdown` (its address),
+///   `tags` (`label`, `href`), `model` (what the tale was written on, from its own frontmatter),
+///   `body` (safe HTML), `markdown` (its address),
 ///   `sections` (the level-2 headings: `id`, `text`), and `linked_from`, `links_to` and
 ///   `related` (each tale's `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`,
 ///   `author`).
@@ -330,6 +331,7 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
         },
         tale => context! {
             tags => tags,
+            model => maybe(p.fm.model.clone()),
             body => Value::from_safe_string(rendered.html),
             markdown => format!("/tales/{slug}.md"),
             sections => sections,

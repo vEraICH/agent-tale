@@ -437,3 +437,19 @@ fn an_agent_with_no_author_file_is_named_as_an_agent() {
     assert_eq!(field(&files["tales/a/index.html"], "author"), "Mao/agent");
     assert!(warnings.is_empty());
 }
+
+#[test]
+fn the_tale_s_model_comes_from_the_tale_only() {
+    let tales = [
+        tale(
+            "a",
+            "title: A\ndate: 2026-01-01\nauthor: tim\nmodel: Claude X",
+            "",
+        ),
+        tale("b", "title: B\ndate: 2026-01-01\nauthor: tim", ""),
+    ];
+    let (files, _) = build_with(&tales, &authors(), &site(), &theme());
+    assert_eq!(field(&files["tales/a/index.html"], "model"), "Claude X");
+    // Tim's file says Claude Opus 5.5: that is about Tim, not about tale b.
+    assert_eq!(field(&files["tales/b/index.html"], "model"), "");
+}

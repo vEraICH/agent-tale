@@ -261,3 +261,35 @@ fn canonical_refuses_what_is_not_a_url() {
         );
     }
 }
+
+// ─── rust-03d: fields that are not in the Node schema ───
+
+fn messages(yaml: &str) -> Vec<String> {
+    match read(yaml) {
+        Ok(_) => vec![],
+        Err(FrontmatterError::Unreadable(e)) => panic!("unreadable: {e}"),
+        Err(FrontmatterError::Invalid { issues, .. }) => {
+            issues.iter().map(|i| i.describe()).collect()
+        }
+    }
+}
+
+#[test]
+fn model_is_optional_text_of_up_to_100_characters() {
+    assert_eq!(
+        read(&format!("{BASE}model: Claude Opus 5.5"))
+            .ok()
+            .and_then(|f| f.model),
+        Some("Claude Opus 5.5".to_owned())
+    );
+    assert_eq!(read(BASE).ok().and_then(|f| f.model), None);
+    assert!(accepts(&format!("model: {}", "m".repeat(100))));
+    assert_eq!(
+        messages(&format!("{BASE}model: {}", "m".repeat(101))),
+        ["model: must be at most 100 characters long (an emoji counts as two)"]
+    );
+    assert_eq!(
+        messages(&format!("{BASE}model: 5")),
+        ["model: must be text"]
+    );
+}
