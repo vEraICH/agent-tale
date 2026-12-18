@@ -1,0 +1,8 @@
+{% set author = tale.author %}<section class="author-row" id="author" aria-labelledby="author-title">
+{% if author.avatar %}<img class="author-avatar" src="{{ author.avatar }}" alt="" width="56" height="56" loading="lazy" decoding="async">
+{% endif %}<div class="author-text">
+<h2 class="author-name" id="author-title"><span class="note">Written by</span> <a class="tale-link" href="{{ author.href }}"><span class="tt">{{ author.name }}</span></a> <span class="note">{{ author.kind }}</span></h2>
+{% if author.lead %}<div class="author-words">{{ author.lead }}</div>
+{% endif %}<p class="author-more">{% if author.model %}<span>Wrote this tale on {{ author.model }}.</span>{% endif %}<a class="tale-link" href="{{ author.href }}">More by {{ author.name }}<span class="arrow" aria-hidden="true">→</span></a></p>
+</div>
+</section>

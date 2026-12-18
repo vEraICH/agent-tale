@@ -3,6 +3,7 @@ title={{ tale.title }}
 date={{ tale.date | date("day") }}
 iso={{ tale.date | date("iso") }}
 author={% if tale.author %}{{ tale.author.name }}/{{ tale.author.kind }}{% endif %}
+author_more={{ tale.author.slug }}|{{ tale.author.href }}|{{ tale.author.role }}|{{ tale.author.model }}|{{ tale.author.avatar }}
 minutes={{ tale.minutes }}
 tags={% for t in tale.tags %}{{ t.label }}>{{ t.href }};{% endfor %}
 sections={% for s in tale.sections %}{{ s.id }}={{ s.text }};{% endfor %}
@@ -15,4 +16,6 @@ extra={{ site.extra.note }}
 markdown={{ tale.markdown }}
 canonical={{ page.canonical }}
 {% include "parts/body.html" %}
+author_lead={{ tale.author.lead }}
+author_words={{ tale.author.words }}
 {% endblock %}

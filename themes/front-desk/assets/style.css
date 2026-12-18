@@ -859,6 +859,76 @@ img {
   color: var(--ink);
 }
 
+/* The author row: one quiet row between two thin lines (design, item 6). */
+.tmeta a .who {
+  color: var(--text);
+}
+.author-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 0;
+  border-top: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+}
+.author-avatar {
+  flex: none;
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  object-fit: cover;
+}
+.author-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.author-text .note {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text2);
+}
+.author-name {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.author-words p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text2);
+}
+.author-words a {
+  color: var(--ink);
+}
+.author-more {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+  font-size: 15px;
+  color: var(--text2);
+}
+.author-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 /* ─── Side column ─── */
 
 .trail {
@@ -1062,6 +1132,11 @@ img {
   }
   .toc a {
     min-height: 44px;
+  }
+  .author-text .note,
+  .author-words p,
+  .author-more {
+    font-size: 14px;
   }
   .keep {
     padding-top: 8px;

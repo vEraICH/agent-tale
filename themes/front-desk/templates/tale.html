@@ -7,7 +7,7 @@
 {% set topics = tale.tags[:3] %}{% if topics %}<nav class="topics" aria-label="Topics">{% for topic in topics %}<a href="{{ topic.href }}">{{ topic.label }}</a>{% if not loop.last %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% endfor %}</nav>
 {% endif %}<h1 class="th1">{{ tale.title }}</h1>
 {% if tale.description %}<p class="tdesc">{{ tale.description }}</p>
-{% endif %}<p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · <span class="who">{{ tale.author.name }}</span>{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %} · {{ tale.minutes }} min read</p>
+{% endif %}<p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · {% if tale.author.href %}<a class="tale-link" href="#author"><span class="who tt">{{ tale.author.name }}</span></a>{% else %}<span class="who">{{ tale.author.name }}</span>{% endif %}{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %} · {{ tale.minutes }} min read</p>
 </header>
 {% if tale.cover %}<img class="cover" src="{{ tale.cover }}" alt="" loading="lazy" decoding="async">
 {% endif %}<div class="prose">
@@ -17,7 +17,7 @@
 {% if tale.tags %}<ul class="tags" aria-label="Tags">{% for tag in tale.tags %}<li><a class="pill" href="{{ tag.href }}">{{ tag.label }}</a></li>{% endfor %}</ul>
 {% endif %}<a class="as-markdown tale-link" href="{{ tale.markdown }}">Read this tale as markdown<span class="arrow" aria-hidden="true">→</span></a>
 </div>
-</div>
+{% if tale.author.href %}{% include "author-row.html" %}{% endif %}</div>
 {% set toc = tale.sections if tale.sections | length >= 3 else [] %}{% if toc or tale.linked_from or tale.links_to %}<aside class="trail">
 {% if toc %}<nav class="toc" aria-labelledby="toc-title">
 <h2 id="toc-title" class="label">In this tale</h2>

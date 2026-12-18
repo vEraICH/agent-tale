@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use agent_tale_core::{Frontmatter, Graph, GraphNode, Tale};
+use std::collections::BTreeSet;
+
+use agent_tale_core::{Author, Authors, Body, Frontmatter, Graph, GraphNode, Tale};
+use markdown::mdast::{Node, Root};
 use minijinja::Value;
 use minijinja::context;
 
@@ -17,6 +20,19 @@ use crate::{Options, render};
 pub struct OutputFile {
     pub path: String,
     pub bytes: Vec<u8>,
+}
+
+/// What a build made, and what it has to say about the tales.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Built {
+    pub files: Vec<OutputFile>,
+    /// Not errors: the pages are made anyway. One line each, naming the file.
+    pub warnings: Vec<String>,
+}
+
+/// An author's address: `/authors/<slug>/`.
+pub fn author_href(slug: &str) -> String {
+    format!("/authors/{slug}/")
 }
 
 /// A tale's address: `/tales/<slug>/`.
@@ -48,27 +64,55 @@ struct Published<'a> {
 ///   `links`), `licence`, `build`, `extra` (the journal's own values, by name);
 /// - `readout`: `tales`, `links`, `last_tale` (a date), `build`;
 /// - `page`: `path`, `canonical`, `description`;
-/// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`
-///   (`name`, `kind`), `tags` (`label`, `href`), `body` (safe HTML), `markdown` (its address),
+/// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`,
+///   `tags` (`label`, `href`), `body` (safe HTML), `markdown` (its address),
 ///   `sections` (the level-2 headings: `id`, `text`), and `linked_from`, `links_to` and
 ///   `related` (each tale's `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`,
 ///   `author`).
+///
+/// An `author` is the tale's `author:` matched to the journal's [`Authors`]: `name`, `kind`
+/// (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (their own words as
+/// safe HTML) and `lead` (the first paragraph of them). Unmatched, it is the `name` as written
+/// alone, and the build warns. With no `author:` but an `agent:`, it is that `name`, of kind
+/// `agent`. With neither, there is none: no author is invented.
 ///
 /// Dates are ISO 8601; the theme's `date` filter writes them.
 pub fn build_tale_pages(
     tales: &[Tale],
     graph: &Graph,
+    authors: &Authors,
     site: &Site,
     theme: &Theme,
-) -> Result<Vec<OutputFile>, Error> {
+) -> Result<Built, Error> {
     let published = published(tales, graph);
     let readout = readout_value(site, &count(&published, graph));
     let href = |slug: &str| published.contains_key(slug).then(|| tale_href(slug));
+    let ctx = Context {
+        published: &published,
+        graph,
+        authors,
+        site,
+        readout: &readout,
+        href: &href,
+    };
 
-    let mut files = Vec::new();
+    let mut built = Built::default();
+    let mut unknown: BTreeSet<String> = BTreeSet::new();
+    for p in published.values() {
+        if let Some(name) = &p.fm.author
+            && authors.find(name).is_none()
+        {
+            unknown.insert(format!(
+                "{}: author \"{name}\" has no file in the authors folder; the name is shown as written, with no author row",
+                p.tale.file
+            ));
+        }
+    }
+    built.warnings.extend(unknown);
+    let files = &mut built.files;
     for p in published.values() {
         let slug = p.tale.slug.as_str();
-        let html = tale_page(p, &published, graph, site, &readout, theme, &href)?;
+        let html = tale_page(p, &ctx, theme)?;
         files.push(OutputFile {
             path: format!("tales/{slug}/index.html"),
             bytes: html.into_bytes(),
@@ -82,7 +126,17 @@ pub fn build_tale_pages(
         path: path.clone(),
         bytes: bytes.clone(),
     }));
-    Ok(files)
+    Ok(built)
+}
+
+/// What every page of one build shares.
+struct Context<'a> {
+    published: &'a BTreeMap<&'a str, Published<'a>>,
+    graph: &'a Graph,
+    authors: &'a Authors,
+    site: &'a Site,
+    readout: &'a Value,
+    href: &'a dyn Fn(&str) -> Option<String>,
 }
 
 /// The tales that get a page, by slug.
@@ -129,9 +183,11 @@ fn readout_value(site: &Site, readout: &Readout) -> Value {
     }
 }
 
-/// Who wrote it, from the frontmatter: with `agent`, the agent's name, of kind `agent`; else
-/// the `author` as written, of no known kind; with neither, nobody (no author is invented).
-fn author_value(fm: &Frontmatter) -> Value {
+/// Who wrote it (see [`build_tale_pages`]).
+fn author_value(fm: &Frontmatter, ctx: &Context) -> Value {
+    if let Some(author) = fm.author.as_deref().and_then(|name| ctx.authors.find(name)) {
+        return known_author(author, ctx);
+    }
     match (&fm.agent, &fm.author) {
         (Some(agent), _) => context! { name => agent.clone(), kind => "agent" },
         (None, Some(author)) => context! { name => author.clone() },
@@ -139,8 +195,43 @@ fn author_value(fm: &Frontmatter) -> Value {
     }
 }
 
+fn known_author(author: &Author, ctx: &Context) -> Value {
+    let words = render(&author.body, ctx.href, &Options::default()).html;
+    let lead =
+        first_paragraph(&author.body).map(|body| render(&body, ctx.href, &Options::default()).html);
+    context! {
+        name => author.name.clone(),
+        kind => author.kind.as_str(),
+        slug => author.slug.clone(),
+        href => author_href(&author.slug),
+        role => maybe(author.role.clone()),
+        model => maybe(author.model.clone()),
+        avatar => maybe(author.avatar.clone()),
+        words => Value::from_safe_string(words),
+        lead => maybe(lead.map(Value::from_safe_string)),
+    }
+}
+
+/// The body cut to its first paragraph, if it has one.
+fn first_paragraph(body: &Body) -> Option<Body> {
+    let Node::Root(root) = &body.tree else {
+        return None;
+    };
+    let paragraph = root
+        .children
+        .iter()
+        .find(|n| matches!(n, Node::Paragraph(_)))?;
+    Some(Body {
+        tree: Node::Root(Root {
+            children: vec![paragraph.clone()],
+            position: root.position.clone(),
+        }),
+        ..body.clone()
+    })
+}
+
 /// A tale as other pages list it.
-fn summary(p: &Published) -> Value {
+fn summary(p: &Published, ctx: &Context) -> Value {
     let slug = p.tale.slug.as_str();
     let (minutes, words) = p
         .tale
@@ -155,7 +246,7 @@ fn summary(p: &Published) -> Value {
         date => p.fm.date.to_string(),
         minutes => minutes,
         words => words,
-        author => author_value(p.fm),
+        author => author_value(p.fm, ctx),
     }
 }
 
@@ -192,15 +283,15 @@ fn site_value(site: &Site, path: &str) -> Value {
     }
 }
 
-fn tale_page(
-    p: &Published,
-    published: &BTreeMap<&str, Published>,
-    graph: &Graph,
-    site: &Site,
-    readout: &Value,
-    theme: &Theme,
-    href: &dyn Fn(&str) -> Option<String>,
-) -> Result<String, Error> {
+fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Error> {
+    let Context {
+        published,
+        graph,
+        site,
+        readout,
+        href,
+        ..
+    } = ctx;
     let slug = p.tale.slug.as_str();
     let path = tale_href(slug);
     let body = p
@@ -225,13 +316,13 @@ fn tale_page(
         nodes
             .into_iter()
             .filter_map(|n| published.get(n.slug.as_str()))
-            .map(summary)
+            .map(|q| summary(q, ctx))
             .collect()
     };
 
     let ctx = context! {
         site => site_value(site, &path),
-        readout => readout.clone(),
+        readout => (*readout).clone(),
         page => context! {
             path => path.clone(),
             canonical => format!("{}{}", site.url, path),
@@ -245,7 +336,7 @@ fn tale_page(
             linked_from => list(graph.backlinks(slug)),
             links_to => list(graph.outlinks(slug)),
             related => list(graph.related(slug, 2)),
-            ..summary(p)
+            ..summary(p, ctx)
         },
     };
     Ok(theme.env.get_template("tale.html")?.render(ctx)?)

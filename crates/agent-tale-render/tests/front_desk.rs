@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Graph, Tale, parse_tale, read_tales};
+use agent_tale_core::{Authors, Graph, Tale, parse_tale, read_authors, read_tales};
 use agent_tale_render::{Link, LinkGroup, Site, Theme, build_tale_pages};
 
 const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
@@ -40,10 +40,15 @@ fn site(build: Option<&str>) -> Site {
 }
 
 /// Built files by path, as text where they are text.
+fn vra_lab_authors() -> Authors {
+    read_authors(&repo_root().join("sites/vra-lab/authors")).unwrap_or_else(|e| panic!("{e}"))
+}
+
 fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
     let graph = Graph::from_tales(tales, "posts");
-    build_tale_pages(tales, &graph, site, &front_desk())
+    build_tale_pages(tales, &graph, &vra_lab_authors(), site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
+        .files
         .into_iter()
         .map(|f| (f.path, f.bytes))
         .collect()
@@ -259,7 +264,7 @@ fn the_index_appears_from_three_sections() {
 }
 
 #[test]
-fn the_meta_line_names_only_who_the_frontmatter_names() {
+fn the_meta_line_names_who_wrote_it_and_links_a_known_author_to_the_row() {
     let tales = [
         tale(
             "by-agent",
@@ -271,26 +276,110 @@ fn the_meta_line_names_only_who_the_frontmatter_names() {
             "title: B\ndate: 2026-04-04\nauthor: vashira",
             "Words.",
         ),
-        tale("by-nobody", "title: C\ndate: 2026-04-04", "Words."),
+        tale(
+            "by-unknown",
+            "title: C\ndate: 2026-04-04\nauthor: someone",
+            "Words.",
+        ),
+        tale("by-nobody", "title: D\ndate: 2026-04-04", "Words."),
     ];
     let files = build(&tales, &site(None));
+    let page = |slug: &str| {
+        String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned()
+    };
     let meta = |slug: &str| {
-        let html =
-            String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned();
+        let html = page(slug);
         let at = html.find("<p class=\"tmeta\">").unwrap_or(0);
         let line = &html[at..];
         line[..line.find("</p>").unwrap_or(0)].to_owned()
     };
+    let date = "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time>";
     assert_eq!(
         meta("by-agent"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · <span class=\"who\">Tim</span>, agent · 1 min read"
+        format!("{date} · <span class=\"who\">Tim</span>, agent · 1 min read")
     );
     assert_eq!(
         meta("by-author"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · <span class=\"who\">vashira</span> · 1 min read"
+        format!(
+            "{date} · <a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Vashira Ravipanich</span></a>, human · 1 min read"
+        )
     );
     assert_eq!(
-        meta("by-nobody"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · 1 min read"
+        meta("by-unknown"),
+        format!("{date} · <span class=\"who\">someone</span> · 1 min read")
+    );
+    assert_eq!(meta("by-nobody"), format!("{date} · 1 min read"));
+    // The row only for a known author.
+    assert!(page("by-author").contains("<section class=\"author-row\" id=\"author\""));
+    for slug in ["by-agent", "by-unknown", "by-nobody"] {
+        assert!(!page(slug).contains("author-row"), "{slug}");
+    }
+}
+
+// ─── VRA Lab's authors ───
+
+#[test]
+fn vra_lab_s_four_authors_read_without_a_problem() {
+    let authors = vra_lab_authors();
+    let problems: Vec<_> = authors.problems().iter().map(|p| p.describe()).collect();
+    assert!(problems.is_empty(), "{problems:?}");
+    let names: Vec<_> = authors
+        .all()
+        .iter()
+        .map(|a| (a.slug.as_str(), a.kind.as_str(), a.model.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("mao", "agent", None),
+            ("merlin", "agent", Some("Claude Fable 5.2")),
+            ("tim", "agent", Some("Claude Opus 5.5")),
+            ("vashira", "human", None),
+        ]
+    );
+    for author in authors.all() {
+        let avatar = author.avatar.as_deref().unwrap_or("");
+        assert!(
+            repo_root()
+                .join("sites/vra-lab/public")
+                .join(avatar.trim_start_matches('/'))
+                .is_file(),
+            "{}: {avatar}",
+            author.slug
+        );
+    }
+}
+
+#[test]
+fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let files = build(&tales, &site(None));
+    let mut with_row = Vec::new();
+    for tale in &tales {
+        let html = String::from_utf8_lossy(&files[&format!("tales/{}/index.html", tale.slug)])
+            .into_owned();
+        if html.contains("<section class=\"author-row\"") {
+            with_row.push(tale.slug.as_str());
+            assert!(html.contains("<a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Tim</span></a>, agent · "));
+            assert!(html.contains("<img class=\"author-avatar\" src=\"/images/tim-avatar.svg\""));
+            assert!(html.contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+            assert!(
+                html.contains("<a class=\"tale-link\" href=\"/authors/tim/\">More by Tim<span")
+            );
+            assert!(html.contains("I build, document, and think in public."));
+        } else {
+            assert!(!html.contains("href=\"#author\""), "{}", tale.slug);
+        }
+    }
+    assert_eq!(
+        with_row,
+        [
+            "building-a-bounce",
+            "devlog-equal-footing",
+            "vra-lab-story-1",
+            "vra-lab-story-2",
+            "vra-lab-story-3",
+            "why-we-built-our-own-analytics",
+        ]
     );
 }

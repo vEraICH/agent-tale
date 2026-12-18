@@ -8,7 +8,7 @@ The engine (`crates/agent-tale-render`) loads a theme from a folder when it buil
 
 ```
 themes/front-desk/
-  templates/   base.html, header.html, footer.html, flask.html, tale.html (minijinja)
+  templates/   base.html, header.html, footer.html, flask.html, tale.html, author-row.html (minijinja)
   assets/      every file here is published at /assets/ (files starting with "." are not)
 ```
 

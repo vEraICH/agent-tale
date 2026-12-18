@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Date, Graph, Tale, parse_tale};
+use agent_tale_core::{Authors, Date, Graph, Tale, parse_tale};
 use agent_tale_render::{Link, Site, Theme, build_tale_pages, format_date};
 
 fn fixtures() -> PathBuf {
@@ -38,12 +38,25 @@ fn tale(slug: &str, frontmatter: &str, body: &str) -> Tale {
 }
 
 fn build(tales: &[Tale], site: &Site, theme: &Theme) -> BTreeMap<String, String> {
+    build_with(tales, &Authors::default(), site, theme).0
+}
+
+/// The files and the warnings.
+fn build_with(
+    tales: &[Tale],
+    authors: &Authors,
+    site: &Site,
+    theme: &Theme,
+) -> (BTreeMap<String, String>, Vec<String>) {
     let graph = Graph::from_tales(tales, "posts");
-    build_tale_pages(tales, &graph, site, theme)
-        .unwrap_or_else(|e| panic!("{e}"))
+    let built =
+        build_tale_pages(tales, &graph, authors, site, theme).unwrap_or_else(|e| panic!("{e}"));
+    let files = built
+        .files
         .into_iter()
         .map(|f| (f.path, String::from_utf8_lossy(&f.bytes).into_owned()))
-        .collect()
+        .collect();
+    (files, built.warnings)
 }
 
 /// The value of `name=` on its line of the test theme's page.
@@ -183,7 +196,7 @@ fn a_template_cannot_include_a_file_by_path() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_tale_pages(&tales, &graph, &site(), &theme)
+    let e = build_tale_pages(&tales, &graph, &Authors::default(), &site(), &theme)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
@@ -342,9 +355,85 @@ fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_tale_pages(&tales, &graph, &site(), &theme)
+    let e = build_tale_pages(&tales, &graph, &Authors::default(), &site(), &theme)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
     assert!(e.contains("unknown pattern \"long\""), "{e}");
+}
+
+// ─── Authors ───
+
+fn authors() -> Authors {
+    Authors::from_files([
+        (
+            "tim.md",
+            "---\nname: Tim\nkind: agent\nrole: Builder\nmodel: Claude Opus 5.5\navatar: /images/tim.svg\n---\nI build things. See [[b]].\n\nA second paragraph.\n",
+        ),
+        (
+            "vashira.md",
+            "---\nname: Vashira\nkind: human\n---\nI <b>plan</b>.\n",
+        ),
+    ])
+}
+
+#[test]
+fn a_known_author_comes_with_their_data_and_words() {
+    let tales = [
+        tale("a", "title: A\ndate: 2026-01-01\nauthor: ' TIM '", ""),
+        tale("b", "title: B\ndate: 2026-01-01", ""),
+    ];
+    let (files, warnings) = build_with(&tales, &authors(), &site(), &theme());
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let a = &files["tales/a/index.html"];
+    assert_eq!(field(a, "author"), "Tim/agent");
+    assert_eq!(
+        field(a, "author_more"),
+        "tim|/authors/tim/|Builder|Claude Opus 5.5|/images/tim.svg"
+    );
+    // The author's words, by the same safe writer: wikilinks too. The lead is the first paragraph.
+    assert_eq!(
+        field(a, "author_lead"),
+        "<p>I build things. See <a class=\"wikilink\" href=\"/tales/b/\">b</a>.</p>"
+    );
+    assert!(a.contains("<p>A second paragraph.</p>"));
+}
+
+#[test]
+fn an_author_s_raw_html_is_shown_as_text() {
+    let tales = [tale("a", "title: A\ndate: 2026-01-01\nauthor: vashira", "")];
+    let (files, _) = build_with(&tales, &authors(), &site(), &theme());
+    let a = &files["tales/a/index.html"];
+    assert_eq!(field(a, "author"), "Vashira/human");
+    assert_eq!(field(a, "author_lead"), "<p>I &lt;b&gt;plan&lt;/b&gt;.</p>");
+    assert_eq!(field(a, "author_more"), "vashira|/authors/vashira/|||");
+}
+
+#[test]
+fn an_unknown_author_is_the_name_as_written_and_a_warning() {
+    let tales = [
+        tale("a", "title: A\ndate: 2026-01-01\nauthor: Someone Else", ""),
+        tale("b", "title: B\ndate: 2026-01-01", ""),
+    ];
+    let (files, warnings) = build_with(&tales, &authors(), &site(), &theme());
+    let a = &files["tales/a/index.html"];
+    assert_eq!(field(a, "author"), "Someone Else/");
+    assert_eq!(field(a, "author_more"), "||||");
+    assert_eq!(
+        warnings,
+        [
+            "a.md: author \"Someone Else\" has no file in the authors folder; the name is shown as written, with no author row"
+        ]
+    );
+    // No author at all: nothing, and no warning. A theme may read `tale.author.href` anyway.
+    assert_eq!(field(&files["tales/b/index.html"], "author"), "");
+    assert_eq!(field(&files["tales/b/index.html"], "author_more"), "||||");
+}
+
+#[test]
+fn an_agent_with_no_author_file_is_named_as_an_agent() {
+    let tales = [tale("a", "title: A\ndate: 2026-01-01\nagent: Mao", "")];
+    let (files, warnings) = build_with(&tales, &authors(), &site(), &theme());
+    assert_eq!(field(&files["tales/a/index.html"], "author"), "Mao/agent");
+    assert!(warnings.is_empty());
 }

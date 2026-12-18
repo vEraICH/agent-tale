@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::Date;
-use minijinja::{AutoEscape, Environment};
+use minijinja::{AutoEscape, Environment, UndefinedBehavior};
 
 /// Something went wrong reading a theme or writing a page.
 #[derive(Debug)]
@@ -118,6 +118,9 @@ impl Theme {
 /// filter.
 fn new_environment() -> Environment<'static> {
     let mut env = Environment::new();
+    // A missing value, or a part of one, is just missing: `tale.author.href` is undefined (and
+    // false) for a tale with no author, rather than an error.
+    env.set_undefined_behavior(UndefinedBehavior::Chainable);
     // Every template escapes as HTML, whatever its name.
     env.set_auto_escape_callback(|_| AutoEscape::Html);
     env.set_formatter(|out, state, value| {
