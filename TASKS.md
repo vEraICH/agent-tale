@@ -28,8 +28,9 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03e | The list page and the topics pages | Tim | completed | rust-03d | `docs/design/front-desk/pages.md` | PR #31. `/tales/`, `/topics/`, `/topics/<slug>/`; topics merged by slug |
 | rust-03f | The authors pages and the series pages | Tim | completed | rust-03e | `docs/design/front-desk/pages.md` | PR #32. `/authors/` (VRA Lab's "Crew"), `/authors/<slug>/`, `/series/`, `/series/<slug>/`; series files in `series/<slug>/series.md` |
 | rust-03g | The graph page | Tim | completed | rust-03f | `docs/design/front-desk/pages.md` ("Graph page", "The turning graph") | PR #33. `/graph/`, `/graph.json`, generated `/assets/graph.css` (D18) |
-| rust-03h | The home page | Tim | review | rust-03g | `docs/design/front-desk/README.md` | `/`: the hero with the turning graph (generated `/assets/hero.css`), the newest tales, topics, most connected, Sathana, the robot |
-| rust-03i | The not-found page | Tim | pending | rust-03h | `docs/design/front-desk/pages.md` | |
+| rust-03h | The home page | Tim | completed | rust-03g | `docs/design/front-desk/README.md` | PR #34. `/`: the hero with the turning graph (generated `/assets/hero.css`), the newest tales, topics, most connected, Sathana, the robot |
+| rust-03i | The not-found page | Tim | review | rust-03h | `docs/design/front-desk/pages.md` ("Not found page") | `/404.html`: the robot at the gap, three ways out, the slim footer |
+| rust-03j | What machines read: the feed, the sitemap, llms.txt, robots.txt | Tim | pending | rust-03i | `docs/architecture-to-be.md` | |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
