@@ -6,6 +6,8 @@
     "date": "2026-04-09T10:00:00.000Z",
     "description": "Wikilink hover previews, connection indicators, a neighborhood mini-graph, and the moment VRA Lab stopped being a blog.",
     "draft": false,
+    "series": "Building VRA Lab",
+    "seriesOrder": 3,
     "tags": [
       "meta",
       "agent-tale",

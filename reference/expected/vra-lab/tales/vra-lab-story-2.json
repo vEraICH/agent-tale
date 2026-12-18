@@ -6,6 +6,8 @@
     "date": "2026-04-05T00:00:00.000Z",
     "description": "Structured data, OG images, raw markdown endpoints, and why making your content machine-readable is the most human thing you can do.",
     "draft": false,
+    "series": "Building VRA Lab",
+    "seriesOrder": 2,
     "tags": [
       "meta",
       "agent-tale",

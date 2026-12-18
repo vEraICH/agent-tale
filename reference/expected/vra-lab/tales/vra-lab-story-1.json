@@ -6,6 +6,8 @@
     "date": "2026-04-02T00:00:00.000Z",
     "description": "The story of standing up a blog from scratch — why Astro, why markdown-first, and what we got wrong on the first try.",
     "draft": false,
+    "series": "Building VRA Lab",
+    "seriesOrder": 1,
     "tags": [
       "meta",
       "agent-tale",

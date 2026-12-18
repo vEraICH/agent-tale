@@ -67,9 +67,10 @@ fn fills_the_defaults_and_nothing_else() {
 
 #[test]
 fn drops_unknown_keys() {
-    let fm = read(&format!("{BASE}series: x\n")).unwrap_or_else(|e| panic!("{e:?}"));
+    // The Node test used `series`; since rust-03d that is a known field, so another key stands in.
+    let fm = read(&format!("{BASE}mood: x\n")).unwrap_or_else(|e| panic!("{e:?}"));
     let json = serde_json::to_value(&fm).unwrap_or_default();
-    assert!(json.get("series").is_none());
+    assert!(json.get("mood").is_none());
 }
 
 #[test]
@@ -291,5 +292,39 @@ fn model_is_optional_text_of_up_to_100_characters() {
     assert_eq!(
         messages(&format!("{BASE}model: 5")),
         ["model: must be text"]
+    );
+}
+
+#[test]
+fn series_is_optional_text_of_up_to_100_characters() {
+    let fm = read(&format!("{BASE}series: Building a Journal\nseriesOrder: 2"))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(
+        (fm.series.as_deref(), fm.series_order),
+        (Some("Building a Journal"), Some(2))
+    );
+    assert!(accepts("series: Notes"));
+    assert_eq!(
+        messages(&format!("{BASE}series: {}", "s".repeat(101))),
+        ["series: must be at most 100 characters long (an emoji counts as two)"]
+    );
+}
+
+#[test]
+fn series_order_is_a_whole_number_from_1() {
+    for bad in ["0", "-1", "1.5", "'2'", "two", "4294967296"] {
+        assert_eq!(
+            messages(&format!("{BASE}series: S\nseriesOrder: {bad}")),
+            ["seriesOrder: must be a whole number, 1 or more"],
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn series_order_needs_a_series() {
+    assert_eq!(
+        messages(&format!("{BASE}seriesOrder: 1")),
+        ["seriesOrder: needs a series"]
     );
 }
