@@ -5,8 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use markdown::ParseOptions;
 use markdown::mdast::Node;
+use markdown::{Constructs, ParseOptions};
 use sha2::{Digest, Sha256};
 
 use crate::frontmatter::{self, Frontmatter, FrontmatterError};
@@ -70,11 +70,25 @@ fn content_hash(raw: &str) -> String {
         .collect()
 }
 
-/// Parse the body as plain CommonMark, as `remark-parse` did, and walk it once: wikilinks from
-/// the text, and the text for the word count.
+/// How every tale's body is read, by the core and by the pages alike: CommonMark with the common
+/// extras of GitHub (tables, footnotes, strikethrough, task lists, bare web addresses as links).
+/// MDX is off, and so is frontmatter: the core splits that off itself. Nothing else in the
+/// workspace builds parse options, so a link on a page is exactly a link in the graph.
+pub fn parse_options() -> ParseOptions {
+    ParseOptions {
+        constructs: Constructs {
+            frontmatter: false,
+            ..Constructs::gfm()
+        },
+        ..ParseOptions::gfm()
+    }
+}
+
+/// Parse the body with [`parse_options`], and walk it once: wikilinks from the text, and the text
+/// for the word count.
 fn read_body(content: &str) -> Option<Body> {
     // `to_mdast` can only fail when MDX is on, and it is off.
-    let tree = markdown::to_mdast(content, &ParseOptions::default()).ok()?;
+    let tree = markdown::to_mdast(content, &parse_options()).ok()?;
     let mut wikilinks = Vec::new();
     let mut text = String::new();
     walk(&tree, &mut wikilinks, &mut text);
@@ -326,6 +340,52 @@ mod tests {
         assert_eq!(words("end of line.  \nNext line"), 5);
         assert_eq!(words("end of line.\\\nNext line"), 5);
         assert_eq!(words("**bold**  \n*em*"), 2);
+    }
+
+    // rust-03a, 1c: the common extras (GFM) are on.
+    #[test]
+    fn table_cells_and_rows_are_separate_blocks() {
+        assert_eq!(words("| one | two |\n|---|---|\n| three | four |"), 4);
+    }
+
+    #[test]
+    fn a_footnote_is_its_own_block_and_its_mark_is_no_word() {
+        assert_eq!(words("Text[^1] more.\n\n[^1]: A note here."), 5);
+    }
+
+    #[test]
+    fn a_task_list_checkbox_is_no_word() {
+        assert_eq!(words("- [ ] one\n- [x] two"), 2);
+    }
+
+    #[test]
+    fn strikethrough_and_bare_web_addresses_still_count() {
+        assert_eq!(words("~~gone~~ word, see www.example.com now"), 5);
+    }
+
+    #[test]
+    fn a_bare_web_address_is_a_link_not_text_so_it_holds_no_wikilink() {
+        assert_eq!(slugs("see https://example.com/[[x]] and [[y]]"), ["y"]);
+    }
+
+    /// Known limit, recorded and not solved: in a table, the `|` of `[[slug|text]]` ends the cell.
+    /// In a body row the link is cut in two (`[[target-a` and `Target]]`) and is no wikilink. In
+    /// the header row the cells then outnumber the delimiter row's, so it is no table at all, just
+    /// a paragraph, and the link survives. Writing `\|` keeps the link in either place.
+    #[test]
+    fn a_wikilink_with_text_inside_a_table_cell() {
+        assert!(slugs("| a | b |\n|---|---|\n| [[target-a|Target]] | d |").is_empty());
+        assert_eq!(
+            slugs("| [[target-a|Target]] | b |\n|---|---|\n| c | d |"),
+            ["target-a"]
+        );
+        let escaped = body("| a | b |\n|---|---|\n| [[target-a\\|Target]] | d |");
+        let links: Vec<_> = escaped
+            .wikilinks
+            .iter()
+            .map(|l| (l.slug.as_str(), l.display_text.as_str()))
+            .collect();
+        assert_eq!(links, [("target-a", "Target")]);
     }
 
     #[test]
