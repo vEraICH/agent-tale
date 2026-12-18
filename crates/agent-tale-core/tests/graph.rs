@@ -420,3 +420,42 @@ fn several_links_to_one_tale_make_one_edge_with_the_first_as_context() {
     // The tale's own record keeps every mention.
     assert_eq!(tales[0].body.as_ref().map(|b| b.wikilinks.len()), Some(6));
 }
+
+// Fix D: a broken link is reported once per tale and missing target.
+
+#[test]
+fn a_broken_link_is_one_error_per_tale_and_missing_target() {
+    let tales = [
+        good("x", "[[gone]] [[gone|again]] [[also-gone]] [[gone#part]]"),
+        good("y", "[[gone]]"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    let broken: Vec<_> = g
+        .errors()
+        .iter()
+        .map(|e| (e.kind, e.slug.as_str(), e.file.as_str(), e.message.as_str()))
+        .collect();
+    assert_eq!(
+        broken,
+        [
+            (
+                ErrorKind::BrokenLink,
+                "x",
+                "x.md",
+                "Broken wikilink: [[gone]] — target does not exist"
+            ),
+            (
+                ErrorKind::BrokenLink,
+                "x",
+                "x.md",
+                "Broken wikilink: [[also-gone]] — target does not exist"
+            ),
+            (
+                ErrorKind::BrokenLink,
+                "y",
+                "y.md",
+                "Broken wikilink: [[gone]] — target does not exist"
+            ),
+        ]
+    );
+}

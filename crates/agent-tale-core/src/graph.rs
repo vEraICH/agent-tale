@@ -13,7 +13,8 @@
 //!   context. A degree counts tales, not links: out-degree is the number of other tales linked
 //!   to (existing or not), in-degree the number of tales linking in. Every link is still in the
 //!   tale's `wikilinks`. (Node made an edge per link and counted each.)
-//! - Each broken link is its own error, even to the same missing tale.
+//! - A broken link is one error per tale and missing target, however often the tale names it.
+//!   (Node reported every link.)
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -111,8 +112,6 @@ impl Graph {
         let mut errors = Vec::new();
         // (source, target) of every edge made.
         let mut pairs: HashSet<(String, String)> = HashSet::new();
-        // (source, target) of every link to another tale, in order: for the broken-link errors.
-        let mut mentions: Vec<(String, String)> = Vec::new();
 
         for tale in tales {
             let error = |kind, message| BuildError {
@@ -174,7 +173,6 @@ impl Graph {
                 }
             }
             for link in links {
-                mentions.push((tale.slug.clone(), link.slug.clone()));
                 if pairs.insert((tale.slug.clone(), link.slug.clone())) {
                     edges.push(GraphEdge {
                         source: tale.slug.clone(),
@@ -191,15 +189,19 @@ impl Graph {
                 nodes[i].in_degree += 1;
             }
         }
-        for (source, target) in &mentions {
-            if !by_slug.contains_key(target) {
+        // One edge per (source, target), so one error per tale and missing target.
+        for edge in &edges {
+            if !by_slug.contains_key(&edge.target) {
                 errors.push(BuildError {
                     file: by_slug
-                        .get(source)
-                        .map_or_else(|| source.clone(), |&i| nodes[i].file_path.clone()),
-                    slug: source.clone(),
+                        .get(&edge.source)
+                        .map_or_else(|| edge.source.clone(), |&i| nodes[i].file_path.clone()),
+                    slug: edge.source.clone(),
                     kind: ErrorKind::BrokenLink,
-                    message: format!("Broken wikilink: [[{target}]] — target does not exist"),
+                    message: format!(
+                        "Broken wikilink: [[{}]] — target does not exist",
+                        edge.target
+                    ),
                 });
             }
         }

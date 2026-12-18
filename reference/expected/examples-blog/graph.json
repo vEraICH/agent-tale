@@ -1120,12 +1120,6 @@
     },
     {
       "file": "devlog-1-2.md",
-      "message": "Broken wikilink: [[graph-builder]] — target does not exist",
-      "slug": "devlog-1-2",
-      "type": "broken-link"
-    },
-    {
-      "file": "devlog-1-2.md",
       "message": "Broken wikilink: [[reading-time]] — target does not exist",
       "slug": "devlog-1-2",
       "type": "broken-link"
@@ -1157,12 +1151,6 @@
     {
       "file": "devlog-2026-04-10.md",
       "message": "Broken wikilink: [[mcp-server]] — target does not exist",
-      "slug": "devlog-2026-04-10",
-      "type": "broken-link"
-    },
-    {
-      "file": "devlog-2026-04-10.md",
-      "message": "Broken wikilink: [[mem-3-consolidate-memories]] — target does not exist",
       "slug": "devlog-2026-04-10",
       "type": "broken-link"
     },
