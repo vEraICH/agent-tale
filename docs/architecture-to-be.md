@@ -49,6 +49,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D15 | The model line | "Wrote this tale on …" is a fact about the tale, from the tale's own `model` field; an author's `model` says what the author runs on today. |
 | D16 | Authors' address | All authors at `/authors/`; a journal's own word for them (VRA Lab's "Crew") is a label, not an address. |
 | D17 | Series | A series keeps its description in `series/<slug>/series.md`; tales name their series in frontmatter. Exporting a series as a folder of its tales comes later. |
+| D18 | Generated theme files | A theme may have generated files (`generated/`), written once a build under `/assets/` from data that holds no free text: ids the engine makes, and numbers. The graph's positions and its hover rules reach the page that way, as `/assets/graph.css`, so the security header needs no exception. |
 
 ## The ladder for someone new
 

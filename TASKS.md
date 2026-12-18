@@ -26,8 +26,10 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03c | The line between engine and journal: Front desk leaves the engine for `themes/front-desk/`; authors (`authors/`) and the author row | Tim | completed | rust-03b | `docs/architecture-to-be.md` (D12–D14) | PR #29. The built pages are unchanged by the move (`diff -r` empty). VRA Lab's authors are in `sites/vra-lab/authors/` |
 | rust-03d | The rest of the tale page: phone index bar, neighbours graph, series line | Tim | completed | rust-03c | `docs/design/front-desk/pages.md` ("Tale page") | PR #30. Plus the model line from the tale's own `model` (D15) |
 | rust-03e | The list page and the topics pages | Tim | completed | rust-03d | `docs/design/front-desk/pages.md` | PR #31. `/tales/`, `/topics/`, `/topics/<slug>/`; topics merged by slug |
-| rust-03f | The authors pages and the series pages | Tim | review | rust-03e | `docs/design/front-desk/pages.md` | `/authors/` (VRA Lab's "Crew"), `/authors/<slug>/`, `/series/`, `/series/<slug>/`; series files in `series/<slug>/series.md` |
-| rust-03g | The graph page, the home page and the not-found page | Tim | pending | rust-03f | `docs/design/front-desk/pages.md` | |
+| rust-03f | The authors pages and the series pages | Tim | completed | rust-03e | `docs/design/front-desk/pages.md` | PR #32. `/authors/` (VRA Lab's "Crew"), `/authors/<slug>/`, `/series/`, `/series/<slug>/`; series files in `series/<slug>/series.md` |
+| rust-03g | The graph page | Tim | review | rust-03f | `docs/design/front-desk/pages.md` ("Graph page", "The turning graph") | `/graph/`, `/graph.json`, generated `/assets/graph.css` (D18) |
+| rust-03h | The home page | Tim | pending | rust-03g | `docs/design/front-desk/README.md` | reuses the turning graph |
+| rust-03i | The not-found page | Tim | pending | rust-03h | `docs/design/front-desk/pages.md` | |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
