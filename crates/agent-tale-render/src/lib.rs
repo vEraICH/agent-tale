@@ -1,7 +1,9 @@
-//! The Agent-Tale renderer: the body of a tale as HTML.
+//! The Agent-Tale renderer: the body of a tale as HTML, and the pages, written with a theme.
 //!
 //! It writes HTML from the tree the core already read ([`Body::tree`]), so a page shows exactly
-//! the wikilinks the graph has. It returns strings: no templates, no files.
+//! the wikilinks the graph has. Pages are written with a [`Theme`] read from a folder: the engine
+//! gives each template data, and the theme gives every word. The engine holds no theme, and no
+//! journal's name, words or pictures. It returns files as bytes; the caller writes them.
 //!
 //! What it adds to plain markdown HTML (all off in [`Options::plain`]):
 //!
@@ -33,22 +35,20 @@
 
 #![forbid(unsafe_code)]
 
-mod assets;
 mod html;
 mod id;
 mod pages;
 mod readout;
 mod site;
-mod templates;
+mod theme;
 
 use agent_tale_core::Body;
 
-pub use assets::ASSETS;
 pub use id::heading_id;
-pub use pages::{OutputFile, build_tale_pages, tale_href, topic_href};
-pub use readout::{Readout, day_month_year};
+pub use pages::{Built, OutputFile, author_href, build_tale_pages, tale_href, topic_href};
+pub use readout::Readout;
 pub use site::{Link, LinkGroup, Site};
-pub use templates::{Error, Templates};
+pub use theme::{Error, Theme, format_date};
 
 /// How to write the HTML.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

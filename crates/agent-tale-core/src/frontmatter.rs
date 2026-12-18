@@ -199,13 +199,13 @@ fn epoch() -> Date {
 
 /// Runs the rules and collects what broke. A field that breaks one gets a stand-in value, which
 /// is thrown away with the rest when there is any issue.
-struct Check<'a> {
-    data: &'a YamlOwned,
-    issues: Vec<Issue>,
+pub(crate) struct Check<'a> {
+    pub(crate) data: &'a YamlOwned,
+    pub(crate) issues: Vec<Issue>,
 }
 
 impl Check<'_> {
-    fn get(&self, key: &str) -> Option<&YamlOwned> {
+    pub(crate) fn get(&self, key: &str) -> Option<&YamlOwned> {
         self.data.as_mapping_get(key)
     }
 
@@ -216,16 +216,20 @@ impl Check<'_> {
         });
     }
 
-    fn refuse_key(&mut self, key: &str, message: &str) {
+    pub(crate) fn refuse_key(&mut self, key: &str, message: &str) {
         self.refuse(vec![PathSegment::Key(key.to_owned())], message);
     }
 
     /// A field that may be left out. Present, it must pass `rule`; even `key:` with no value.
-    fn optional<T>(&mut self, rule: impl FnOnce(&mut Self, &str) -> T, key: &str) -> Option<T> {
+    pub(crate) fn optional<T>(
+        &mut self,
+        rule: impl FnOnce(&mut Self, &str) -> T,
+        key: &str,
+    ) -> Option<T> {
         self.get(key).is_some().then(|| rule(self, key))
     }
 
-    fn required_text(&mut self, key: &str, max: usize) -> String {
+    pub(crate) fn required_text(&mut self, key: &str, max: usize) -> String {
         if self.get(key).is_none() {
             self.refuse_key(key, "is required");
             return String::new();
@@ -233,7 +237,7 @@ impl Check<'_> {
         self.text(key, max)
     }
 
-    fn text(&mut self, key: &str, max: usize) -> String {
+    pub(crate) fn text(&mut self, key: &str, max: usize) -> String {
         let value = self.any_text(key);
         if utf16_len(&value) > max {
             self.refuse_key(
@@ -244,7 +248,7 @@ impl Check<'_> {
         value
     }
 
-    fn any_text(&mut self, key: &str) -> String {
+    pub(crate) fn any_text(&mut self, key: &str) -> String {
         match self.get(key).and_then(YamlOwned::as_str) {
             Some(s) => s.to_owned(),
             None => {

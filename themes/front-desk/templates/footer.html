@@ -1,6 +1,6 @@
-<footer class="site-footer site-footer--{{ footer_variant }}">
+{% set variant = footer_variant or "full" %}<footer class="site-footer site-footer--{{ variant }}">
 <div class="shell foot">
-{% if footer_variant == "full" %}<svg class="foot-wave" aria-hidden="true" focusable="false" width="100%" height="12">
+{% if variant == "full" %}<svg class="foot-wave" aria-hidden="true" focusable="false" width="100%" height="12">
 <defs><pattern id="foot-wave" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round"/></pattern></defs>
 <rect width="100%" height="12" fill="url(#foot-wave)"/>
 </svg>
@@ -8,8 +8,11 @@
 <section class="readout" aria-labelledby="readout-title">
 <h2 id="readout-title" class="label">Lab readout</h2>
 <dl>
-{% for row in readout %}<dt>{{ row.name }}</dt><dd>{{ row.value }}</dd>
-{% endfor %}</dl>
+{% if readout.build %}<dt>Build</dt><dd>{{ readout.build }}</dd>
+{% endif %}<dt>Tales</dt><dd>{{ readout.tales }}</dd>
+<dt>Links between them</dt><dd>{{ readout.links }}</dd>
+{% if readout.last_tale %}<dt>Last tale</dt><dd>{{ readout.last_tale | date("day") }}</dd>
+{% endif %}</dl>
 <p class="readout-note">Counted when the site was last built.</p>
 </section>
 {% for group in site.groups %}<nav class="foot-col" aria-label="{{ group.label }}">

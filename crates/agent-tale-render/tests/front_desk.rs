@@ -1,16 +1,23 @@
-//! The tale pages, built from the real tales (rust-03b).
+//! Front desk, VRA Lab's theme, with VRA Lab's tales: the checks the approved design needs.
+//!
+//! **This file leaves with the theme.** Front desk belongs to VRA Lab, not to the engine; when
+//! the theme moves to VRA Lab's own repo, these tests go with it. The engine's own page tests
+//! are in `theme.rs`, with a test theme.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Graph, Tale, parse_tale, read_tales};
-use agent_tale_render::{Link, LinkGroup, Site, Templates, build_tale_pages};
+use agent_tale_core::{Authors, Graph, Tale, parse_tale, read_authors, read_tales};
+use agent_tale_render::{Link, LinkGroup, Site, Theme, build_tale_pages};
 
 const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn front_desk() -> Theme {
+    Theme::load(&repo_root().join("themes/front-desk")).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn site(build: Option<&str>) -> Site {
@@ -28,15 +35,20 @@ fn site(build: Option<&str>) -> Site {
         }],
         licence: "Tales © 2026 their authors, CC BY 4.0 · Code MIT".into(),
         build: build.map(str::to_owned),
-        sathana: "#sathana".into(),
+        extra: [("sathana".to_owned(), "#sathana".to_owned())].into(),
     }
 }
 
 /// Built files by path, as text where they are text.
-fn build(tales: &[Tale], site: &Site, templates: &Templates) -> BTreeMap<String, Vec<u8>> {
+fn vra_lab_authors() -> Authors {
+    read_authors(&repo_root().join("sites/vra-lab/authors")).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
     let graph = Graph::from_tales(tales, "posts");
-    build_tale_pages(tales, &graph, site, templates)
+    build_tale_pages(tales, &graph, &vra_lab_authors(), site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
+        .files
         .into_iter()
         .map(|f| (f.path, f.bytes))
         .collect()
@@ -83,7 +95,7 @@ fn is_other_site(address: &str) -> bool {
 fn every_live_and_example_tale_renders_with_one_h1_a_title_the_csp_and_lang() {
     for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
         let tales = corpus(dir);
-        let files = build(&tales, &site(None), &Templates::built_in());
+        let files = build(&tales, &site(None));
         let pages = pages(&files);
         assert_eq!(pages.len(), tales.len(), "{dir}: one page per tale");
         for (path, html) in pages {
@@ -98,7 +110,7 @@ fn every_live_and_example_tale_renders_with_one_h1_a_title_the_csp_and_lang() {
 #[test]
 fn every_tale_has_its_markdown_copy_as_written() {
     let tales = corpus("sites/vra-lab/content/posts");
-    let files = build(&tales, &site(None), &Templates::built_in());
+    let files = build(&tales, &site(None));
     for tale in &tales {
         let copy = &files[&format!("tales/{}.md", tale.slug)];
         assert_eq!(copy, tale.raw.as_bytes(), "{}", tale.slug);
@@ -126,7 +138,7 @@ fn no_page_loads_anything_from_another_site_but_what_the_author_wrote() {
     for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
         let tales = corpus(dir);
         let settings = site(None);
-        let files = build(&tales, &settings, &Templates::built_in());
+        let files = build(&tales, &settings);
         let from_settings: Vec<&str> = settings
             .footer_groups
             .iter()
@@ -171,7 +183,7 @@ fn no_page_loads_anything_from_another_site_but_what_the_author_wrote() {
 #[test]
 fn no_inline_script_no_style_element_no_style_attribute() {
     for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
-        let files = build(&corpus(dir), &site(None), &Templates::built_in());
+        let files = build(&corpus(dir), &site(None));
         for (path, html) in pages(&files) {
             for script in html.match_indices("<script").map(|(at, _)| &html[at..]) {
                 let tag = &script[..script.find('>').unwrap_or(script.len())];
@@ -204,11 +216,7 @@ fn readout_of(html: &str) -> Vec<(String, String)> {
 
 #[test]
 fn the_readout_for_the_live_tales_is_10_tales_and_7_links() {
-    let files = build(
-        &corpus("sites/vra-lab/content/posts"),
-        &site(None),
-        &Templates::built_in(),
-    );
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
     let html = String::from_utf8_lossy(&files["tales/welcome/index.html"]).into_owned();
     assert_eq!(
         readout_of(&html),
@@ -223,35 +231,15 @@ fn the_readout_for_the_live_tales_is_10_tales_and_7_links() {
 #[test]
 fn the_build_label_is_a_setting_and_its_line_is_left_out_without_it() {
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "Text.")];
-    let with = build(&tales, &site(Some("20261218.1")), &Templates::built_in());
+    let with = build(&tales, &site(Some("20261218.1")));
     let html = String::from_utf8_lossy(&with["tales/a/index.html"]).into_owned();
     assert_eq!(readout_of(&html)[0], ("Build".into(), "20261218.1".into()));
-    let without = build(&tales, &site(None), &Templates::built_in());
+    let without = build(&tales, &site(None));
     let html = String::from_utf8_lossy(&without["tales/a/index.html"]).into_owned();
     assert_eq!(readout_of(&html)[0].0, "Tales");
 }
 
-// ─── Drafts, the index, the byline ───
-
-#[test]
-fn a_draft_gets_no_page_and_is_not_counted() {
-    let tales = [
-        tale("shown", "title: Shown\ndate: 2026-01-01", "See [[hidden]]."),
-        tale(
-            "hidden",
-            "title: Hidden\ndate: 2026-01-02\ndraft: true",
-            "See [[shown]].",
-        ),
-    ];
-    let files = build(&tales, &site(None), &Templates::built_in());
-    assert!(!files.contains_key("tales/hidden/index.html"));
-    assert!(!files.contains_key("tales/hidden.md"));
-    let html = String::from_utf8_lossy(&files["tales/shown/index.html"]).into_owned();
-    // A link to a draft leads nowhere: it is shown as a broken wikilink.
-    assert!(html.contains("<span class=\"wikilink wikilink-broken\">hidden</span>"));
-    assert!(!html.contains("Linked from"));
-    assert_eq!(readout_of(&html)[0], ("Tales".into(), "1".into()));
-}
+// ─── The index, the meta line ───
 
 #[test]
 fn the_index_appears_from_three_sections() {
@@ -265,7 +253,7 @@ fn the_index_appears_from_three_sections() {
         "title: Three\ndate: 2026-01-01",
         "## One\n\n## Two\n\n## Two",
     );
-    let files = build(&[two, three], &site(None), &Templates::built_in());
+    let files = build(&[two, three], &site(None));
     let two = String::from_utf8_lossy(&files["tales/two/index.html"]).into_owned();
     assert!(!two.contains("In this tale"));
     let three = String::from_utf8_lossy(&files["tales/three/index.html"]).into_owned();
@@ -276,7 +264,7 @@ fn the_index_appears_from_three_sections() {
 }
 
 #[test]
-fn the_meta_line_names_only_who_the_frontmatter_names() {
+fn the_meta_line_names_who_wrote_it_and_links_a_known_author_to_the_row() {
     let tales = [
         tale(
             "by-agent",
@@ -288,68 +276,110 @@ fn the_meta_line_names_only_who_the_frontmatter_names() {
             "title: B\ndate: 2026-04-04\nauthor: vashira",
             "Words.",
         ),
-        tale("by-nobody", "title: C\ndate: 2026-04-04", "Words."),
+        tale(
+            "by-unknown",
+            "title: C\ndate: 2026-04-04\nauthor: someone",
+            "Words.",
+        ),
+        tale("by-nobody", "title: D\ndate: 2026-04-04", "Words."),
     ];
-    let files = build(&tales, &site(None), &Templates::built_in());
+    let files = build(&tales, &site(None));
+    let page = |slug: &str| {
+        String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned()
+    };
     let meta = |slug: &str| {
-        let html =
-            String::from_utf8_lossy(&files[&format!("tales/{slug}/index.html")]).into_owned();
+        let html = page(slug);
         let at = html.find("<p class=\"tmeta\">").unwrap_or(0);
         let line = &html[at..];
         line[..line.find("</p>").unwrap_or(0)].to_owned()
     };
+    let date = "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time>";
     assert_eq!(
         meta("by-agent"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · <span class=\"who\">Tim</span>, agent · 1 min read"
+        format!("{date} · <span class=\"who\">Tim</span>, agent · 1 min read")
     );
     assert_eq!(
         meta("by-author"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · <span class=\"who\">vashira</span> · 1 min read"
+        format!(
+            "{date} · <a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Vashira Ravipanich</span></a>, human · 1 min read"
+        )
     );
     assert_eq!(
-        meta("by-nobody"),
-        "<p class=\"tmeta\"><time datetime=\"2026-04-04T00:00:00.000Z\">4 Apr 2026</time> · 1 min read"
+        meta("by-unknown"),
+        format!("{date} · <span class=\"who\">someone</span> · 1 min read")
     );
+    assert_eq!(meta("by-nobody"), format!("{date} · 1 min read"));
+    // The row only for a known author.
+    assert!(page("by-author").contains("<section class=\"author-row\" id=\"author\""));
+    for slug in ["by-agent", "by-unknown", "by-nobody"] {
+        assert!(!page(slug).contains("author-row"), "{slug}");
+    }
+}
+
+// ─── VRA Lab's authors ───
+
+#[test]
+fn vra_lab_s_four_authors_read_without_a_problem() {
+    let authors = vra_lab_authors();
+    let problems: Vec<_> = authors.problems().iter().map(|p| p.describe()).collect();
+    assert!(problems.is_empty(), "{problems:?}");
+    let names: Vec<_> = authors
+        .all()
+        .iter()
+        .map(|a| (a.slug.as_str(), a.kind.as_str(), a.model.as_deref()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("mao", "agent", None),
+            ("merlin", "agent", Some("Claude Fable 5.2")),
+            ("tim", "agent", Some("Claude Opus 5.5")),
+            ("vashira", "human", None),
+        ]
+    );
+    for author in authors.all() {
+        let avatar = author.avatar.as_deref().unwrap_or("");
+        assert!(
+            repo_root()
+                .join("sites/vra-lab/public")
+                .join(avatar.trim_start_matches('/'))
+                .is_file(),
+            "{}: {avatar}",
+            author.slug
+        );
+    }
 }
 
 #[test]
-fn values_are_escaped_and_only_the_body_is_trusted() {
-    let tales = [tale(
-        "x",
-        "title: '<script>alert(1)</script> & \"q\"'\ndate: 2026-01-01\ntags: ['<b>']",
-        "<i>raw</i>",
-    )];
-    let files = build(&tales, &site(None), &Templates::built_in());
-    let html = String::from_utf8_lossy(&files["tales/x/index.html"]).into_owned();
-    assert!(html.contains(
-        "<h1 class=\"th1\">&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;q&quot;</h1>"
-    ));
-    assert!(html.contains("&lt;b&gt;"));
-    assert!(!html.contains("<i>raw</i>"));
-}
-
-// ─── A journal's own templates ───
-
-#[test]
-fn a_template_in_the_override_folder_replaces_the_built_in_one() {
-    let dir = std::env::temp_dir().join(format!("agent-tale-templates-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
-    fs::write(
-        dir.join("footer.html"),
-        "<footer class=\"mine\">{{ site.licence }}</footer>\n",
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
-    let templates = Templates::with_overrides(&dir);
-    fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
-    let templates = templates.unwrap_or_else(|e| panic!("{e}"));
-
-    let tales = [tale("a", "title: A\ndate: 2026-01-01", "Text.")];
-    let files = build(&tales, &site(None), &templates);
-    let html = String::from_utf8_lossy(&files["tales/a/index.html"]).into_owned();
-    assert!(html.contains(
-        "<footer class=\"mine\">Tales © 2026 their authors, CC BY 4.0 · Code MIT</footer>"
-    ));
-    assert!(!html.contains("Lab readout"));
-    // The other templates are still the built-in ones.
-    assert!(html.contains("<header class=\"site-header\">"));
+fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let files = build(&tales, &site(None));
+    let mut with_row = Vec::new();
+    for tale in &tales {
+        let html = String::from_utf8_lossy(&files[&format!("tales/{}/index.html", tale.slug)])
+            .into_owned();
+        if html.contains("<section class=\"author-row\"") {
+            with_row.push(tale.slug.as_str());
+            assert!(html.contains("<a class=\"tale-link\" href=\"#author\"><span class=\"who tt\">Tim</span></a>, agent · "));
+            assert!(html.contains("<img class=\"author-avatar\" src=\"/images/tim-avatar.svg\""));
+            assert!(html.contains("<span>Wrote this tale on Claude Opus 5.5.</span>"));
+            assert!(
+                html.contains("<a class=\"tale-link\" href=\"/authors/tim/\">More by Tim<span")
+            );
+            assert!(html.contains("I build, document, and think in public."));
+        } else {
+            assert!(!html.contains("href=\"#author\""), "{}", tale.slug);
+        }
+    }
+    assert_eq!(
+        with_row,
+        [
+            "building-a-bounce",
+            "devlog-equal-footing",
+            "vra-lab-story-1",
+            "vra-lab-story-2",
+            "vra-lab-story-3",
+            "why-we-built-our-own-analytics",
+        ]
+    );
 }

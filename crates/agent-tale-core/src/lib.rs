@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+mod author;
 mod date;
 mod frontmatter;
 mod graph;
@@ -24,6 +25,9 @@ mod tale;
 mod traverse;
 mod wikilinks;
 
+pub use author::{
+    Author, AuthorError, AuthorKind, AuthorProblem, Authors, parse_author, read_authors,
+};
 pub use date::Date;
 pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};

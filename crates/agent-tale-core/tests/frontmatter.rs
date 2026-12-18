@@ -233,7 +233,7 @@ fn text_lengths_count_utf16_units() {
 #[test]
 fn canonical_accepts_urls_as_written() {
     for canonical in [
-        "https://vra-lab.tech/posts/a",
+        "https://example.com/posts/a",
         "http:example.com",
         "mailto:a@b.c",
         " https://a.b ",
@@ -248,7 +248,7 @@ fn canonical_accepts_urls_as_written() {
 fn canonical_refuses_what_is_not_a_url() {
     for canonical in [
         "''",
-        "vra-lab.tech",
+        "example.com",
         "/posts/a",
         "'https://'",
         "\"\\u00a0https://a.b\"",

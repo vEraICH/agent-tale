@@ -22,13 +22,15 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-02 | Core in Rust: frontmatter, wikilinks, reading time, graph | Tim | completed | rust-01 | `docs/architecture-to-be.md` | PR #24. `crates/agent-tale-core`. All 75 reference files match, with only the three allowed differences. Oddities kept; fixing them is rust-02b |
 | rust-02b | Fix the approved oddities (2–6, 9, 10) in the Rust core; Rust gets its own expected files, `reference/expected/` | Tim | completed | rust-02 | `reference/README.md` | PR #25. One commit per fix, each with its regenerated expected files. Oddity 7 kept on purpose |
 | rust-03a | A tale's body as HTML: `crates/agent-tale-render` | Tim | completed | rust-02b | `docs/architecture-to-be.md` ("Building blocks") | PR #26. Plain mode matches the `markdown` crate's own HTML byte for byte on every tale and snippet. No templates, no CSS |
-| rust-03b | Templates, styles and the tale page | Tim | review | rust-03a | `docs/design/front-desk/pages.md` | The shell (ported from PR #21) and the tale page, with `minijinja`. Preview: `cargo run -p agent-tale-render --example preview` |
-| rust-03c | The rest of the tale page: author row, phone index bar, neighbours graph, series line | Tim | pending | rust-03b | `docs/design/front-desk/pages.md` ("Tale page") | |
+| rust-03b | Templates, styles and the tale page | Tim | completed | rust-03a | `docs/design/front-desk/pages.md` | PR #27. The shell (ported from PR #21) and the tale page, with `minijinja`. Preview: `cargo run -p agent-tale-render --example preview` |
+| rust-03c | The line between engine and journal: Front desk leaves the engine for `themes/front-desk/`; authors (`authors/`) and the author row | Tim | review | rust-03b | `docs/architecture-to-be.md` (D12–D14) | The built pages are unchanged by the move (`diff -r` empty). VRA Lab's authors are in `sites/vra-lab/authors/` |
+| rust-03d | The rest of the tale page: phone index bar, neighbours graph, series line | Tim | pending | rust-03c | `docs/design/front-desk/pages.md` ("Tale page") | |
 | rust-04 | The commands: `new`, `dev`, `build` | Tim | pending | rust-03b | — | |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04 | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
 | rust-07 | The remote door, `agent-tale-mcp` | Tim | pending | rust-06 | — | |
 | rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |
+| rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | |
 
 ## Goal: relaunch VRA Lab
 

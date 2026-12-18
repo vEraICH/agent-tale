@@ -43,6 +43,9 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D9 | Publishing for a casual user | Two ways at the relaunch: drag the built folder onto a host's drop page, or start from a template repo that builds and publishes itself. A `publish` command is held until people ask for it. |
 | D10 | Tools for people who write | The command line and prompts on the door for the relaunch. An editor inside the chat comes with the remote door. A web page to write on is parked. |
 | D11 | Who does what | Merlin researches and writes each task. Tim builds. Vashira decides and merges. |
+| D12 | The line | The engine holds no journal's name, words or pictures. Front desk is VRA Lab's theme and the only theme for now; it lives in `themes/front-desk/` until VRA Lab has its own repo. A plain default theme for Agent-Tale comes after the relaunch. |
+| D13 | Authors | An `authors/` folder, one file per author, `kind: human` or `agent`. |
+| D14 | Addresses | A tale is at `/tales/<slug>/`; an author at `/authors/<slug>/`. |
 
 ## The ladder for someone new
 
