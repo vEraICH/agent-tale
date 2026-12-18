@@ -7,7 +7,7 @@
 <div class="tmain">
 <header class="thead">
 {% set topics = tale.tags[:3] %}{% if topics %}<nav class="topics" aria-label="Topics">{% for topic in topics %}<a href="{{ topic.href }}">{{ topic.label }}</a>{% if not loop.last %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% endfor %}</nav>
-{% endif %}<h1 class="th1">{{ tale.title }}</h1>
+{% endif %}<h1 class="th1">{{ tale.title }}{% if tale.draft %} <span class="sp sp-h1">Draft</span>{% endif %}</h1>
 {% if tale.description %}<p class="tdesc">{{ tale.description }}</p>
 {% endif %}<div class="tmeta-block">
 <p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · {% if tale.author.href %}<a class="tale-link" href="#author"><span class="who tt">{{ tale.author.name }}</span></a>{% else %}<span class="who">{{ tale.author.name }}</span>{% endif %}{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %} · {{ tale.minutes }} min read</p>

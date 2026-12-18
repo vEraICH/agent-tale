@@ -122,6 +122,9 @@ pub struct Journal<'a> {
     /// the engine would write at the same path is left out, and the build says so: the journal's
     /// own file wins. Pages are not covered.
     pub public: &'a [String],
+    /// Show draft tales as if published, each marked `draft` in its data (`agent-tale dev`). A
+    /// build for the public never does.
+    pub drafts: bool,
 }
 
 pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built, Error> {
@@ -131,7 +134,29 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         authors,
         series: series_files,
         public,
+        drafts: show_drafts,
     } = journal;
+    // With drafts shown, each draft is read as published, and remembered as a draft.
+    let mut drafts: BTreeSet<String> = BTreeSet::new();
+    let shown: Vec<Tale>;
+    let tales: &[Tale] = if show_drafts {
+        shown = tales
+            .iter()
+            .map(|t| {
+                let mut t = t.clone();
+                if let Ok(fm) = &mut t.frontmatter
+                    && fm.draft
+                {
+                    fm.draft = false;
+                    drafts.insert(t.slug.clone());
+                }
+                t
+            })
+            .collect();
+        &shown
+    } else {
+        tales
+    };
     let has_url = !site.url.trim().is_empty();
     let published = published(tales, graph);
     let readout = readout_value(site, &count(&published, graph));
@@ -139,6 +164,7 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
     let series = SeriesSet::collect(tales, graph);
     let topics = TopicSet::collect(tales, graph);
     let ctx = Context {
+        drafts: &drafts,
         has_url,
         feed: has_url || public.iter().any(|p| p == machine::FEED_PATH),
         published: &published,
@@ -395,6 +421,8 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
 
 /// What every page of one build shares.
 struct Context<'a> {
+    /// The tales shown although they are drafts (only when drafts are shown).
+    drafts: &'a BTreeSet<String>,
     /// Whether the site's address is set: absolute addresses need it.
     has_url: bool,
     /// Whether there is a feed to point to.
@@ -574,6 +602,7 @@ fn summary(p: &Published, ctx: &Context) -> Value {
         words => words,
         author => author_value(p.fm, ctx),
         series => series_short(slug, ctx),
+        draft => ctx.drafts.contains(slug),
     }
 }
 

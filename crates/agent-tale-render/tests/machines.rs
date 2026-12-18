@@ -74,6 +74,7 @@ fn build_with(
         authors: &Authors::default(),
         series: &SeriesFiles::default(),
         public,
+        drafts: false,
     };
     let built = build_pages(journal, site, &theme()).unwrap_or_else(|e| panic!("{e}"));
     let files = built

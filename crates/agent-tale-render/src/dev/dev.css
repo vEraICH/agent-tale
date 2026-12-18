@@ -1,0 +1,27 @@
+/* agent-tale dev's own: the problems panel, and the page shown before a first good build. */
+.agent-tale-dev-problems {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2147483647;
+  max-height: 40vh;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 3px solid #e5484d;
+  background: #1c1012;
+  color: #fbeaea;
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.agent-tale-dev-problems pre,
+.agent-tale-dev-page pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+}
+.agent-tale-dev-page {
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 0 20px;
+  font: 16px/1.5 system-ui, sans-serif;
+}

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use agent_tale_render::dev::{self, Dev, Event, StartError};
 use agent_tale_render::journal::{self, Failure, Options, Problem, Summary};
 
 const HELP: &str = "agent-tale: build a journal into a website, or check it.
@@ -17,16 +18,20 @@ const HELP: &str = "agent-tale: build a journal into a website, or check it.
 Usage:
   agent-tale build [journal folder] [--theme <folder>] [--out <folder>] [--strict]
   agent-tale check [journal folder] [--theme <folder>] [--strict]
+  agent-tale dev   [journal folder] [--theme <folder>] [--port <number>]
   agent-tale --help | --version
 
 Commands:
   build    Check the journal, then write its site (into _site/, unless --out says where).
   check    Check the journal and report its problems. Writes nothing.
+  dev      Show the journal on this machine, drafts included, at http://127.0.0.1:4321/,
+           and refresh it when a file changes. Writes nothing. Ctrl-C stops it.
 
 Options:
   --theme <folder>   Use this theme instead of the journal's own (theme/).
   --out <folder>     Write the site into this folder instead of _site/ (build only).
-  --strict           Treat every warning as an error, for CI.
+  --strict           Treat every warning as an error, for CI (build and check).
+  --port <number>    The port dev listens on, on this machine only (4321 unless given).
   --help             Show this help.
   --version          Show the version.
 
@@ -38,6 +43,7 @@ Exit codes: 0 done, 1 the journal has problems, 2 the command was used wrongly.
 enum Command {
     Build,
     Check,
+    Dev,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -45,6 +51,7 @@ enum Parsed {
     Help,
     Version,
     Run(Command, PathBuf, Options),
+    Dev(PathBuf, Options, u16),
 }
 
 /// Read the arguments, by hand. `Err` is what was used wrongly, in one line.
@@ -55,6 +62,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     let command = match first.as_str() {
         "build" => Command::Build,
         "check" => Command::Check,
+        "dev" => Command::Dev,
         "--help" | "-h" | "help" => return Ok(Parsed::Help),
         "--version" | "-V" => return Ok(Parsed::Version),
         other if other.starts_with('-') => return Err(format!("unknown option {other}")),
@@ -62,6 +70,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     };
     let mut folder: Option<PathBuf> = None;
     let mut options = Options::default();
+    let mut port = dev::DEFAULT_PORT;
     let mut rest = args[1..].iter();
     while let Some(arg) = rest.next() {
         let (name, inline) = match arg.split_once('=') {
@@ -79,8 +88,18 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
             "--help" | "-h" => return Ok(Parsed::Help),
             "--theme" => options.theme = Some(value("--theme")?),
             "--out" if command == Command::Build => options.out = Some(value("--out")?),
-            "--out" => return Err("--out is for build only: check writes nothing".to_owned()),
-            "--strict" if inline.is_none() => options.strict = true,
+            "--out" => return Err("--out is for build only".to_owned()),
+            "--strict" if inline.is_none() && command != Command::Dev => options.strict = true,
+            "--port" if command == Command::Dev => {
+                let v = inline
+                    .clone()
+                    .or_else(|| rest.next().cloned())
+                    .unwrap_or_default();
+                port =
+                    v.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| {
+                        format!("--port needs a number from 1 to 65535, not {v:?}")
+                    })?;
+            }
             other if other.starts_with('-') => return Err(format!("unknown option {arg}")),
             _ if folder.is_some() => {
                 return Err(format!("more than one journal folder given ({arg})"));
@@ -88,11 +107,11 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
             _ => folder = Some(PathBuf::from(arg)),
         }
     }
-    Ok(Parsed::Run(
-        command,
-        folder.unwrap_or_else(|| PathBuf::from(".")),
-        options,
-    ))
+    let folder = folder.unwrap_or_else(|| PathBuf::from("."));
+    Ok(match command {
+        Command::Dev => Parsed::Dev(folder, options, port),
+        _ => Parsed::Run(command, folder, options),
+    })
 }
 
 /// How messages look: with colour only when standard error is a terminal and `NO_COLOR` is not
@@ -145,6 +164,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Parsed::Run(command, folder, options)) => (command, folder, options),
+        Ok(Parsed::Dev(folder, options, port)) => return run_dev(&folder, options, port),
         Err(wrong) => {
             eprintln!("agent-tale: {wrong} (see agent-tale --help)");
             return ExitCode::from(2);
@@ -154,7 +174,7 @@ fn main() -> ExitCode {
     // The clock's one use: saying how long the build took. Nothing from it goes into a file.
     let started = Instant::now();
     let result = match command {
-        Command::Build => journal::build(&folder, &options),
+        Command::Build | Command::Dev => journal::build(&folder, &options),
         Command::Check => journal::check(&folder, &options),
     };
     match result {
@@ -176,8 +196,8 @@ fn main() -> ExitCode {
                 plural(report.warnings.len(), "warning", "warnings")
             );
             match command {
-                Command::Build => eprintln!("The build stopped: {counts}. Nothing was written."),
                 Command::Check => eprintln!("The check found {counts}."),
+                _ => eprintln!("The build stopped: {counts}. Nothing was written."),
             }
             ExitCode::from(1)
         }
@@ -192,13 +212,92 @@ fn done(command: Command, s: &Summary, started: Instant) {
     let tales = plural(s.tales, "tale", "tales");
     let pages = plural(s.pages, "page", "pages");
     match command {
-        Command::Build => eprintln!(
+        Command::Check => eprintln!("Checked {tales} and {pages}: {warnings}."),
+        _ => eprintln!(
             "Built {tales} into {pages} ({}) in {}, with {warnings}, in {:.2} s.",
             plural(s.files, "file", "files"),
             s.out.display(),
             started.elapsed().as_secs_f64()
         ),
-        Command::Check => eprintln!("Checked {tales} and {pages}: {warnings}."),
+    }
+}
+
+/// `agent-tale dev`: start, say where, then one line per rebuild until Ctrl-C.
+fn run_dev(folder: &std::path::Path, options: Options, port: u16) -> ExitCode {
+    let out = Out::new();
+    let on_event = move |event: Event| match event {
+        Event::Built {
+            number,
+            summary,
+            changed,
+            took,
+        } => {
+            let warnings = match summary.warnings.len() {
+                0 => "no warnings".to_owned(),
+                n => plural(n, "warning", "warnings"),
+            };
+            match changed {
+                None => {
+                    out.problems("warning", &summary.warnings);
+                    eprintln!(
+                        "Built {} into {}, drafts included (build {number}), with {warnings}, in {:.2} s.",
+                        plural(summary.tales, "tale", "tales"),
+                        plural(summary.pages, "page", "pages"),
+                        took.as_secs_f64()
+                    );
+                }
+                Some(changed) => eprintln!(
+                    "{changed} changed: rebuilt (build {number}) in {:.2} s, with {warnings}.",
+                    took.as_secs_f64()
+                ),
+            }
+        }
+        Event::Failed {
+            report,
+            changed,
+            took: _,
+            serving,
+        } => {
+            out.problems("error", &report.errors);
+            let count = plural(report.errors.len(), "error", "errors");
+            let still = match serving {
+                Some(n) => format!("still showing build {n}"),
+                None => "showing the problems until they are fixed".to_owned(),
+            };
+            match changed {
+                Some(changed) => eprintln!("{changed} changed: the journal has {count}; {still}."),
+                None => eprintln!("The journal has {count}; {still}."),
+            }
+        }
+    };
+    let dev = match Dev::start(folder, options, port, on_event) {
+        Ok(dev) => dev,
+        Err(StartError::NotAJournal(why)) => {
+            eprintln!("agent-tale: {why}");
+            return ExitCode::from(2);
+        }
+        Err(StartError::PortInUse(port)) => {
+            eprintln!(
+                "agent-tale: port {port} is already in use on this machine; choose another with --port, such as --port {}",
+                port.wrapping_add(1).max(1024)
+            );
+            return ExitCode::from(2);
+        }
+        Err(StartError::Io(e)) => {
+            eprintln!("agent-tale: could not listen on this machine: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    eprintln!(
+        "Open http://{}/ to see the journal. Press Ctrl-C to stop.",
+        dev.address()
+    );
+    match dev.run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("agent-tale: {e}");
+            ExitCode::from(1)
+        }
     }
 }
 
@@ -220,6 +319,7 @@ mod tests {
                     theme: theme.map(PathBuf::from),
                     out: out.map(PathBuf::from),
                     strict,
+                    drafts: false,
                 },
             ))
         };
@@ -235,6 +335,21 @@ mod tests {
             parse(&args("check --strict j")),
             run(Command::Check, "j", None, None, true)
         );
+        assert_eq!(
+            parse(&args("dev j --port 8080 --theme t")),
+            Ok(Parsed::Dev(
+                PathBuf::from("j"),
+                Options {
+                    theme: Some(PathBuf::from("t")),
+                    ..Options::default()
+                },
+                8080
+            ))
+        );
+        assert_eq!(
+            parse(&args("dev")),
+            Ok(Parsed::Dev(PathBuf::from("."), Options::default(), 4321))
+        );
         assert_eq!(parse(&args("--help")), Ok(Parsed::Help));
         assert_eq!(parse(&args("build --help")), Ok(Parsed::Help));
         assert_eq!(parse(&args("--version")), Ok(Parsed::Version));
@@ -249,9 +364,16 @@ mod tests {
             ("build --fast", "unknown option --fast"),
             ("build --theme", "--theme needs a folder after it"),
             ("build --theme --strict", "--theme needs a folder after it"),
+            ("check --out x", "--out is for build only"),
+            ("dev --out x", "--out is for build only"),
+            ("dev --strict", "unknown option --strict"),
             (
-                "check --out x",
-                "--out is for build only: check writes nothing",
+                "dev --port 99999",
+                "--port needs a number from 1 to 65535, not \"99999\"",
+            ),
+            (
+                "dev --port",
+                "--port needs a number from 1 to 65535, not \"\"",
             ),
             ("build a b", "more than one journal folder given (b)"),
             ("build --strict=yes", "unknown option --strict=yes"),
