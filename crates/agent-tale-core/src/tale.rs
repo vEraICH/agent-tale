@@ -84,8 +84,10 @@ fn read_body(content: &str) -> Option<Body> {
     })
 }
 
-/// The wikilinks step, then `mdast-util-to-string`: every literal value (HTML included) and
-/// image alt text, joined with nothing between them. A link counts as its display text.
+/// The wikilinks step, then the text for the word count: text, inline code, code blocks and image
+/// alt text, with a space around every block so that two paragraphs never join into one word.
+/// A link counts as its display text. HTML, block or inline, comments included, is not counted.
+/// (Node counted HTML and joined blocks with nothing between them.)
 fn walk(node: &Node, wikilinks: &mut Vec<WikilinkData>, text: &mut String) {
     match node {
         Node::Text(t) => {
@@ -99,17 +101,47 @@ fn walk(node: &Node, wikilinks: &mut Vec<WikilinkData>, text: &mut String) {
                 }
             }
         }
-        Node::Html(x) => text.push_str(&x.value),
+        Node::Html(_) => {}
         Node::InlineCode(x) => text.push_str(&x.value),
-        Node::Code(x) => text.push_str(&x.value),
+        Node::Code(x) => {
+            text.push(' ');
+            text.push_str(&x.value);
+            text.push(' ');
+        }
         Node::Image(x) => text.push_str(&x.alt),
         Node::ImageReference(x) => text.push_str(&x.alt),
         _ => {
+            let block = is_block(node);
+            if block {
+                text.push(' ');
+            }
             for child in node.children().into_iter().flatten() {
                 walk(child, wikilinks, text);
             }
+            if block {
+                text.push(' ');
+            }
         }
     }
+}
+
+/// Nodes that stand on their own lines, so their words never run into a neighbour's.
+fn is_block(node: &Node) -> bool {
+    matches!(
+        node,
+        Node::Root(_)
+            | Node::Blockquote(_)
+            | Node::FootnoteDefinition(_)
+            | Node::List(_)
+            | Node::ListItem(_)
+            | Node::Heading(_)
+            | Node::Paragraph(_)
+            | Node::Table(_)
+            | Node::TableRow(_)
+            | Node::TableCell(_)
+            | Node::ThematicBreak(_)
+            | Node::Definition(_)
+    )
 }
 
 /// Every `.md` and `.mdx` file under `dir`: depth first, each folder's names in byte order.
@@ -240,20 +272,58 @@ mod tests {
 
     #[test]
     fn reading_time_ignores_markdown_syntax() {
-        // `HeadingBold` is one word: the heading and the paragraph join (oddity 9).
+        // Heading, Bold, text, and, italic, with, links. (Node said 6: `HeadingBold`, oddity 9.)
         let rt = body("# Heading\n\n**Bold text** and *italic* with [links](url).").reading_time;
-        assert_eq!((rt.minutes, rt.words), (1, 6));
+        assert_eq!((rt.minutes, rt.words), (1, 7));
     }
 
-    // Oddity 9, kept on purpose: paragraphs join with no space, and HTML comments count.
+    fn words(md: &str) -> u64 {
+        body(md).reading_time.words
+    }
+
+    // Fix E (rust-02b): blocks are separate, and HTML is not counted.
     #[test]
-    fn reading_time_miscounts_like_the_node_core() {
-        assert_eq!(body("One two.\n\nThree four.").reading_time.words, 3);
-        assert_eq!(body("<!-- a comment -->\n\nWord").reading_time.words, 4);
+    fn two_paragraphs_never_join_into_one_word() {
+        assert_eq!(words("One two.\n\nThree four."), 4);
+        assert_eq!(words("# Heading\nText"), 2);
+        assert_eq!(words("- one\n- two\n\n> three\n\nfour"), 4);
+        assert_eq!(words("end\n\n```\ncode here\n```\nnext"), 4);
+        assert_eq!(words("word\n\n---\n\nword"), 2);
+    }
+
+    #[test]
+    fn html_is_not_counted() {
+        assert_eq!(words("<!-- a comment -->\n\nWord"), 1);
+        assert_eq!(words("<div>\nblock html words\n</div>\n\nWord"), 1);
+        assert_eq!(words("A <!-- inline comment --> b"), 2);
+        // Only the tags are HTML: the text between them is text.
+        assert_eq!(words("<span>two words</span>"), 2);
+    }
+
+    #[test]
+    fn still_counted_inline_code_code_alt_text_and_links() {
+        assert_eq!(
+            words("Use `cargo test` with ![an alt text](x.png) and [a link](y)."),
+            10
+        );
+        assert_eq!(words("**Bold**and*em* `code`"), 2);
+    }
+
+    #[test]
+    fn an_empty_body_is_zero_words_and_one_minute() {
         assert_eq!(
             body("").reading_time,
             calculate_reading_time(0, WORDS_PER_MINUTE)
         );
+        assert_eq!(body("").reading_time.text, "1 min read");
+    }
+
+    // Not fixed (not on the rust-02b list, reported): a hard line break is not a block, so the
+    // words on each side of it still join into one, as they did in Node.
+    #[test]
+    fn a_hard_line_break_still_joins_two_words() {
+        // "end of line.Next line": 4 words, not 5.
+        assert_eq!(words("end of line.  \nNext line"), 4);
     }
 
     #[test]
