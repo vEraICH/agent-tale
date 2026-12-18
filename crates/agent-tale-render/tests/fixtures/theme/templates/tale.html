@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block title %}{{ tale.title }} | {{ site.title }}{% endblock %}{% block main %}
 title={{ tale.title }}
+draft={{ tale.draft }}
 short_title={{ tale.title | before(":") }}
 date={{ tale.date | date("day") }}
 iso={{ tale.date | date("iso") }}

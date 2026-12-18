@@ -1,6 +1,6 @@
 # A journal, and the `agent-tale` program
 
-A journal is a folder of markdown files. `agent-tale build` turns it into a website: plain files you can put on any static host. `agent-tale check` looks for problems without writing anything.
+A journal is a folder of markdown files. `agent-tale build` turns it into a website: plain files you can put on any static host. `agent-tale check` looks for problems without writing anything. `agent-tale dev` shows the journal in your browser while you write.
 
 ## What a journal folder holds
 
@@ -49,6 +49,7 @@ A key the program does not know is a warning that names it, so a typo like `adre
 ```
 agent-tale build [journal folder] [--theme <folder>] [--out <folder>] [--strict]
 agent-tale check [journal folder] [--theme <folder>] [--strict]
+agent-tale dev   [journal folder] [--theme <folder>] [--port <number>]
 agent-tale --help
 agent-tale --version
 ```
@@ -58,11 +59,23 @@ agent-tale --version
 - `--out` writes the site anywhere, instead of `_site/` (build only).
 - `--strict` treats every warning as an error. Use it in CI.
 
+- `--port` chooses the port `dev` listens on (4321 unless you give one).
+
 `build` checks everything first. If there is any error, it stops before writing or removing anything, and lists every problem, not only the first. Two builds of the same journal give the same bytes.
 
 **Exit codes:** `0` done; `1` the journal has problems; `2` the command was used wrongly (an unknown command or option, or a folder that is not a journal).
 
 Messages go to standard error, name the file (and the line, when known), and are coloured only in a terminal. Set `NO_COLOR` to turn colour off.
+
+## Writing with `agent-tale dev`
+
+`agent-tale dev` builds the journal and shows it at `http://127.0.0.1:4321/` (open the address it prints). When you save a file, it notices within about half a second, builds again, and the open page refreshes by itself.
+
+- **It shows drafts**, each with a small "Draft" tag, so you can see what you are writing. `build` never includes them.
+- **It answers only to your own machine.** It listens on `127.0.0.1` and nowhere else, and only to requests addressed to `127.0.0.1` or `localhost`. There is no option to change that.
+- **It writes nothing.** The site lives in memory; no `_site/` folder, no temporary files.
+- **When something breaks**, it keeps showing the last good build, lists the problems in the terminal, and shows them in a panel at the bottom of the page until they are fixed. If the journal has never built, every address shows the problems instead.
+- If the port is taken, it says so; choose another with `--port`. Ctrl-C stops it.
 
 ## Errors and warnings
 

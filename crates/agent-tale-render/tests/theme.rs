@@ -58,6 +58,7 @@ fn build_with(
         authors,
         series: &SeriesFiles::default(),
         public: &[],
+        drafts: false,
     };
     let built = build_pages(journal, site, theme).unwrap_or_else(|e| panic!("{e}"));
     let files = built
@@ -224,6 +225,7 @@ fn a_template_cannot_include_a_file_by_path() {
             authors: &Authors::default(),
             series: &SeriesFiles::default(),
             public: &[],
+            drafts: false,
         },
         &site(),
         &theme,
@@ -393,6 +395,7 @@ fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
             authors: &Authors::default(),
             series: &SeriesFiles::default(),
             public: &[],
+            drafts: false,
         },
         &site(),
         &theme,
@@ -798,6 +801,7 @@ fn build_journal(series: &SeriesFiles, settings: &Site) -> (BTreeMap<String, Str
         authors: &team(),
         series,
         public: &[],
+        drafts: false,
     };
     let built = build_pages(journal, settings, &theme()).unwrap_or_else(|e| panic!("{e}"));
     let files = built

@@ -33,7 +33,7 @@
 <div class="shell home-body">
 <div class="home-main">
 <h2 class="label">Recently published</h2>
-{% for t in home.tales[:4] %}<a class="home-tale tale-link rise" href="{{ t.href }}"><span class="tt home-tt">{{ t.title }}</span><span class="home-meta">{{ t.date | date("day") }}{% if t.author %} · {{ t.author.name }}{% if t.author.kind %}, {{ t.author.kind }}{% endif %}{% endif %} · {{ t.minutes }} min read</span>{% if t.description %}<span class="home-desc">{{ t.description }}</span>{% endif %}<span class="home-more">Read more<span class="arrow" aria-hidden="true">→</span></span></a>
+{% for t in home.tales[:4] %}<a class="home-tale tale-link rise" href="{{ t.href }}"><span class="tt home-tt">{{ t.title }}{% if t.draft %} <span class="sp">Draft</span>{% endif %}</span><span class="home-meta">{{ t.date | date("day") }}{% if t.author %} · {{ t.author.name }}{% if t.author.kind %}, {{ t.author.kind }}{% endif %}{% endif %} · {{ t.minutes }} min read</span>{% if t.description %}<span class="home-desc">{{ t.description }}</span>{% endif %}<span class="home-more">Read more<span class="arrow" aria-hidden="true">→</span></span></a>
 {% endfor %}<a class="btn-line" href="{{ all_tales.href }}">Show more tales</a>
 </div>
 <aside class="home-side">

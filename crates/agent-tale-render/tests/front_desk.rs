@@ -62,6 +62,7 @@ fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
         authors: &vra_lab_authors(),
         series: &vra_lab_series(),
         public: &[],
+        drafts: false,
     };
     build_pages(journal, site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
@@ -1252,4 +1253,52 @@ fn every_page_s_head_has_its_canonical_feed_and_share_tags() {
     assert!(tim.contains(
         "<meta property=\"og:url\" content=\"https://www.vra-lab.tech/tales/building-a-bounce/\">"
     ));
+}
+
+// ─── rust-04b: drafts, under dev ───
+
+#[test]
+fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
+    let mut tales = corpus("sites/vra-lab/content/posts");
+    tales.push(tale(
+        "in-progress",
+        "title: In Progress\ndate: 2026-04-20\ndraft: true",
+        "Not yet.",
+    ));
+    let graph = Graph::from_tales(&tales, "posts");
+    let shown = |drafts: bool| -> BTreeMap<String, String> {
+        let journal = Journal {
+            tales: &tales,
+            graph: &graph,
+            authors: &vra_lab_authors(),
+            series: &vra_lab_series(),
+            public: &[],
+            drafts,
+        };
+        build_pages(journal, &site(None), &front_desk())
+            .unwrap_or_else(|e| panic!("{e}"))
+            .files
+            .into_iter()
+            .map(|f| (f.path, String::from_utf8_lossy(&f.bytes).into_owned()))
+            .collect()
+    };
+    let dev = shown(true);
+    assert!(
+        dev["tales/in-progress/index.html"]
+            .contains("<h1 class=\"th1\">In Progress <span class=\"sp sp-h1\">Draft</span></h1>")
+    );
+    assert!(
+        dev["tales/index.html"]
+            .contains("<span class=\"tt lt\">In Progress <span class=\"sp\">Draft</span></span>")
+    );
+    assert!(
+        dev["index.html"].contains(
+            "<span class=\"tt home-tt\">In Progress <span class=\"sp\">Draft</span></span>"
+        )
+    );
+    // Only the draft is tagged.
+    assert_eq!(dev["tales/index.html"].matches(">Draft</span>").count(), 1);
+    let built = shown(false);
+    assert!(!built.contains_key("tales/in-progress/index.html"));
+    assert!(built.values().all(|page| !page.contains(">Draft</span>")));
 }

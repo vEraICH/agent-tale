@@ -351,6 +351,13 @@ fn help_and_version() {
     assert!(help.stdout.contains(
         "Exit codes: 0 done, 1 the journal has problems, 2 the command was used wrongly."
     ));
+    assert!(
+        help.stdout
+            .contains("agent-tale dev   [journal folder] [--theme <folder>] [--port <number>]")
+    );
+    let not_a_journal = run(&["dev", s(&std::env::temp_dir())]);
+    assert_eq!(not_a_journal.code, 2, "{}", not_a_journal.stderr);
+    assert!(not_a_journal.stderr.contains("is not a journal"));
     let version = run(&["--version"]);
     assert_eq!(version.code, 0);
     assert_eq!(

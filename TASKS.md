@@ -32,8 +32,8 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-03i | The not-found page | Tim | completed | rust-03h | `docs/design/front-desk/pages.md` ("Not found page") | PR #35. `/404.html`: the robot at the gap, three ways out, the slim footer |
 | rust-03j | What machines read: the feed, the sitemap, llms.txt, robots.txt | Tim | completed | rust-03i | `docs/architecture-to-be.md` (D19) | PR #36. `/rss.xml`, `/sitemap.xml`, `/llms.txt`, `/robots.txt`, canonical, feed and share tags |
 | rust-03k | One share picture for the whole journal: the file for VRA Lab, and the setting that puts it in each page's head | Merlin (file), Tim (setting, with rust-04) | review | rust-03j | `docs/architecture-to-be.md` (D20) | Vashira, 18 Dec. The file is `sites/vra-lab/public/share.png`, 1200 × 630, made from the approved design. The file: PR #37. The setting (`share_image`, `share_image_alt`): rust-04a |
-| rust-04a | The `agent-tale` program: `build`, `check` and the settings file (`agent-tale.yaml`) | Tim | review | rust-03j | `docs/journal.md`; `docs/architecture-to-be.md` (D21–D23) | The preview example is retired; VRA Lab builds with `agent-tale build sites/vra-lab --theme themes/front-desk` |
-| rust-04b | `agent-tale dev`: a preview on your own machine | Tim | pending | rust-04a | — | |
+| rust-04a | The `agent-tale` program: `build`, `check` and the settings file (`agent-tale.yaml`) | Tim | completed | rust-03j | `docs/journal.md`; `docs/architecture-to-be.md` (D21–D23) | PR #38. The preview example is retired; VRA Lab builds with `agent-tale build sites/vra-lab --theme themes/front-desk` |
+| rust-04b | `agent-tale dev`: a preview on your own machine | Tim | review | rust-04a | `docs/journal.md`; `docs/architecture-to-be.md` (D24) | Served from memory on 127.0.0.1, drafts shown, refreshed on change; no new dependency |
 | rust-05 | The local door and the first prompts | Tim | pending | rust-04b | — | Without the memory tools |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05 | — | |
 | rust-07 | The remote door, `agent-tale-mcp` | Tim | pending | rust-06 | — | |

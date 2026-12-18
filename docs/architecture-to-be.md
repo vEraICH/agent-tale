@@ -55,6 +55,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D21 | Settings | A journal's settings file is `agent-tale.yaml`, in YAML, at the top of its folder; its presence makes a folder a journal. Every path in it stays inside the journal. Paths given on the command line (`--theme`, `--out`) are the person's own choice and may be anywhere. |
 | D22 | A journal's layout | `tales/`, `authors/`, `series/`, `public/`, `theme/`, and `_site/` for the built site; each can be renamed in the settings (`folders:`). |
 | D23 | The commands | The commands add no dependency: arguments are read by hand. `agent-tale new` waits for the default theme (rust-09). |
+| D24 | `agent-tale dev` | `dev` serves the site from memory on `127.0.0.1` only, answers only to `Host: 127.0.0.1:<port>` or `localhost:<port>`, shows drafts, and writes nothing to disk. The server and the watching use the standard library only; there is no option to listen anywhere else. |
 
 ## The ladder for someone new
 

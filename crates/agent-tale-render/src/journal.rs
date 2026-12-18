@@ -46,6 +46,8 @@ pub struct Options {
     pub out: Option<PathBuf>,
     /// Every warning is an error.
     pub strict: bool,
+    /// Show draft tales, each marked as a draft (`dev`). `build` never does.
+    pub drafts: bool,
 }
 
 /// One problem: the file it is in (from the journal's folder) and the line, when known.
@@ -116,40 +118,69 @@ pub struct Summary {
     pub out: PathBuf,
 }
 
-/// Read and check a journal, and write nothing.
-pub fn check(dir: &Path, options: &Options) -> Result<Summary, Failure> {
-    let prepared = prepare(dir, options)?;
-    Ok(prepared.summary())
+/// A journal's whole site, in memory: every file by its address in the site, sorted, with its
+/// bytes, the journal's own `public/` files included. `build` writes it to a folder; `dev`
+/// serves it as it is. Nothing else makes a site.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteFiles {
+    pub files: Vec<OutputFile>,
+    pub summary: Summary,
 }
 
-/// Read and check a journal, then write its site. Any error stops it before anything is
-/// written or removed.
-pub fn build(dir: &Path, options: &Options) -> Result<Summary, Failure> {
+impl SiteFiles {
+    /// The file at `path` (`tales/a/index.html`), if the site has one.
+    pub fn get(&self, path: &str) -> Option<&OutputFile> {
+        self.files
+            .binary_search_by(|f| f.path.as_str().cmp(path))
+            .ok()
+            .map(|i| &self.files[i])
+    }
+}
+
+/// Read and check a journal, and make its site in memory. Nothing is written.
+pub fn site(dir: &Path, options: &Options) -> Result<SiteFiles, Failure> {
     let prepared = prepare(dir, options)?;
+    let summary = prepared.summary();
+    let mut files = prepared.files;
+    files.extend(
+        prepared
+            .public
+            .into_iter()
+            .map(|(path, bytes)| OutputFile { path, bytes }),
+    );
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(SiteFiles { files, summary })
+}
+
+/// Read and check a journal, and write nothing.
+pub fn check(dir: &Path, options: &Options) -> Result<Summary, Failure> {
+    site(dir, options).map(|s| s.summary)
+}
+
+/// Read and check a journal, then write its site: the same files [`site`] makes, and the
+/// marker. Any error stops it before anything is written or removed.
+pub fn build(dir: &Path, options: &Options) -> Result<Summary, Failure> {
+    let site = site(dir, options)?;
     let fail = |message: String| {
         Failure::Problems(Report {
             errors: vec![Problem::new(message)],
-            warnings: prepared.warnings.clone(),
+            warnings: site.summary.warnings.clone(),
         })
     };
-    let out = empty_out(&prepared.out).map_err(&fail)?;
-    for file in &prepared.files {
+    let out = empty_out(&site.summary.out).map_err(&fail)?;
+    for file in &site.files {
         write_inside(&out, &file.path, &file.bytes).map_err(&fail)?;
     }
-    for (relative, source) in &prepared.public {
-        let bytes = fs::read(source).map_err(|e| fail(format!("{}: {e}", source.display())))?;
-        write_inside(&out, relative, &bytes).map_err(&fail)?;
-    }
     write_inside(&out, SITE_MARKER, MARKER_TEXT.as_bytes()).map_err(&fail)?;
-    Ok(prepared.summary())
+    Ok(site.summary)
 }
 
 /// A journal read, checked and built in memory.
 struct Prepared {
     warnings: Vec<Problem>,
     files: Vec<OutputFile>,
-    /// The journal's `public/` files: their path in the site, and where they are.
-    public: Vec<(String, PathBuf)>,
+    /// The journal's `public/` files: their path in the site, and their bytes.
+    public: Vec<(String, Vec<u8>)>,
     out: PathBuf,
     tales: usize,
 }
@@ -399,7 +430,7 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     };
 
     // The journal's own files.
-    let mut public: Vec<(String, PathBuf)> = Vec::new();
+    let mut public: Vec<(String, Vec<u8>)> = Vec::new();
     if public_dir.is_dir() {
         let found = find_files_inside(&public_dir, &root, Some(&out_real));
         for path in &found.skipped {
@@ -407,7 +438,13 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         }
         for path in found.files {
             let relative = slashes(path.strip_prefix(&public_dir).unwrap_or(&path));
-            public.push((relative, path));
+            match fs::read(&path) {
+                Ok(bytes) => public.push((relative, bytes)),
+                Err(e) => report.errors.push(Problem::at(
+                    format!("{}/{relative}", folders.public),
+                    format!("could not be read: {e}"),
+                )),
+            }
         }
     }
     let public_paths: Vec<String> = public.iter().map(|(p, _)| p.clone()).collect();
@@ -423,6 +460,7 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         authors: &authors,
         series: &series,
         public: &public_paths,
+        drafts: options.drafts,
     };
     let built = match build_pages(journal, &site, &theme) {
         Ok(built) => built,
@@ -635,4 +673,67 @@ fn write_inside(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), String>
         ));
     }
     fs::write(&target, bytes).map_err(|e| format!("{}: {e}", target.display()))
+}
+
+/// One file a build reads, as it is now: where it is, its size and when it last changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen {
+    pub path: PathBuf,
+    pub len: u64,
+    pub modified: Option<std::time::SystemTime>,
+}
+
+/// Every file a build of this journal reads, as it is now: the settings file, the tales, authors,
+/// series and public folders, and the theme (the journal's own, or `options.theme`). The same
+/// rules as a build: links out of the journal are not followed, and the output folder is left
+/// out. Sorted by path, so two looks compare. Files and folders appearing or disappearing change
+/// it. When the settings cannot be read, the usual folder names are looked at.
+pub fn look(dir: &Path, options: &Options) -> Vec<Seen> {
+    let Ok(root) = dir.canonicalize() else {
+        return Vec::new();
+    };
+    let settings_path = root.join(SETTINGS_FILE);
+    let folders = fs::read(&settings_path)
+        .ok()
+        .and_then(|raw| parse_settings(&String::from_utf8_lossy(&raw)).settings)
+        .map(|s| s.folders)
+        .unwrap_or_default();
+    let out = options
+        .out
+        .clone()
+        .unwrap_or_else(|| root.join(&folders.out));
+    let out_real = real_or_planned(&out);
+    let mut paths = vec![settings_path];
+    for name in [
+        &folders.tales,
+        &folders.authors,
+        &folders.series,
+        &folders.public,
+    ] {
+        let folder = root.join(name);
+        if folder.is_dir() {
+            paths.extend(find_files_inside(&folder, &root, Some(&out_real)).files);
+        }
+    }
+    let theme = options
+        .theme
+        .clone()
+        .unwrap_or_else(|| root.join(&folders.theme));
+    if let Ok(theme_real) = theme.canonicalize() {
+        paths.extend(find_files_inside(&theme, &theme_real, None).files);
+    }
+    let mut seen: Vec<Seen> = paths
+        .into_iter()
+        .filter_map(|path| {
+            let meta = fs::metadata(&path).ok()?;
+            Some(Seen {
+                len: meta.len(),
+                modified: meta.modified().ok(),
+                path,
+            })
+        })
+        .collect();
+    seen.sort_by(|a, b| a.path.cmp(&b.path));
+    seen.dedup_by(|a, b| a.path == b.path);
+    seen
 }
