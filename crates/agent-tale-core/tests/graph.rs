@@ -244,3 +244,106 @@ fn a_slug_seen_twice_keeps_its_first_place_and_its_last_data() {
     assert_eq!(targets(&g, "x"), ["y"]);
     assert_eq!(degrees(&g, "y"), (1, 0));
 }
+
+// ─── The fixes of rust-02b ───
+
+/// A tale from a file name and its whole text.
+fn tale(file: &str, raw: &str) -> agent_tale_core::Tale {
+    agent_tale_core::parse_tale(file, raw)
+}
+
+/// A tale with good frontmatter and this body.
+fn good(slug: &str, body: &str) -> agent_tale_core::Tale {
+    tale(
+        &format!("{slug}.md"),
+        &format!("---\ntitle: {slug}\ndate: 2026-01-01\n---\n{body}"),
+    )
+}
+
+fn error_kinds(graph: &Graph) -> Vec<(String, ErrorKind)> {
+    graph
+        .errors()
+        .iter()
+        .map(|e| (e.slug.clone(), e.kind))
+        .collect()
+}
+
+// Fix A: a tale with broken frontmatter is not part of the graph.
+
+#[test]
+fn a_tale_that_breaks_the_rules_has_no_node_and_no_edges() {
+    let tales = [
+        tale(
+            "bad.md",
+            "---\ntitle: Bad\ndate: someday\n---\nSee [[good]].",
+        ),
+        good("good", "Nothing."),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.node("bad").is_none());
+    assert!(g.edges().is_empty());
+    assert_eq!(degrees(&g, "good"), (0, 0));
+    assert_eq!(
+        error_kinds(&g),
+        [("bad".to_owned(), ErrorKind::Frontmatter)]
+    );
+    assert_eq!(g.errors()[0].file, "bad.md");
+}
+
+#[test]
+fn a_tale_whose_frontmatter_cannot_be_read_has_no_node_and_no_edges() {
+    let tales = [
+        tale("bad.md", "---\ntitle: [unclosed\n---\nSee [[good]]."),
+        good("good", ""),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.node("bad").is_none());
+    assert!(g.edges().is_empty());
+    assert_eq!(error_kinds(&g), [("bad".to_owned(), ErrorKind::Parse)]);
+    assert!(
+        g.errors()[0]
+            .message
+            .starts_with("Failed to parse frontmatter: ")
+    );
+}
+
+#[test]
+fn a_link_to_a_tale_left_out_is_a_broken_link() {
+    let tales = [
+        good("good", "See [[bad]]."),
+        tale("bad.md", "---\ndate: 2026-01-01\n---\nNo title."),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert_eq!(
+        error_kinds(&g),
+        [
+            ("bad".to_owned(), ErrorKind::Frontmatter),
+            ("good".to_owned(), ErrorKind::BrokenLink),
+        ]
+    );
+    assert_eq!(
+        g.errors()[1].message,
+        "Broken wikilink: [[bad]] — target does not exist"
+    );
+    assert_eq!(degrees(&g, "good"), (0, 1));
+    assert!(g.outlinks("good").is_empty());
+}
+
+#[test]
+fn a_caller_can_ask_whether_any_tale_failed() {
+    assert!(!graph().any_tale_failed());
+    // A broken link alone is not a failed tale.
+    let g = Graph::from_tales(&[good("a", "[[missing]]")], "posts");
+    assert!(!g.any_tale_failed());
+
+    let tales = [
+        good("a", ""),
+        tale("b.md", "---\ntitle: B\n---\n"),
+        tale("c.md", "---\ntitle: [\n---\n"),
+    ];
+    let g = Graph::from_tales(&tales, "posts");
+    assert!(g.any_tale_failed());
+    let failed: Vec<_> = g.failed_tales().map(|e| e.slug.as_str()).collect();
+    assert_eq!(failed, ["b", "c"]);
+    assert_eq!(slugs(&g.nodes().iter().collect::<Vec<_>>()), ["a"]);
+}

@@ -7,12 +7,6 @@
       "target": "target-a"
     },
     {
-      "context": "[[target-a]]",
-      "linkType": "wikilink",
-      "source": "fm-confidence-2",
-      "target": "target-a"
-    },
-    {
       "context": "[[target-a#setup|the setup]]",
       "linkType": "wikilink",
       "source": "wikilink-alias-heading",
@@ -227,83 +221,13 @@
       "type": "post"
     },
     {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "937d3710c428acd7",
-      "date": null,
-      "description": null,
-      "filePath": "fm-bad-date.md",
-      "inDegree": 0,
-      "outDegree": 0,
-      "slug": "fm-bad-date",
-      "tags": [],
-      "title": "A bad date",
-      "type": "post"
-    },
-    {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "3a56a372ed04f6a5",
-      "date": null,
-      "description": null,
-      "filePath": "fm-canonical-not-url.md",
-      "inDegree": 0,
-      "outDegree": 0,
-      "slug": "fm-canonical-not-url",
-      "tags": [],
-      "title": "A canonical that is not a URL",
-      "type": "post"
-    },
-    {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "06ae349fa7b1f9ea",
-      "date": null,
-      "description": null,
-      "filePath": "fm-confidence-2.md",
-      "inDegree": 0,
-      "outDegree": 1,
-      "slug": "fm-confidence-2",
-      "tags": [],
-      "title": "Confidence above one",
-      "type": "post"
-    },
-    {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "1fb458aa0659cc9b",
-      "date": null,
-      "description": null,
-      "filePath": "fm-missing-title.md",
-      "inDegree": 0,
-      "outDegree": 0,
-      "slug": "fm-missing-title",
-      "tags": [],
-      "title": "fm-missing-title",
-      "type": "post"
-    },
-    {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "242754ea1e302282",
-      "date": null,
-      "description": null,
-      "filePath": "fm-title-too-long.md",
-      "inDegree": 0,
-      "outDegree": 0,
-      "slug": "fm-title-too-long",
-      "tags": [],
-      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "type": "post"
-    },
-    {
       "agent": "tim",
       "collection": "posts",
       "contentHash": "8b874e1a2a728430",
       "date": "2026-01-01T00:00:00.000Z",
       "description": null,
       "filePath": "target-a.md",
-      "inDegree": 12,
+      "inDegree": 11,
       "outDegree": 0,
       "slug": "target-a",
       "tags": [
@@ -325,20 +249,6 @@
       "slug": "title-at-limit-thai-emoji",
       "tags": [],
       "title": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱",
-      "type": "post"
-    },
-    {
-      "agent": null,
-      "collection": "posts",
-      "contentHash": "decba3717939d47e",
-      "date": null,
-      "description": null,
-      "filePath": "title-over-limit-emoji.md",
-      "inDegree": 0,
-      "outDegree": 0,
-      "slug": "title-over-limit-emoji",
-      "tags": [],
-      "title": "🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱a",
       "type": "post"
     },
     {

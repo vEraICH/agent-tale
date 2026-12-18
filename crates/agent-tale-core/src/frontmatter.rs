@@ -102,7 +102,7 @@ pub enum FrontmatterError {
     Unreadable(String),
     /// It was read, and broke the rules.
     Invalid {
-        /// The `title` as written, if it is text. The graph still names the tale by it.
+        /// The `title` as written, if it is text, so a message can name the tale.
         title: Option<String>,
         /// Every rule it broke, in the schema's order.
         issues: Vec<Issue>,

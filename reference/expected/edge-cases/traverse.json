@@ -5,12 +5,7 @@
     "date-plain",
     "date-time-no-zone",
     "date-time-zone",
-    "fm-bad-date",
-    "fm-canonical-not-url",
-    "fm-missing-title",
-    "fm-title-too-long",
     "title-at-limit-thai-emoji",
-    "title-over-limit-emoji",
     "title-thai-emoji"
   ],
   "slugs": {
@@ -41,10 +36,10 @@
         ],
         "depth2": [
           "target-a",
-          "fm-confidence-2",
           "wikilink-alias-heading",
           "wikilink-alias",
-          "wikilink-broken"
+          "wikilink-broken",
+          "wikilink-collection"
         ]
       }
     },
@@ -90,60 +85,9 @@
         ]
       }
     },
-    "fm-bad-date": {
-      "backlinks": [],
-      "outlinks": [],
-      "related": {
-        "depth1": [],
-        "depth2": []
-      }
-    },
-    "fm-canonical-not-url": {
-      "backlinks": [],
-      "outlinks": [],
-      "related": {
-        "depth1": [],
-        "depth2": []
-      }
-    },
-    "fm-confidence-2": {
-      "backlinks": [],
-      "outlinks": [
-        "target-a"
-      ],
-      "related": {
-        "depth1": [
-          "target-a"
-        ],
-        "depth2": [
-          "target-a",
-          "crlf",
-          "wikilink-alias-heading",
-          "wikilink-alias",
-          "wikilink-broken"
-        ]
-      }
-    },
-    "fm-missing-title": {
-      "backlinks": [],
-      "outlinks": [],
-      "related": {
-        "depth1": [],
-        "depth2": []
-      }
-    },
-    "fm-title-too-long": {
-      "backlinks": [],
-      "outlinks": [],
-      "related": {
-        "depth1": [],
-        "depth2": []
-      }
-    },
     "target-a": {
       "backlinks": [
         "crlf",
-        "fm-confidence-2",
         "wikilink-alias-heading",
         "wikilink-alias",
         "wikilink-broken",
@@ -162,26 +106,18 @@
           "wikilink-alias",
           "wikilink-heading",
           "crlf",
-          "fm-confidence-2"
+          "wikilink-alias-heading"
         ],
         "depth2": [
           "wikilink-duplicate",
           "wikilink-alias",
           "wikilink-heading",
           "crlf",
-          "fm-confidence-2"
+          "wikilink-alias-heading"
         ]
       }
     },
     "title-at-limit-thai-emoji": {
-      "backlinks": [],
-      "outlinks": [],
-      "related": {
-        "depth1": [],
-        "depth2": []
-      }
-    },
-    "title-over-limit-emoji": {
       "backlinks": [],
       "outlinks": [],
       "related": {
@@ -232,9 +168,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias",
-          "wikilink-broken"
+          "wikilink-broken",
+          "wikilink-collection"
         ]
       }
     },
@@ -250,9 +186,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias-heading",
-          "wikilink-alias"
+          "wikilink-alias",
+          "wikilink-collection"
         ]
       }
     },
@@ -268,9 +204,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias-heading",
-          "wikilink-alias"
+          "wikilink-alias",
+          "wikilink-broken"
         ]
       }
     },
@@ -291,7 +227,7 @@
           "wikilink-alias",
           "wikilink-heading",
           "crlf",
-          "fm-confidence-2"
+          "wikilink-alias-heading"
         ]
       }
     },
@@ -307,9 +243,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias-heading",
-          "wikilink-alias"
+          "wikilink-alias",
+          "wikilink-broken"
         ]
       }
     },
@@ -325,9 +261,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias-heading",
-          "wikilink-alias"
+          "wikilink-alias",
+          "wikilink-broken"
         ]
       }
     },
@@ -347,7 +283,7 @@
           "wikilink-alias",
           "wikilink-duplicate",
           "crlf",
-          "fm-confidence-2"
+          "wikilink-alias-heading"
         ]
       }
     },
@@ -363,9 +299,9 @@
         "depth2": [
           "target-a",
           "crlf",
-          "fm-confidence-2",
           "wikilink-alias-heading",
-          "wikilink-alias"
+          "wikilink-alias",
+          "wikilink-broken"
         ]
       }
     },
@@ -398,9 +334,9 @@
     }
   },
   "stats": {
-    "clusters": 14,
-    "edgeCount": 15,
-    "nodeCount": 26,
-    "orphanCount": 12
+    "clusters": 9,
+    "edgeCount": 14,
+    "nodeCount": 20,
+    "orphanCount": 7
   }
 }

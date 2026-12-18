@@ -1,11 +1,12 @@
 //! The graph: tales are nodes, wikilinks are edges. Port of `packages/core/src/graph/builder.ts`.
 //!
-//! Kept as the Node core had it, oddities included (see `reference/README.md`):
+//! The rules, and where they differ from the Node core (see `reference/README.md`):
 //!
+//! - A tale whose frontmatter breaks the rules, or can't be read, is not in the graph: no node,
+//!   no edges. Its error is reported, and a link to it is a broken link. (Node made a node and
+//!   edges for it.) Stopping a build is the caller's job: see [`Graph::any_tale_failed`].
 //! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
-//!   last (JavaScript's `Map.set`).
-//! - A tale whose frontmatter breaks the rules is still a node, with no date, no description, no
-//!   tags and no agent, titled by its raw `title` or else its slug. Its links are still edges.
+//!   last (JavaScript's `Map.set`). Kept from the Node core.
 //! - Two links to one tale are two edges, counted twice in every degree.
 //! - Each broken link is its own error, even to the same missing tale.
 
@@ -29,8 +30,7 @@ pub struct GraphNode {
     pub collection: String,
     pub file_path: String,
     pub content_hash: String,
-    /// `None` when the frontmatter broke the rules. The Node core used the time of the build.
-    pub date: Option<Date>,
+    pub date: Date,
     pub tags: Vec<String>,
     pub agent: Option<String>,
     #[serde(rename = "type")]
@@ -71,9 +71,10 @@ pub struct BuildError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ErrorKind {
-    /// The frontmatter broke the rules. The tale is still a node.
+    /// The frontmatter broke the rules. The tale is not in the graph.
     Frontmatter,
-    /// The file could not be read. The tale is not a node.
+    /// The frontmatter (or the markdown) could not be read. With unreadable frontmatter the tale
+    /// is not in the graph.
     Parse,
     /// A wikilink to a tale that does not exist.
     BrokenLink,
@@ -111,29 +112,8 @@ impl Graph {
                 kind,
                 message,
             };
-            let mut node = GraphNode {
-                slug: tale.slug.clone(),
-                title: tale.slug.clone(),
-                description: None,
-                collection: collection.to_owned(),
-                file_path: tale.file.clone(),
-                content_hash: tale.content_hash.clone(),
-                date: None,
-                tags: Vec::new(),
-                agent: None,
-                kind: TaleType::Post,
-                in_degree: 0,
-                out_degree: 0,
-            };
-            match &tale.frontmatter {
-                Ok(fm) => {
-                    node.title.clone_from(&fm.title);
-                    node.description.clone_from(&fm.description);
-                    node.date = Some(fm.date);
-                    node.tags.clone_from(&fm.tags);
-                    node.agent.clone_from(&fm.agent);
-                    node.kind = fm.kind;
-                }
+            let fm = match &tale.frontmatter {
+                Ok(fm) => fm,
                 Err(FrontmatterError::Unreadable(message)) => {
                     errors.push(error(
                         ErrorKind::Parse,
@@ -141,14 +121,26 @@ impl Graph {
                     ));
                     continue;
                 }
-                Err(FrontmatterError::Invalid { title, issues }) => {
+                Err(FrontmatterError::Invalid { issues, .. }) => {
                     let described: Vec<String> = issues.iter().map(|i| i.describe()).collect();
                     errors.push(error(ErrorKind::Frontmatter, described.join("; ")));
-                    if let Some(title) = title {
-                        node.title.clone_from(title);
-                    }
+                    continue;
                 }
-            }
+            };
+            let mut node = GraphNode {
+                slug: tale.slug.clone(),
+                title: fm.title.clone(),
+                description: fm.description.clone(),
+                collection: collection.to_owned(),
+                file_path: tale.file.clone(),
+                content_hash: tale.content_hash.clone(),
+                date: fm.date,
+                tags: fm.tags.clone(),
+                agent: fm.agent.clone(),
+                kind: fm.kind,
+                in_degree: 0,
+                out_degree: 0,
+            };
             let links = match &tale.body {
                 Some(body) => body.wikilinks.as_slice(),
                 None => {
@@ -229,5 +221,18 @@ impl Graph {
     /// Problems in the order found: frontmatter and parse errors, file by file, then broken links.
     pub fn errors(&self) -> &[BuildError] {
         &self.errors
+    }
+
+    /// The errors of tales that could not be read or broke the rules: every tale left out of the
+    /// graph, and any tale whose markdown could not be read. Broken links are not among them.
+    pub fn failed_tales(&self) -> impl Iterator<Item = &BuildError> {
+        self.errors
+            .iter()
+            .filter(|e| matches!(e.kind, ErrorKind::Frontmatter | ErrorKind::Parse))
+    }
+
+    /// Did any tale fail? A build should stop if so; the graph holds only the tales that passed.
+    pub fn any_tale_failed(&self) -> bool {
+        self.failed_tales().next().is_some()
     }
 }

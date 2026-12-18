@@ -142,20 +142,14 @@ fn export_corpus(name: &str, dir: &Path) -> Vec<(String, Value)> {
         );
         out.push((
             format!("{base}/tales/{}.json", tale.slug),
-            tale_record(&graph, tale),
+            tale_record(tale),
         ));
     }
     out
 }
 
 /// One tale, as `recordTale` in the Node export wrote it.
-fn tale_record(graph: &Graph, tale: &Tale) -> Value {
-    // The export took the hash from the node read from this file; a tale with no node has none.
-    let content_hash = graph
-        .nodes()
-        .iter()
-        .find(|n| n.file_path == tale.file)
-        .map(|n| n.content_hash.clone());
+fn tale_record(tale: &Tale) -> Value {
     let frontmatter = match &tale.frontmatter {
         Ok(fm) => to_json(fm),
         Err(FrontmatterError::Invalid { issues, .. }) => {
@@ -167,7 +161,9 @@ fn tale_record(graph: &Graph, tale: &Tale) -> Value {
     };
     json!({
         "file": tale.file,
-        "contentHash": content_hash,
+        // The Node export took this from the tale's node. A tale left out of the graph has none,
+        // so it is taken from the tale: the same hash.
+        "contentHash": tale.content_hash,
         "frontmatter": frontmatter,
         "wikilinks": tale.body.as_ref().map_or_else(|| json!([]), |b| to_json(&b.wikilinks)),
         "readingTime": tale.body.as_ref().map(|b| to_json(&b.reading_time)),
