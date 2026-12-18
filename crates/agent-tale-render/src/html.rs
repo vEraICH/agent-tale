@@ -157,25 +157,13 @@ impl<'a> Writer<'a> {
 
     fn block(&mut self, node: &Node) {
         match node {
-            Node::Paragraph(p) => {
-                let tight = self.is_tight();
-                if !tight {
-                    self.line_ending_if_needed();
-                    self.push("<p>");
-                }
-                if let Some((checked, space)) = self.check.take() {
-                    self.push("<input type=\"checkbox\" disabled=\"\" ");
-                    if checked {
-                        self.push("checked=\"\" ");
-                    }
-                    self.push("/>");
-                    self.push(space);
-                }
-                self.inlines(&p.children);
-                if !tight {
-                    self.push("</p>");
+            Node::Paragraph(p) if !self.plain() && !self.is_tight() && self.check.is_none() => {
+                match sole_image(&p.children) {
+                    Some(image) => self.figure(image),
+                    None => self.paragraph(&p.children),
                 }
             }
+            Node::Paragraph(p) => self.paragraph(&p.children),
             Node::Heading(h) => {
                 let text = plain_text(&h.children);
                 let id = self.ids.unique(&text);
@@ -248,6 +236,57 @@ impl<'a> Writer<'a> {
             // Anything else (only inline nodes are left) as inline content.
             other => self.inline(other),
         }
+    }
+
+    fn paragraph(&mut self, children: &[Node]) {
+        let tight = self.is_tight();
+        if !tight {
+            self.line_ending_if_needed();
+            self.push("<p>");
+        }
+        if let Some((checked, space)) = self.check.take() {
+            self.push("<input type=\"checkbox\" disabled=\"\" ");
+            if checked {
+                self.push("checked=\"\" ");
+            }
+            self.push("/>");
+            self.push(space);
+        }
+        self.inlines(children);
+        if !tight {
+            self.push("</p>");
+        }
+    }
+
+    /// An image alone in its paragraph, as a figure with a caption: the image's title, or else
+    /// its alt text. A caption made from the alt text is hidden from screen readers, which
+    /// already read the alt text. No caption when both are empty.
+    fn figure(&mut self, image: &Node) {
+        let (url, alt, title) = match image {
+            Node::Image(i) => (i.url.clone(), i.alt.as_str(), i.title.clone()),
+            Node::ImageReference(r) => {
+                let (url, title) = self.definition(&r.identifier);
+                (url, r.alt.as_str(), title)
+            }
+            _ => return self.inline(image),
+        };
+        self.line_ending_if_needed();
+        self.push("<figure>");
+        self.image(&url, alt, title.as_deref());
+        match title.as_deref().filter(|t| !t.is_empty()) {
+            Some(title) => {
+                self.push("<figcaption>");
+                self.text_encoded(title);
+                self.push("</figcaption>");
+            }
+            None if !alt.is_empty() => {
+                self.push("<figcaption aria-hidden=\"true\">");
+                self.text_encoded(alt);
+                self.push("</figcaption>");
+            }
+            None => {}
+        }
+        self.push("</figure>");
     }
 
     fn list_item(&mut self, node: &Node) {
@@ -668,6 +707,19 @@ impl<'a> Writer<'a> {
             self.collect_definitions(child);
         }
     }
+}
+
+/// The one image in a paragraph that holds nothing else (spaces aside), if it is that.
+fn sole_image(children: &[Node]) -> Option<&Node> {
+    let mut found = None;
+    for child in children {
+        match child {
+            Node::Image(_) | Node::ImageReference(_) if found.is_none() => found = Some(child),
+            Node::Text(t) if t.value.trim().is_empty() => {}
+            _ => return None,
+        }
+    }
+    found
 }
 
 /// A heading's text without markup: text, inline code, a wikilink as its display text.

@@ -23,6 +23,8 @@ pub struct Tale {
     pub file: String,
     /// The first 16 hex characters of SHA-256 over the whole file.
     pub content_hash: String,
+    /// The whole file as read, frontmatter included: what a reader gets as the tale's markdown.
+    pub raw: String,
     pub frontmatter: Result<Frontmatter, FrontmatterError>,
     /// What the body holds. `None` when the frontmatter could not be read, so the body was not
     /// read either.
@@ -53,6 +55,7 @@ pub fn parse_tale(file: &str, raw: &str) -> Tale {
         slug: slug_from_path(file),
         file: file.to_owned(),
         content_hash: content_hash(raw),
+        raw: raw.to_owned(),
         frontmatter,
         body,
     }

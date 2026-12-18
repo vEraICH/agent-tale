@@ -1,0 +1,42 @@
+# Assets
+
+Compiled into the crate (`include_bytes!` / `include_str!` in `src/assets.rs`) and written to `/assets/` with every
+site. Nothing is loaded from another site.
+
+| File | What it is |
+|---|---|
+| `style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
+| `theme.js` | Day/night: picks the theme before first paint, and runs the button |
+| `menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
+| `figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
+| `OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |
+| `favicon.svg` | The tab icon: the flask alone, amber by day and violet by night |
+| `apple-touch-icon.png` | The phone home-screen icon, 180 px |
+
+## Where they come from
+
+The font, its licence and both icons are copied byte for byte from the shell in PR #21 (branch `feat/rl-23-shell`,
+commit `a00479b`): `packages/theme-vra-lab/src/fonts/` and `sites/vra-lab/public/`.
+
+### Font and licence (from that branch's `fonts/README.md`)
+
+- **Font:** `fonts/webfonts/Figtree[wght].woff2` in `googlefonts/figtree` at commit
+  `032dfa7fe219ef3a02890d6d3add84eacc9aebfe`, the commit that google/fonts names as Figtree's source in
+  `ofl/figtree/METADATA.pb`. google/fonts itself ships Figtree only as TTF.
+  <https://raw.githubusercontent.com/googlefonts/figtree/032dfa7fe219ef3a02890d6d3add84eacc9aebfe/fonts/webfonts/Figtree%5Bwght%5D.woff2>
+  sha256 `6b96ce6d4783658f09e2b92d468da8e542d57aa6e4bc461ab2e7ae71565fdc64`
+- **Licence:** `ofl/figtree/OFL.txt` in `google/fonts` at commit `979fa3c1cbe8271f2e435dc57a78d35e46944159`
+  (byte for byte the same file as in `googlefonts/figtree`).
+  sha256 `140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268`
+
+Renamed only to drop the brackets from the URL. The font data is unchanged.
+There is no italic file: italics are slanted by the browser. Add `Figtree-Italic[wght].woff2` from the same
+commit if real italics are wanted.
+
+### Icons
+
+- `favicon.svg` is byte for byte `docs/design/front-desk/assets/favicon.svg`.
+  sha256 `c86f62d3674e2cca2074917b7b80d2becf0a41aa62face2e66801c7110fb41ca`
+- `apple-touch-icon.png` was rendered in PR #21 from `sites/vra-lab/assets/brand/home-screen-icon.svg` (on that
+  branch): the flask and its spark on `#f2f0ec`, no ring; the phone rounds the corners. The script that made it is
+  not ported. sha256 `0ba0437583075ee44a46831f94aa83c67cbdc29b9a02bff227d907a042e1a9f0`

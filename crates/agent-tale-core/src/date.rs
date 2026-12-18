@@ -62,6 +62,12 @@ impl Date {
     pub fn as_millisecond(self) -> i64 {
         self.0.as_millisecond()
     }
+
+    /// The day in UTC: year, month (1 to 12) and day of the month.
+    pub fn ymd(self) -> (i16, i8, i8) {
+        let dt = Offset::UTC.to_datetime(self.0);
+        (dt.year(), dt.month(), dt.day())
+    }
 }
 
 impl fmt::Display for Date {
@@ -282,5 +288,14 @@ mod tests {
             day.and_then(Date::from_millisecond),
             Date::parse("2026-01-01")
         );
+    }
+
+    #[test]
+    fn the_day_is_read_in_utc() {
+        let d = |s: &str| Date::parse(s).unwrap_or_else(|| panic!("{s}"));
+        assert_eq!(d("2026-04-09").ymd(), (2026, 4, 9));
+        assert_eq!(d("2026-09-30T23:30:00Z").ymd(), (2026, 9, 30));
+        // 01:00 in Bangkok is still the day before in UTC.
+        assert_eq!(d("2026-10-01T01:00:00+07:00").ymd(), (2026, 9, 30));
     }
 }

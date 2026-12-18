@@ -1,0 +1,167 @@
+//! A looking glass, not the `build` command: write every tale page, the `.md` copies and
+//! `/assets/` into a folder, with VRA Lab's settings, to look at in a browser.
+//!
+//! ```sh
+//! cargo run -p agent-tale-render --example preview -- sites/vra-lab/content/posts target/preview sites/vra-lab/public
+//! python3 -m http.server -d target/preview 8000   # then open http://localhost:8000/tales/welcome/
+//! ```
+//!
+//! The third folder is optional: its files are copied as they are (the tales' images live there).
+//! Nothing is written outside the output folder.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::process::ExitCode;
+
+use agent_tale_core::{Graph, read_tales};
+use agent_tale_render::{Link, LinkGroup, Site, Templates, build_tale_pages};
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (content, out, public) = match args.as_slice() {
+        [content, out] => (content, out, None),
+        [content, out, public] => (content, out, Some(public)),
+        _ => {
+            eprintln!("usage: preview <content folder> <output folder> [public folder]");
+            return ExitCode::FAILURE;
+        }
+    };
+    match run(Path::new(content), Path::new(out), public.map(Path::new)) {
+        Ok(count) => {
+            println!("wrote {count} files to {out}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("preview: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(content: &Path, out: &Path, public: Option<&Path>) -> Result<usize, String> {
+    let tales = read_tales(content).map_err(|e| format!("{}: {e}", content.display()))?;
+    let graph = Graph::from_tales(&tales, "posts");
+    for error in graph.failed_tales() {
+        eprintln!("left out: {} ({})", error.file, error.message);
+    }
+    let newest = graph
+        .nodes()
+        .iter()
+        .max_by_key(|n| n.date.as_millisecond())
+        .map(|n| n.slug.clone());
+    let files = build_tale_pages(
+        &tales,
+        &graph,
+        &vra_lab(newest.as_deref()),
+        &Templates::built_in(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let root = out
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut count = 0;
+    for file in &files {
+        write_inside(&root, &file.path, &file.bytes)?;
+        count += 1;
+    }
+    if let Some(public) = public {
+        count += copy_folder(public, public, &root)?;
+    }
+    Ok(count)
+}
+
+/// Write `bytes` at `relative` under `root`, refusing any path that would land outside it.
+fn write_inside(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = Path::new(relative);
+    if !path.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err(format!(
+            "refused to write {relative:?}: not a plain path inside the output folder"
+        ));
+    }
+    let target = root.join(path);
+    let parent = target.parent().unwrap_or(root);
+    fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    let real_parent = parent
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", parent.display()))?;
+    if !real_parent.starts_with(root) {
+        return Err(format!(
+            "refused to write {relative:?}: it leads outside the output folder"
+        ));
+    }
+    fs::write(&target, bytes).map_err(|e| format!("{}: {e}", target.display()))
+}
+
+/// Copy every file under `dir` (relative to `base`) into `root`.
+fn copy_folder(base: &Path, dir: &Path, root: &Path) -> Result<usize, String> {
+    let mut count = 0;
+    let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for entry in entries.flatten() {
+        let path: PathBuf = entry.path();
+        if path.is_dir() {
+            count += copy_folder(base, &path, root)?;
+        } else if let Ok(relative) = path.strip_prefix(base) {
+            let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let relative: Vec<_> = relative
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            write_inside(root, &relative.join("/"), &bytes)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// VRA Lab's settings. Sathana's public address is not decided: `#sathana` until it is.
+fn vra_lab(newest: Option<&str>) -> Site {
+    let repo = "https://github.com/vEraICH/agent-tale";
+    let mut for_agents = vec![Link::new("llms.txt", "/llms.txt")];
+    if let Some(slug) = newest {
+        for_agents.push(Link::new(
+            "Any tale as markdown",
+            &format!("/tales/{slug}.md"),
+        ));
+    }
+    for_agents.push(Link::new(
+        "The MCP server",
+        &format!("{repo}/blob/main/docs/mcp-server.md"),
+    ));
+    Site {
+        title: "VRA Lab".into(),
+        url: "https://www.vra-lab.tech".into(),
+        language: "en".into(),
+        menu: vec![
+            Link::new("Tales", "/tales/"),
+            Link::new("The graph", "/graph/"),
+            Link::new("Crew", "/crew/"),
+        ],
+        footer_groups: vec![
+            LinkGroup {
+                label: "Read".into(),
+                links: vec![
+                    Link::new("All tales", "/tales/"),
+                    Link::new("Topics", "/topics/"),
+                    Link::new("The graph", "/graph/"),
+                    Link::new("Crew", "/crew/"),
+                ],
+            },
+            LinkGroup {
+                label: "Follow".into(),
+                links: vec![
+                    Link::new("RSS feed", "/rss.xml"),
+                    Link::new("GitHub", "https://github.com/vEraICH"),
+                ],
+            },
+            LinkGroup {
+                label: "For agents".into(),
+                links: for_agents,
+            },
+        ],
+        licence: "Tales © 2026 their authors, CC BY 4.0 · Code MIT".into(),
+        build: std::env::var("BUILD_LABEL").ok(),
+        sathana: "#sathana".into(),
+    }
+}

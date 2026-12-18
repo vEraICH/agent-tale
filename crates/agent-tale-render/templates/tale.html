@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block main %}
+<article class="shell tpage">
+<div class="tmain">
+<header class="thead">
+{% if tale.topics %}<nav class="topics" aria-label="Topics">{% for topic in tale.topics %}<a href="{{ topic.href }}">{{ topic.label }}</a>{% if not loop.last %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% endfor %}</nav>
+{% endif %}<h1 class="th1">{{ tale.title }}</h1>
+{% if tale.description %}<p class="tdesc">{{ tale.description }}</p>
+{% endif %}<p class="tmeta"><time datetime="{{ tale.iso_date }}">{{ tale.date }}</time>{% if tale.byline %} · <span class="who">{{ tale.byline.name }}</span>{% if tale.byline.species %}, {{ tale.byline.species }}{% endif %}{% endif %} · {{ tale.reading }}</p>
+</header>
+{% if tale.cover %}<img class="cover" src="{{ tale.cover }}" alt="" loading="lazy" decoding="async">
+{% endif %}<div class="prose">
+{{ tale.body }}
+</div>
+<div class="tfoot">
+{% if tale.tags %}<ul class="tags" aria-label="Tags">{% for tag in tale.tags %}<li><a class="pill" href="{{ tag.href }}">{{ tag.label }}</a></li>{% endfor %}</ul>
+{% endif %}<a class="as-markdown tale-link" href="{{ tale.markdown }}">Read this tale as markdown<span class="arrow" aria-hidden="true">→</span></a>
+</div>
+</div>
+{% if tale.toc or tale.linked_from or tale.links_to %}<aside class="trail">
+{% if tale.toc %}<nav class="toc" aria-labelledby="toc-title">
+<h2 id="toc-title" class="label">In this tale</h2>
+<ol>{% for item in tale.toc %}<li><a href="#{{ item.id }}"><span class="ixn" aria-hidden="true">{{ item.number }}</span>{{ item.text }}</a></li>{% endfor %}</ol>
+</nav>
+{% endif %}{% if tale.linked_from %}<section class="related-group" aria-labelledby="from-title">
+<h2 id="from-title" class="label">Linked from</h2>
+<ul>{% for t in tale.linked_from %}<li><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="rmeta">{{ t.meta }}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}{% if tale.links_to %}<section class="related-group" aria-labelledby="to-title">
+<h2 id="to-title" class="label">Links to</h2>
+<ul>{% for t in tale.links_to %}<li><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="rmeta">{{ t.meta }}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}</aside>
+{% endif %}</article>
+{% if tale.keep_reading %}<section class="shell keep" aria-labelledby="keep-title">
+<h2 id="keep-title" class="label">Keep reading</h2>
+<ul>{% for t in tale.keep_reading %}<li class="rise"><a class="tale-link" href="{{ t.href }}"><span class="tt">{{ t.title }}</span><span class="kmeta">{{ t.meta }}</span>{% if t.description %}<span class="kdesc">{{ t.description }}</span>{% endif %}<span class="more">Read more<span class="arrow" aria-hidden="true">→</span></span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}{% endblock %}

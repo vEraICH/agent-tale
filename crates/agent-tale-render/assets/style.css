@@ -1,0 +1,1077 @@
+/* ─────────────────────────────────────────────
+   Agent-Tale — "Front desk" (docs/design/front-desk/)
+   Day is amber, night is violet. Both are first-class.
+   Tokens, type and shell ported from the rl-23 shell (PR #21); the tale page from
+   docs/design/front-desk/source/Tale.dc.html.
+   One file, no build step. Nothing is loaded from another site.
+   ───────────────────────────────────────────── */
+
+@font-face {
+  font-family: "Figtree";
+  src: url("/assets/figtree-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ─── Tokens ───
+   Day is the base. Night applies when the reader picked it (data-theme="dark"),
+   or, with no pick and no script, when the system asks for dark. */
+
+:root {
+  --bg: #f8f6f4;
+  --surface: #f2f0ec;
+  --text: #190f09;
+  --text2: #59514b;
+  --border: #e3e1dd;
+  --accent: #b66200;
+  --ink: #9c4900;
+  --btn: #9c4900;
+  --btnfg: #f8f6f4;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #07070b;
+  --surface: #0e0f14;
+  --text: #eae7e4;
+  --text2: #84868b;
+  --border: #17181d;
+  --accent: #9982f8;
+  --ink: #ad9cff;
+  --btn: #9982f8;
+  --btnfg: #07070b;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #07070b;
+    --surface: #0e0f14;
+    --text: #eae7e4;
+    --text2: #84868b;
+    --border: #17181d;
+    --accent: #9982f8;
+    --ink: #ad9cff;
+    --btn: #9982f8;
+    --btnfg: #07070b;
+    color-scheme: dark;
+  }
+}
+
+:root {
+  --band-footer: color-mix(in oklab, var(--accent) 6%, var(--bg));
+  --rule-dashed: color-mix(in oklab, var(--accent) 40%, var(--bg));
+  --selection: color-mix(in oklab, var(--accent) 24%, transparent);
+
+  --font: "Figtree", system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --shell-width: 1180px;
+  --shell-pad: 32px;
+
+  /* Type: desktop, then phone (640 px and below). */
+  --fs-body: 18px;  --lh-body: 1.6;
+  --fs-label: 15px;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --shell-pad: 20px;
+    --fs-body: 16px;  --lh-body: 1.5;
+    --fs-label: 14px;
+  }
+}
+
+/* ─── Base ─── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font);
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+::selection {
+  background-color: var(--selection);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.shell {
+  width: 100%;
+  max-width: var(--shell-width);
+  margin-inline: auto;
+  padding-inline: var(--shell-pad);
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 100;
+  inset-inline-start: 12px;
+  top: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--btn);
+  color: var(--btnfg);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
+.label {
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* Day/night cross-fade: on only while the switch is turning (theme.js adds the class). */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-fading,
+  html.theme-fading *,
+  html.theme-fading *::before,
+  html.theme-fading *::after {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease,
+      fill 0.35s ease, stroke 0.35s ease !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Small touches: the arrow slides and the title takes the ink on hover. */
+.arrow {
+  display: inline-block;
+  margin-inline-start: 6px;
+}
+.tale-link:hover .tt {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arrow {
+    transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .tale-link:hover .arrow {
+    transform: translateX(8px);
+  }
+  .pill {
+    transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+  }
+  .pill:hover {
+    transform: translateY(-3px) rotate(-2deg);
+  }
+}
+
+/* ─── Header ─── */
+
+.site-header {
+  background: var(--bg);
+}
+
+.header-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.flask-mark {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+.flask-ring {
+  fill: var(--surface);
+  stroke: var(--border);
+}
+.flask-line {
+  stroke: var(--text);
+}
+.flask-fill {
+  fill: var(--accent);
+}
+
+.nav-desk {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--text);
+}
+.nav-link:hover,
+.nav-link[aria-current] {
+  color: var(--ink);
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 8px;
+}
+
+/* Icon button: 44 × 44, for day/night and the phone menu. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--surface);
+}
+
+/* The day/night button works only with the script, so it shows only then (theme.js sets .js).
+   With no script the page follows the system. */
+.theme-toggle {
+  display: none;
+}
+.js .theme-toggle {
+  display: inline-flex;
+}
+.i-moon {
+  display: none;
+}
+:root[data-theme="dark"] .i-sun {
+  display: none;
+}
+:root[data-theme="dark"] .i-moon {
+  display: inline;
+}
+
+/* The phone menu: a <details>, so it opens and closes with no script. */
+.nav-menu {
+  display: none;
+}
+.nav-menu > summary {
+  list-style: none;
+}
+.nav-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.nav-menu .i-close,
+.nav-menu[open] .i-open {
+  display: none;
+}
+.nav-menu[open] .i-close {
+  display: block;
+}
+
+.nav-panel {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 600;
+}
+.nav-panel .shell {
+  display: flex;
+  flex-direction: column;
+  padding-block: 4px 16px;
+}
+.nav-panel a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  border-block-start: 1px solid var(--border);
+  color: var(--text);
+}
+.nav-panel a[aria-current] {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .header-row {
+    position: static;
+    height: 64px;
+    padding-block: 10px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 10px;
+  }
+  .brand .flask-mark {
+    width: 40px;
+    height: 40px;
+  }
+  .nav-desk {
+    display: none;
+  }
+  .header-tools {
+    margin-inline-start: auto;
+  }
+  .nav-menu {
+    display: block;
+  }
+}
+
+/* ─── Footer ─── */
+
+.site-footer {
+  background: var(--band-footer);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.foot {
+  padding-block: 48px 56px;
+}
+
+.foot-wave {
+  display: block;
+}
+.foot-wave path {
+  stroke: var(--accent);
+}
+
+.foot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px 64px;
+  padding-block-start: 36px;
+  font-size: 16px;
+}
+
+.readout {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.readout dl {
+  margin: 0;
+  max-width: 320px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-variant-numeric: tabular-nums;
+}
+.readout dt,
+.readout dd {
+  margin: 0;
+  padding-block: 9px;
+  border-block-start: 2px dashed var(--rule-dashed);
+}
+.readout dt {
+  color: var(--text2);
+}
+.readout dd {
+  font-weight: 700;
+  text-align: end;
+}
+.readout-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.foot-col {
+  flex: 0 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.foot-col:last-child {
+  flex-basis: 190px;
+}
+.foot-col .label {
+  margin-block-end: 6px;
+}
+.foot-col a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--text);
+}
+.foot-col a:hover {
+  color: var(--ink);
+}
+
+.foot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-block-start: 36px;
+  padding-block-start: 20px;
+  border-block-start: 2px dashed var(--rule-dashed);
+  font-size: 15px;
+  color: var(--text2);
+}
+
+.made-with {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text2);
+}
+.made-with strong {
+  font-weight: 700;
+  color: var(--text);
+}
+.made-with:hover strong {
+  color: var(--ink);
+}
+.at-mark {
+  flex: none;
+}
+.at-accent-stroke {
+  stroke: var(--accent);
+}
+.at-accent {
+  fill: var(--accent);
+}
+.at-ink {
+  fill: var(--ink);
+}
+.at-hole {
+  fill: var(--band-footer);
+}
+
+/* Slim: the bottom line alone. Kept for the Not found page. */
+.site-footer--slim .foot {
+  padding-block: 22px;
+}
+.site-footer--slim .foot-bar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .foot {
+    padding-block-end: 40px;
+    font-size: 14px;
+  }
+  .foot-grid {
+    gap: 28px 24px;
+    padding-block-start: 28px;
+  }
+  .readout {
+    flex-basis: 100%;
+  }
+  .readout dl {
+    max-width: none;
+  }
+  .foot-col,
+  .foot-col:last-child {
+    flex: 1 1 130px;
+  }
+  .foot-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-block-start: 28px;
+  }
+}
+
+/* ─── Tale page ─── */
+
+.tpage {
+  display: flex;
+  gap: 64px;
+  align-items: flex-start;
+  padding-block: 56px 24px;
+}
+
+.tmain {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.thead {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.topics a {
+  color: var(--ink);
+}
+.topics a:hover {
+  text-decoration: underline;
+}
+.topics .sep {
+  color: var(--text2);
+}
+
+.th1 {
+  margin: 0;
+  font-size: 52px;
+  line-height: 1.06;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.tdesc {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.55;
+  color: var(--text2);
+}
+
+.tmeta {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.tmeta .who {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.cover {
+  display: block;
+  width: 100%;
+  border-radius: 22px;
+}
+
+/* ─── Prose ─── */
+
+.prose {
+  font-size: 19px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+.prose > * {
+  margin: 0;
+}
+.prose > * + * {
+  margin-top: 1.15em;
+}
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  scroll-margin-top: 96px;
+}
+.prose h1,
+.prose h2 {
+  font-size: 30px;
+  line-height: 1.18;
+  margin-top: 1.9em;
+}
+.prose h3 {
+  font-size: 23px;
+  line-height: 1.25;
+  margin-top: 1.6em;
+}
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-size: 19px;
+  line-height: 1.35;
+  margin-top: 1.4em;
+}
+.prose a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.prose a:hover {
+  text-decoration-thickness: 2px;
+}
+.prose a.wikilink {
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+}
+.prose a.wikilink:hover {
+  text-decoration-style: solid;
+}
+/* A link to a tale that does not exist: quieter, no underline, not a link. */
+.prose .wikilink-broken {
+  color: var(--text2);
+}
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 0.12em 0.36em;
+}
+.prose pre {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 20px 22px;
+  overflow-x: auto;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  font-size: 1em;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.2em;
+}
+.prose li + li,
+.prose li > ul,
+.prose li > ol {
+  margin-top: 0.45em;
+}
+.prose li > p {
+  margin: 0;
+}
+.prose li > p + p {
+  margin-top: 0.6em;
+}
+.prose blockquote {
+  padding-inline-start: 20px;
+  border-inline-start: 3px solid var(--accent);
+  color: var(--text2);
+}
+.prose blockquote > * {
+  margin: 0;
+}
+.prose blockquote > * + * {
+  margin-top: 0.8em;
+}
+.prose hr {
+  height: 0;
+  border: 0;
+  border-top: 2px solid var(--border);
+}
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.prose th,
+.prose td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+.prose th {
+  font-weight: 700;
+}
+.prose th[align="center"],
+.prose td[align="center"] {
+  text-align: center;
+}
+.prose th[align="right"],
+.prose td[align="right"] {
+  text-align: right;
+}
+.prose input[type="checkbox"] {
+  margin: 0 0.4em 0 0;
+  accent-color: var(--accent);
+}
+.prose del {
+  color: var(--text2);
+}
+
+/* Figures: full width of the prose, caption under the image. */
+.prose figure img {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+}
+.prose figcaption {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text2);
+}
+
+/* Footnotes: a numbered list after the prose, with a link back to the reference. */
+.prose sup a {
+  text-decoration: none;
+  font-size: 0.8em;
+}
+.prose .footnotes {
+  margin-top: 2.2em;
+  padding-top: 20px;
+  border-top: 2px solid var(--border);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.prose .footnotes ol {
+  margin: 0;
+}
+.prose .footnotes li + li {
+  margin-top: 0.6em;
+}
+.prose .footnotes p {
+  margin: 0;
+}
+.prose .data-footnote-backref {
+  text-decoration: none;
+}
+
+/* Tags and "Read this tale as markdown" */
+.tfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 28px;
+  border-top: 2px solid var(--border);
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.as-markdown {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ─── Side column ─── */
+
+.trail {
+  flex: 0 0 300px;
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.toc {
+  display: flex;
+  flex-direction: column;
+}
+.toc .label {
+  margin-bottom: 6px;
+}
+.toc ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toc a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--text2);
+  font-weight: 600;
+}
+.toc a:hover {
+  color: var(--ink);
+}
+.ixn {
+  flex: none;
+  width: 34px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.related-group {
+  display: flex;
+  flex-direction: column;
+}
+.related-group .label {
+  margin-bottom: 8px;
+}
+.related-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.related-group a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 2px dashed var(--rule-dashed);
+}
+.related-group .tt {
+  font-weight: 700;
+}
+.related-group .rmeta {
+  font-size: 14px;
+  color: var(--text2);
+}
+
+/* ─── Keep reading ─── */
+
+.keep {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-block: 32px 64px;
+}
+.keep ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.keep a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+}
+.keep .tt {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.keep .kmeta {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}
+.keep .kdesc {
+  color: var(--text2);
+}
+.keep .more {
+  font-weight: 700;
+}
+
+/* Rise: tales fade and rise as they come into view, where the browser can do it with CSS. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.98);
+      }
+    }
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+/* Between phone and desktop the side column has no room: it drops below the tale. */
+@media (max-width: 980px) {
+  .tpage {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 48px;
+  }
+  .tmain {
+    max-width: 720px;
+    flex: none;
+  }
+  .trail {
+    position: static;
+    flex: none;
+    max-width: 720px;
+  }
+}
+
+/* ─── Tale page on phones ─── */
+
+@media (max-width: 640px) {
+  .tpage {
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 28px;
+    gap: 40px;
+  }
+  .tmain {
+    max-width: none;
+    flex: none;
+    gap: 32px;
+  }
+  .th1 {
+    font-size: 28px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .tdesc {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .tmeta {
+    font-size: 14px;
+  }
+  .prose {
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .prose h1,
+  .prose h2 {
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .prose h3 {
+    font-size: 18px;
+  }
+  .prose h2,
+  .prose h3,
+  .prose h4,
+  .prose h5,
+  .prose h6 {
+    scroll-margin-top: 80px;
+  }
+  .prose pre {
+    font-size: 13px;
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .prose .footnotes {
+    font-size: 14px;
+  }
+  .trail {
+    position: static;
+    flex: none;
+  }
+  .toc a {
+    min-height: 44px;
+  }
+  .keep {
+    padding-top: 8px;
+  }
+  .keep .tt {
+    font-size: 20px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .keep .kmeta {
+    font-size: 14px;
+  }
+}

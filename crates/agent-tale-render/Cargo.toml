@@ -17,3 +17,4 @@ workspace = true
 [dependencies]
 agent-tale-core = { path = "../agent-tale-core" }
 markdown = "1.0.0"
+minijinja = { version = "3.1.0", default-features = false, features = ["multi_template"] }
