@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{% if list.topic %}{{ list.topic.name }}{% else %}All tales{% endif %} — {{ site.title }}{% endblock %}
+{% block description %}<meta name="description" content="{% include "list-lede.html" %}">
+{% endblock %}
+{% block main %}
+{% set topic = list.topic %}<section class="shell lhead">
+<h1 class="th1">{% if topic %}{{ topic.name }}{% else %}All tales{% endif %}</h1>
+<p class="tdesc">{% include "list-lede.html" %}</p>
+{% set row = topics.row[:7] %}{% set row_slugs = row | map(attribute="slug") | list %}{% set phone_slugs = topics.row[:5] | map(attribute="slug") | list %}<nav class="frow" aria-label="Topics">
+<a class="fp{% if not topic %} on{% endif %}" href="{{ all_tales.href }}"{% if not topic %} aria-current="page"{% endif %}>All tales <small>{{ all_tales.count }}</small></a>
+<a class="fp fp-all" href="{{ topics.href }}">All topics <small>{{ topics.count }}</small></a>
+{% for t in row %}{% set here = topic and t.slug == topic.slug %}<a class="fp{% if loop.index > 5 %} fpd{% endif %}{% if here %} on{% endif %}" href="{{ t.href }}"{% if here %} aria-current="page"{% endif %}>{{ t.name }} <small>{{ t.count }}</small></a>
+{% endfor %}{% if topic and topic.slug not in row_slugs %}<a class="fp on" href="{{ topic.href }}" aria-current="page">{{ topic.name }} <small>{{ topic.count }}</small></a>
+{% elif topic and topic.slug not in phone_slugs %}<a class="fp on fpp" href="{{ topic.href }}" aria-current="page">{{ topic.name }} <small>{{ topic.count }}</small></a>
+{% endif %}</nav>
+</section>
+<div class="shell lpage">
+<div class="lmain">
+{% for m in list.months %}<section class="lgroup" aria-labelledby="month-{{ m.key }}">
+<h2 class="lgroup-head" id="month-{{ m.key }}"><span>{{ m.date | date("month_full") }}</span><span class="lgroup-count">{{ m.count }} tale{% if m.count != 1 %}s{% endif %}</span></h2>
+{% for t in m.tales %}{% include "tale-row.html" %}{% endfor %}
+</section>
+{% endfor %}</div>
+<aside class="lrail">
+{% if side.series %}<section class="related-group" aria-labelledby="side-series">
+<h2 id="side-series" class="label">Series</h2>
+<ul>{% for s in side.series %}<li><a class="tale-link" href="{{ s.href }}"><span class="tt">{{ s.name }}</span><span class="rmeta">{{ s.parts }} tale{% if s.parts != 1 %}s{% endif %}{% if s.author %} · {{ s.author.name }}, {{ s.author.kind }}{% endif %}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}{% set writers = side.authors | selectattr("tales") | list %}{% if writers %}<section class="related-group side-authors" aria-labelledby="side-authors">
+<h2 id="side-authors" class="label">Authors</h2>
+<ul>{% for a in writers %}<li><a class="tale-link" href="{{ a.href }}">{% if a.avatar %}<img class="side-avatar" src="{{ a.avatar }}" alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}<span class="side-who"><span class="tt">{{ a.name }}</span><span class="rmeta">{{ a.kind }} · {{ a.tales }} tale{% if a.tales != 1 %}s{% endif %}</span></span></a></li>{% endfor %}</ul>
+<a class="side-more tale-link" href="/crew/">Meet the crew<span class="arrow" aria-hidden="true">→</span></a>
+</section>
+{% endif %}<section class="related-group side-follow" aria-labelledby="side-follow">
+<h2 id="side-follow" class="label">Follow</h2>
+<a class="tale-link" href="{{ side.feed }}"><span class="tt">RSS feed</span></a>
+</section>
+</aside>
+</div>
+{% endblock %}

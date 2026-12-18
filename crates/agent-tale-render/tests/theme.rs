@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::{Authors, Date, Graph, Tale, parse_tale};
-use agent_tale_render::{Link, Site, Theme, build_tale_pages, format_date};
+use agent_tale_render::{Link, Site, Theme, build_pages, format_date};
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
@@ -49,8 +49,7 @@ fn build_with(
     theme: &Theme,
 ) -> (BTreeMap<String, String>, Vec<String>) {
     let graph = Graph::from_tales(tales, "posts");
-    let built =
-        build_tale_pages(tales, &graph, authors, site, theme).unwrap_or_else(|e| panic!("{e}"));
+    let built = build_pages(tales, &graph, authors, site, theme).unwrap_or_else(|e| panic!("{e}"));
     let files = built
         .files
         .into_iter()
@@ -93,7 +92,13 @@ fn a_theme_is_every_template_and_every_asset_in_its_folder() {
     let theme = theme();
     assert_eq!(
         theme.template_names(),
-        ["base.html", "parts/body.html", "tale.html"]
+        [
+            "base.html",
+            "list.html",
+            "parts/body.html",
+            "tale.html",
+            "topics.html"
+        ]
     );
     // A file whose name starts with "." is not published.
     assert_eq!(
@@ -196,7 +201,7 @@ fn a_template_cannot_include_a_file_by_path() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_tale_pages(&tales, &graph, &Authors::default(), &site(), &theme)
+    let e = build_pages(&tales, &graph, &Authors::default(), &site(), &theme)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
@@ -355,7 +360,7 @@ fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
     let tales = [tale("a", "title: A\ndate: 2026-01-01", "")];
     let graph = Graph::from_tales(&tales, "posts");
-    let e = build_tale_pages(&tales, &graph, &Authors::default(), &site(), &theme)
+    let e = build_pages(&tales, &graph, &Authors::default(), &site(), &theme)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
@@ -581,4 +586,123 @@ fn the_before_filter_cuts_at_the_first_separator() {
         field(&files["tales/c/index.html"], "short_title"),
         ": starts with one"
     );
+}
+
+// ─── rust-03e: the list pages and the topics index ───
+
+fn list_tales() -> Vec<Tale> {
+    vec![
+        tale(
+            "old",
+            "title: Old\ndate: 2026-03-15\ntags: [graph, Notes]\nauthor: tim",
+            "",
+        ),
+        tale(
+            "mid-b",
+            "title: Mid B\ndate: 2026-04-02\ntags: [graph]\nseries: S\nseriesOrder: 2\nauthor: tim",
+            "",
+        ),
+        tale(
+            "mid-a",
+            "title: Mid A\ndate: 2026-04-02\ntags: [GRAPH, 3d]\nseries: S\nseriesOrder: 1\nauthor: tim",
+            "",
+        ),
+        tale(
+            "new",
+            "title: New\ndate: 2026-04-09\ntags: [notes, ภาษาไทย]\nauthor: vashira",
+            "",
+        ),
+        tale(
+            "draft",
+            "title: Draft\ndate: 2026-04-10\ntags: [graph, hidden]\ndraft: true",
+            "",
+        ),
+    ]
+}
+
+#[test]
+fn all_tales_newest_first_grouped_by_month_with_counts() {
+    let (files, _) = build_with(&list_tales(), &authors(), &site(), &theme());
+    let list = &files["tales/index.html"];
+    assert_eq!(field(list, "count"), "4/4");
+    // Ties (mid-a and mid-b, same day) by slug; the draft is left out.
+    assert_eq!(
+        field(list, "months"),
+        "April 2026(3):new,mid-a,mid-b,;March 2026(1):old,;"
+    );
+    assert_eq!(field(list, "series"), "mid-a=S 1/2;mid-b=S 2/2;");
+    assert_eq!(field(list, "topic"), "");
+    assert_eq!(field(list, "menu"), "Tales*;About;");
+    assert_eq!(field(list, "canonical"), "https://journal.example/tales/");
+}
+
+#[test]
+fn topics_merge_by_slug_and_say_so() {
+    let (files, warnings) = build_with(&list_tales(), &authors(), &site(), &theme());
+    assert_eq!(
+        warnings,
+        [
+            "tags \"graph\" (2 tales), \"GRAPH\" (1 tale) make one topic, graph; it is shown as \"graph\"",
+            "tags \"Notes\" (1 tale), \"notes\" (1 tale) make one topic, notes; it is shown as \"Notes\"",
+        ]
+    );
+    let index = &files["topics/index.html"];
+    assert_eq!(field(index, "counts"), "4/4");
+    // By name without regard to case; a draft's tags are not topics.
+    assert_eq!(field(index, "all"), "3d(1);graph(3);Notes(2);ภาษาไทย(1);");
+}
+
+#[test]
+fn the_topic_row_holds_topics_with_two_or_more_most_first() {
+    let (files, _) = build_with(&list_tales(), &authors(), &site(), &theme());
+    assert_eq!(
+        field(&files["tales/index.html"], "row"),
+        "graph(3);Notes(2);"
+    );
+}
+
+#[test]
+fn the_index_groups_by_letter_with_the_rest_last() {
+    let (files, _) = build_with(&list_tales(), &authors(), &site(), &theme());
+    let index = &files["topics/index.html"];
+    // A digit and a Thai name go in the group for anything else, after Z.
+    assert_eq!(
+        field(index, "groups"),
+        "G[letter-g]:graph,;N[letter-n]:Notes,;#[letter-other]:3d,ภาษาไทย,;"
+    );
+    assert_eq!(field(index, "letters"), "GN");
+    assert_eq!(field(index, "others"), "yes");
+    assert_eq!(field(index, "menu"), "Tales*;About;");
+}
+
+#[test]
+fn a_topic_page_is_the_list_of_its_tales() {
+    let (files, _) = build_with(&list_tales(), &authors(), &site(), &theme());
+    let notes = &files["topics/notes/index.html"];
+    assert_eq!(field(notes, "topic"), "Notes|notes|/topics/notes/|2");
+    assert_eq!(field(notes, "count"), "2/4");
+    assert_eq!(
+        field(notes, "months"),
+        "April 2026(1):new,;March 2026(1):old,;"
+    );
+    assert_eq!(
+        field(notes, "canonical"),
+        "https://journal.example/topics/notes/"
+    );
+    assert!(files.contains_key("topics/3d/index.html"));
+    assert!(!files.contains_key("topics/hidden/index.html"));
+    // Singular and plural are the theme's: it gets the counts.
+    assert_eq!(field(&files["topics/3d/index.html"], "count"), "1/4");
+}
+
+#[test]
+fn the_side_column_has_the_series_the_authors_and_the_feed() {
+    let (files, _) = build_with(&list_tales(), &authors(), &site(), &theme());
+    let list = &files["tales/index.html"];
+    assert_eq!(field(list, "side_series"), "S|/series/s/|2|Tim;");
+    assert_eq!(
+        field(list, "side_authors"),
+        "Tim|agent|/authors/tim/|3;Vashira|human|/authors/vashira/|1;"
+    );
+    assert_eq!(field(list, "feed"), "/rss.xml");
 }

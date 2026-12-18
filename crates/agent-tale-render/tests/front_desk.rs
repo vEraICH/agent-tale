@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::{Authors, Graph, Tale, parse_tale, read_authors, read_tales};
-use agent_tale_render::{Link, LinkGroup, Site, Theme, build_tale_pages};
+use agent_tale_render::{Link, LinkGroup, Site, Theme, build_pages};
 
 const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
@@ -46,7 +46,7 @@ fn vra_lab_authors() -> Authors {
 
 fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
     let graph = Graph::from_tales(tales, "posts");
-    build_tale_pages(tales, &graph, &vra_lab_authors(), site, &front_desk())
+    build_pages(tales, &graph, &vra_lab_authors(), site, &front_desk())
         .unwrap_or_else(|e| panic!("{e}"))
         .files
         .into_iter()
@@ -97,7 +97,14 @@ fn every_live_and_example_tale_renders_with_one_h1_a_title_the_csp_and_lang() {
         let tales = corpus(dir);
         let files = build(&tales, &site(None));
         let pages = pages(&files);
-        assert_eq!(pages.len(), tales.len(), "{dir}: one page per tale");
+        let tale_pages = pages
+            .iter()
+            .filter(|(p, _)| p.starts_with("tales/") && p.as_str() != "tales/index.html")
+            .count();
+        assert_eq!(tale_pages, tales.len(), "{dir}: one page per tale");
+        // Every page, of every kind: the tales, the list, the topics index and each topic.
+        assert!(pages.iter().any(|(p, _)| p.as_str() == "tales/index.html"));
+        assert!(pages.iter().any(|(p, _)| p.as_str() == "topics/index.html"));
         for (path, html) in pages {
             assert_eq!(html.matches("<h1").count(), 1, "{path}: one h1");
             assert_eq!(html.matches("<title>").count(), 1, "{path}: a title");
@@ -528,4 +535,148 @@ fn the_neighbours_picture_names_a_tale_up_to_its_first_colon() {
     assert!(two.contains(
         "<span class=\"tt\">The Graph Awakens: When Connections Become the Product</span>"
     ));
+}
+
+// ─── rust-03e: the list page and the topics pages ───
+
+#[test]
+fn the_list_page_has_the_count_the_months_and_the_topic_row() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let list = String::from_utf8_lossy(&files["tales/index.html"]).into_owned();
+    assert!(list.contains("<title>All tales — VRA Lab</title>"));
+    assert!(list.contains("<meta name=\"description\" content=\"10 tales, newest first.\">"));
+    assert!(list.contains("<p class=\"tdesc\">10 tales, newest first.</p>"));
+    assert!(list.contains("<span>April 2026</span><span class=\"lgroup-count\">8 tales</span>"));
+    assert!(list.contains("<span>March 2026</span><span class=\"lgroup-count\">2 tales</span>"));
+    assert_eq!(list.matches("<a class=\"lrow tale-link\"").count(), 10);
+    let row: Vec<String> = list
+        .split("<a class=\"fp")
+        .skip(1)
+        .map(|a| {
+            let text = &a[a.find('>').unwrap_or(0) + 1..a.find(" <small>").unwrap_or(0)];
+            let desk = if a.starts_with(" fpd") {
+                " (desktop)"
+            } else {
+                ""
+            };
+            format!("{text}{desk}")
+        })
+        .collect();
+    assert_eq!(
+        row,
+        [
+            "All tales",
+            "All topics",
+            "agent-tale",
+            "meta",
+            "devlog",
+            "ai",
+            "building",
+            "knowledge (desktop)",
+            "society (desktop)",
+        ]
+    );
+    assert!(list.contains(
+        "<a class=\"fp on\" href=\"/tales/\" aria-current=\"page\">All tales <small>10</small></a>"
+    ));
+    assert!(
+        list.contains("<a href=\"/tales/\" class=\"nav-link\" aria-current=\"true\">Tales</a>")
+    );
+    // The side column: the series with its author, Tim with his six tales, the feed.
+    assert!(list.contains("<span class=\"tt\">Building VRA Lab</span><span class=\"rmeta\">3 tales · Tim, agent</span>"));
+    assert!(list.contains("<span class=\"rmeta\">agent · 6 tales</span>"));
+    assert!(list.contains("<a class=\"tale-link\" href=\"/rss.xml\">"));
+    assert!(!list.contains("author to confirm"));
+}
+
+#[test]
+fn a_topic_page_selects_its_pill_and_says_how_many_tales() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let page = |slug: &str| {
+        String::from_utf8_lossy(&files[&format!("topics/{slug}/index.html")]).into_owned()
+    };
+    let agent_tale = page("agent-tale");
+    assert!(agent_tale.contains("<h1 class=\"th1\">agent-tale</h1>"));
+    assert!(agent_tale.contains("<p class=\"tdesc\">7 tales about agent-tale.</p>"));
+    assert!(agent_tale.contains("<a class=\"fp on\" href=\"/topics/agent-tale/\" aria-current=\"page\">agent-tale <small>7</small></a>"));
+    assert!(
+        agent_tale.contains("<a class=\"fp\" href=\"/tales/\">All tales <small>10</small></a>")
+    );
+    // A topic not in the row is selected at the end; a desktop-only one is repeated for phones.
+    let css = page("css");
+    assert!(css.contains("<p class=\"tdesc\">1 tale about css.</p>"));
+    assert!(css.contains("<a class=\"fp on\" href=\"/topics/css/\" aria-current=\"page\">css <small>1</small></a>\n</nav>"));
+    let knowledge = page("knowledge");
+    assert!(knowledge.contains("<a class=\"fp fpd on\" href=\"/topics/knowledge/\""));
+    assert!(knowledge.contains("<a class=\"fp on fpp\" href=\"/topics/knowledge/\""));
+    assert!(
+        knowledge
+            .contains("<a href=\"/tales/\" class=\"nav-link\" aria-current=\"true\">Tales</a>")
+    );
+}
+
+#[test]
+fn the_topics_index_counts_add_up() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let files = build(&tales, &site(None));
+    let index = String::from_utf8_lossy(&files["topics/index.html"]).into_owned();
+    assert!(index.contains("<p class=\"tdesc\">An index of 20 topics across 10 tales.</p>"));
+    let entries: Vec<(String, usize)> = index
+        .split("<span class=\"tt\">")
+        .skip(1)
+        .filter_map(|e| {
+            let name = e.split("</span>").next()?.to_owned();
+            let count = e
+                .split("<span class=\"pn\">")
+                .nth(1)?
+                .split("</span>")
+                .next()?
+                .parse()
+                .ok()?;
+            Some((name, count))
+        })
+        .collect();
+    assert_eq!(entries.len(), 20);
+    let tags: usize = tales
+        .iter()
+        .filter_map(|t| t.frontmatter.as_ref().ok())
+        .map(|fm| fm.tags.len())
+        .sum();
+    assert_eq!(entries.iter().map(|(_, n)| n).sum::<usize>(), tags);
+    let linked: String = index
+        .split("<a class=\"azl\" href=\"#")
+        .skip(1)
+        .filter_map(|a| a.split('>').nth(1)?.split('<').next())
+        .collect();
+    assert_eq!(linked, "ABCDEGHIKLMPRST");
+    assert_eq!(
+        index
+            .matches("<span class=\"azl off\" aria-hidden=\"true\">")
+            .count(),
+        11
+    );
+    assert!(index.contains("<a class=\"ie many tale-link\" href=\"/topics/agent-tale/\"><span class=\"tt\">agent-tale</span><span class=\"lead\" aria-hidden=\"true\"></span><span class=\"pn\">7</span></a>"));
+    assert!(index.contains("<a class=\"ie tale-link\" href=\"/topics/css/\">"));
+}
+
+#[test]
+fn the_list_pages_load_nothing_from_another_site() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    for (path, html) in pages(&files)
+        .into_iter()
+        .filter(|(p, _)| !p.starts_with("tales/") || p.as_str() == "tales/index.html")
+    {
+        for src in attribute_values(&html, "src") {
+            assert!(!is_other_site(src), "{path}: {src}");
+        }
+        for href in attribute_values(&html, "href") {
+            assert!(
+                !is_other_site(href)
+                    || href == "https://github.com/vEraICH"
+                    || href == "https://github.com/vEraICH/agent-tale"
+                    || href.starts_with("https://www.vra-lab.tech/"),
+                "{path}: {href}"
+            );
+        }
+    }
 }
