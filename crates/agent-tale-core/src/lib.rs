@@ -55,7 +55,8 @@ pub use settings::{
     Folders, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink, SettingsRead, parse_settings,
 };
 pub use tale::{
-    Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
+    Body, Tale, body_of, find_tales, parse_options, parse_tale, read_body, read_tales,
+    slug_from_path,
 };
 pub use topics::{Topic, TopicMerge, TopicSet};
 pub use traverse::{GraphStats, RELATED_LIMIT};

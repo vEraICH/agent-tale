@@ -170,6 +170,11 @@ fn is_block(node: &Node) -> bool {
     )
 }
 
+/// A tale's body: the text after its frontmatter, unchanged, split the way the core reads it.
+pub fn body_of(raw: &str) -> &str {
+    crate::matter::split(raw).content
+}
+
 /// Every `.md` and `.mdx` file under `dir`: depth first, each folder's names in byte order.
 /// A folder or file that can't be looked at is skipped, as the Node core did.
 pub fn find_tales(dir: &Path) -> Vec<PathBuf> {
