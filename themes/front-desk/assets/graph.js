@@ -1,6 +1,7 @@
-// The graph page's one script: picking a tale. Click or tap a tale in the map, the tray or the
-// walk, or press Enter or Space on it, and it becomes the picked tale: the map, the beads, the
-// walk and the side card follow, the address gains #<slug>, and opening the page with such an
+// Picking a tale in the turning graph, on the graph page and in the home page's hero. Click or
+// tap a tale in the map, the tray or the walk, or press Enter or Space on it, and it becomes the
+// picked tale: the map, the beads, the walk and the card beside it follow. Where the page asks
+// for it (data-graph-address), the address gains #<slug>, and opening the page with such an
 // address picks that tale. It also holds the turning graph still while a finger is on it.
 //
 // It reads /graph.json. If that fails, or does not match the page, it changes nothing: the page
@@ -11,7 +12,9 @@
   if (!root || !window.fetch || !window.history || !Element.prototype.closest) return;
   var map = root.querySelector('[data-orb="map"]');
   var walk = root.querySelector('[data-orb="walk"]');
-  if (!map || !walk) return;
+  var address = root.hasAttribute('data-graph-address');
+  if (!map) return;
+  var orbs = walk ? [map, walk] : [map];
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MOST_AROUND = 12;
@@ -57,6 +60,8 @@
     Object.keys(nodes).forEach(function (id) { bySlug[nodes[id].slug] = id; });
     var side = {
       title: root.querySelector('[data-g="title"]'),
+      short: root.querySelector('[data-g="short"]'),
+      desc: root.querySelector('[data-g="desc"]'),
       meta: root.querySelector('[data-g="meta"]'),
       read: root.querySelector('[data-g="read"]'),
       to: root.querySelector('[data-g="to"]'),
@@ -68,13 +73,18 @@
       moreCount: root.querySelector('[data-g="walk-more-n"]')
     };
     var beads = map.querySelector('[data-orb-beads]');
-    var walkDisc = walk.querySelector('[data-orb-walk]');
+    var walkDisc = walk && walk.querySelector('[data-orb-walk]');
+    // The tales that have a place on this map's disc: beads run only between them.
+    var placed = {};
+    map.querySelectorAll('.orb-n .vgn[data-id]').forEach(function (el) {
+      placed[el.getAttribute('data-id')] = true;
+    });
     var first = root.querySelector('.vgn.sel, .gt.sel');
     var picked = first ? first.getAttribute('data-id') : null;
 
     // The tales in the map and the walk become buttons that pick, reachable by keyboard in the
     // order "most linked first"; the tray's tales pick too.
-    [map, walk].forEach(function (orb) {
+    orbs.forEach(function (orb) {
       orb.removeAttribute('aria-hidden');
       orb.setAttribute('role', 'group');
       orb.setAttribute('aria-label', 'Pick a tale');
@@ -97,7 +107,7 @@
     });
 
     // Hold the turn still while a finger (or a pressed pointer) is on the graph.
-    [map, walk].forEach(function (orb) {
+    orbs.forEach(function (orb) {
       var release = function () { orb.classList.remove('held'); };
       orb.addEventListener('pointerdown', function () { orb.classList.add('held'); });
       orb.addEventListener('pointerup', release);
@@ -105,8 +115,10 @@
       orb.addEventListener('pointerleave', release);
     });
 
-    window.addEventListener('hashchange', fromAddress);
-    fromAddress();
+    if (address) {
+      window.addEventListener('hashchange', fromAddress);
+      fromAddress();
+    }
 
     function fromAddress() {
       var slug = decodeURIComponent(location.hash.slice(1));
@@ -122,7 +134,7 @@
     function pick(id, byHand) {
       var node = nodes[id];
       if (!node) return;
-      var hadFocusInWalk = walk.contains(document.activeElement);
+      var hadFocusInWalk = walk ? walk.contains(document.activeElement) : false;
       picked = id;
       var around = {};
       node.neighbours.forEach(function (n) { around[n] = true; });
@@ -145,7 +157,8 @@
       if (beads) {
         clear(beads);
         var runs = node.linked_from.map(function (n) { return [n, id]; })
-          .concat(node.links_to.map(function (n) { return [id, n]; }));
+          .concat(node.links_to.map(function (n) { return [id, n]; }))
+          .filter(function (run) { return placed[run[0]] && placed[run[1]]; });
         runs.forEach(function (run, i) {
           beads.appendChild(bead('f-' + run[0] + ' t-' + run[1] + ' sd' + (i % 5)));
         });
@@ -164,7 +177,7 @@
         el.classList.add('rip');
       });
 
-      if (byHand) history.replaceState(null, '', '#' + encodeURIComponent(node.slug));
+      if (byHand && address) history.replaceState(null, '', '#' + encodeURIComponent(node.slug));
       if (hadFocusInWalk) {
         var middle = walk.querySelector('.orb-c [data-id]');
         if (middle) middle.focus();
@@ -227,6 +240,8 @@
     // The side card: the picked tale, then its links each way.
     function fillSide(node) {
       if (side.title) side.title.textContent = node.title;
+      if (side.short) side.short.textContent = short(node.title);
+      if (side.desc) side.desc.textContent = typeof node.description === 'string' ? node.description : '';
       if (side.meta) side.meta.textContent = meta(node);
       if (side.read) side.read.href = node.href;
       list(side.to, side.toBox, node.links_to, '→');

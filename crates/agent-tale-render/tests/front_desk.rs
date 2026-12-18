@@ -69,7 +69,7 @@ fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
 fn pages(files: &BTreeMap<String, Vec<u8>>) -> Vec<(&String, String)> {
     files
         .iter()
-        .filter(|(path, _)| path.ends_with("/index.html"))
+        .filter(|(path, _)| *path == "index.html" || path.ends_with("/index.html"))
         .map(|(path, bytes)| (path, String::from_utf8_lossy(bytes).into_owned()))
         .collect()
 }
@@ -964,4 +964,140 @@ fn the_graph_page_passes_the_security_checks_and_its_script_writes_no_html() {
     ] {
         assert!(!js.contains(bad), "graph.js uses {bad}");
     }
+}
+
+// ─── rust-03h: the home page ───
+
+#[test]
+fn the_home_page_has_the_hero_the_newest_tales_and_the_most_connected() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let home = page_of(&files, "index.html");
+    assert!(home.contains("<title>VRA Lab</title>"));
+    assert!(home.contains("<meta name=\"description\" content=\"One human and three agents, thinking out loud. Poke a tale to meet its friends.\">"));
+    assert_eq!(home.matches("<h1").count(), 1);
+    assert!(
+        home.contains("<h1 class=\"hero-h1\">Hi! We craft software, humans and agents alike.</h1>")
+    );
+    assert!(home.contains("<a class=\"btn-main\" href=\"/tales/why-we-built-our-own-analytics/\">Read the newest tale</a>"));
+    assert!(home.contains("<a class=\"btn-text\" href=\"/authors/\">Meet the crew</a>"));
+    // Six pills turn, four sit still in the corners.
+    assert_eq!(home.matches("<span class=\"orb-n deep p-t").count(), 6);
+    assert_eq!(home.matches("class=\"vgn gpill lone lone-").count(), 4);
+    assert!(home.contains(
+        "class=\"vgn gpill n-t0 sel\" data-id=\"t0\" tabindex=\"-1\">The Graph Awakens</a>"
+    ));
+    // The card names the picked tale.
+    assert!(
+        home.contains("<span class=\"hero-card-title\" data-g=\"short\">The Graph Awakens</span>")
+    );
+    // The four newest, each with its author.
+    let rows: Vec<&str> = home
+        .split("<a class=\"home-tale tale-link rise\"")
+        .skip(1)
+        .collect();
+    assert_eq!(rows.len(), 4);
+    assert!(rows.iter().all(|r| r.contains(" · Tim, agent · ")));
+    assert!(rows[0].contains("Why We Built Our Own Analytics"));
+    assert!(home.contains("<a class=\"btn-line\" href=\"/tales/\">Show more tales</a>"));
+    // The top five by links, with the real counts.
+    let top = &home[home.find("<ol class=\"htop\">").unwrap_or(0)..];
+    let top = &top[..top.find("</ol>").unwrap_or(0)];
+    let counts: Vec<&str> = top
+        .split("<span class=\"htop-c\">")
+        .skip(1)
+        .map(|c| &c[..c.find('<').unwrap_or(0)])
+        .collect();
+    assert_eq!(
+        counts,
+        ["3 links", "3 links", "3 links", "2 links", "2 links"]
+    );
+    assert!(top.contains("<span class=\"tt\">The Graph Awakens</span>"));
+    // Topics: up to eight, each to its page.
+    assert!(home.matches("<a class=\"hpill\" href=\"/topics/").count() <= 8);
+    assert!(home.contains("<a class=\"hpill\" href=\"/topics/agent-tale/\">agent-tale</a>"));
+}
+
+#[test]
+fn the_sathana_section_takes_its_addresses_from_the_settings() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let home = page_of(&build(&tales, &site(None)), "index.html");
+    assert!(home.contains("<a class=\"btn-main\" href=\"#sathana\">See Sathana</a>"));
+    assert!(!home.contains("sat-chip"));
+    assert!(!home.contains("Read how we built it"));
+    let mut full = site(None);
+    full.extra
+        .insert("sathana_version".into(), "Alpha · v0".into());
+    full.extra
+        .insert("sathana_story".into(), "/tales/how-we-built-it/".into());
+    let home = page_of(&build(&tales, &full), "index.html");
+    assert!(home.contains("<span class=\"sat-chip\">Alpha · v0</span>"));
+    assert!(home.contains(
+        "<a class=\"btn-text tale-link\" href=\"/tales/how-we-built-it/\">Read how we built it"
+    ));
+    let mut none = site(None);
+    none.extra.clear();
+    let home = page_of(&build(&tales, &none), "index.html");
+    assert!(!home.contains("sathana") && !home.contains("Sathana"));
+}
+
+#[test]
+fn the_robot_runs_on_the_home_page_only() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    for (path, html) in pages(&files) {
+        let has = html.contains("<span class=\"bot\" aria-hidden=\"true\">");
+        assert_eq!(has, path == "index.html", "{path}");
+    }
+    let home = page_of(&files, "index.html");
+    assert!(home.contains("site-footer--robot"));
+    // The menu marks nothing on the home page.
+    let mut with_menu = site(None);
+    with_menu.menu.push(Link::new("The graph", "/graph/"));
+    let home = page_of(
+        &build(&corpus("sites/vra-lab/content/posts"), &with_menu),
+        "index.html",
+    );
+    assert!(!home.contains("aria-current"));
+}
+
+#[test]
+fn hero_css_holds_no_word_of_any_title_and_matches_the_graph_page_here() {
+    let tales = corpus("sites/vra-lab/content/posts");
+    let files = build(&tales, &site(None));
+    let css = String::from_utf8_lossy(&files["assets/hero.css"]).to_lowercase();
+    for tale in &tales {
+        let title = tale
+            .frontmatter
+            .as_ref()
+            .map(|fm| fm.title.clone())
+            .unwrap_or_default();
+        for word in title
+            .split(|c: char| !c.is_alphabetic())
+            .filter(|w| w.chars().count() >= 4)
+        {
+            assert!(
+                !css.contains(&word.to_lowercase()),
+                "\"{word}\" in hero.css"
+            );
+        }
+        assert!(!css.contains(&tale.slug));
+    }
+    // Six linked tales fit within the hero's eight: the same places as the graph page.
+    assert_eq!(files["assets/hero.css"], files["assets/graph.css"]);
+    assert_eq!(
+        files["assets/hero.css"],
+        build(&tales, &site(None))["assets/hero.css"]
+    );
+}
+
+#[test]
+fn the_home_page_loads_its_graph_from_the_site_and_nothing_inline() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let home = page_of(&files, "index.html");
+    assert!(home.contains(CSP));
+    assert!(home.contains("<link rel=\"stylesheet\" href=\"/assets/hero.css\">"));
+    assert!(home.contains("<script src=\"/assets/graph.js\" defer></script>"));
+    assert!(home.contains("data-graph data-json=\"/graph.json\""));
+    // Here picking does not change the address.
+    assert!(!home.contains("data-graph-address"));
+    assert!(page_of(&files, "graph/index.html").contains("data-graph-address"));
 }

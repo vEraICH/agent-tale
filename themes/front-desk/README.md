@@ -12,14 +12,20 @@ themes/front-desk/
                neighbours.html, index-bar.html, list.html, list-lede.html, tale-row.html,
                topics.html, authors.html, author.html, crew-lede.html, series-list.html,
                series.html, series-lede.html, series-facts.html, graph.html, orb-map.html,
-               orb-walk.html (minijinja)
+               orb-walk.html, orb-places.css, home.html, hero-limits.html (minijinja)
   assets/      every file here is published at /assets/ (files starting with "." are not)
-  generated/   graph.css: written at each build to /assets/graph.css, from the graph's ids and numbers only
+  generated/   graph.css and hero.css: written at each build to /assets/, from the graph's ids and numbers only
 ```
 
 The turning graph is one component, `orb-map.html` (the whole map) and `orb-walk.html` (the phone walk), with its
 own class names (`orb-`, `vg`), kept apart from the graph page's (`g`). Its tilt is a skin: `orb-k-flat` (0.5) on
-the graph page. The home page will include `orb-map.html` with its own skin.
+the graph page; `orb-home` on the home page (0.62, 1.5 on phones), where `orb_pills` makes the tales pills and the
+unlinked ones sit still in the corners. `orb-places.css` writes the places for both generated stylesheets.
+`hero-limits.html` says how much of the graph the hero shows (eight linked, four unlinked).
+
+The home page is VRA Lab's: its hero words and the Sathana section live in `home.html`. The Sathana section shows
+only when the journal sets `sathana` (its address); `sathana_version` adds the version chip and `sathana_story` the
+link "Read how we built it". The robot runs in the footer of the home page only (`footer_robot`).
 
 The engine gives each template data and no words: the theme decides what is written and how. A journal's own
 template folder can replace any of these templates by name.
@@ -31,7 +37,7 @@ template folder can replace any of these templates by name.
 | `assets/style.css` | The whole stylesheet: tokens, type, the shell and the tale page |
 | `assets/theme.js` | Day/night: picks the theme before first paint, and runs the button |
 | `assets/menu.js` | The phone menu: Escape and a click outside close it. It opens and closes without this |
-| `assets/graph.js` | The graph page's picking: reads `/graph.json`; the map, the beads, the walk and the side card follow the picked tale, and the address gains `#<slug>`. Holds the graph still while touched. Without it the page shows the most linked tale picked |
+| `assets/graph.js` | Picking in the turning graph, on the graph page and in the home page's hero: reads `/graph.json`; the map, the beads, the walk and the card follow the picked tale; on the graph page (`data-graph-address`) the address gains `#<slug>`. Holds the graph still while touched. Without it the page shows the most linked tale picked |
 | `assets/index.js` | "In this tale": names the section being read in the phone bar and marks it in the side list; closes the phone list after a pick and on Escape |
 | `assets/figtree-variable.woff2` | Figtree, roman, variable weight axis 300–900. Upstream name `Figtree[wght].woff2` |
 | `assets/OFL.txt` | Figtree's licence, the SIL Open Font License 1.1 |
