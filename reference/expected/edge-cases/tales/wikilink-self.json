@@ -1,0 +1,25 @@
+{
+  "contentHash": "a0b0e8a50c83d8d8",
+  "file": "wikilink-self.md",
+  "frontmatter": {
+    "date": "2026-01-10T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "A tale that links to itself",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 13
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "wikilink-self",
+      "heading": null,
+      "raw": "[[wikilink-self]]",
+      "slug": "wikilink-self"
+    }
+  ]
+}

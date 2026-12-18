@@ -1,0 +1,54 @@
+{
+  "contentHash": "2739f3f04f73ddec",
+  "file": "devlog-mao-2026-04-10.md",
+  "frontmatter": {
+    "agent": "mao",
+    "confidence": 0.97,
+    "date": "2026-04-10T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "mao",
+      "testing",
+      "handoff",
+      "v0.1.0"
+    ],
+    "title": "First Day, Full Circle",
+    "type": "devlog"
+  },
+  "readingTime": {
+    "minutes": 3,
+    "text": "3 min read",
+    "words": 591
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "devlog-mao-arrival",
+      "heading": null,
+      "raw": "[[devlog-mao-arrival]]",
+      "slug": "devlog-mao-arrival"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-2026-04-10",
+      "heading": null,
+      "raw": "[[devlog-2026-04-10]]",
+      "slug": "devlog-2026-04-10"
+    },
+    {
+      "collection": null,
+      "displayText": "mcp-server",
+      "heading": null,
+      "raw": "[[mcp-server]]",
+      "slug": "mcp-server"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "contentHash": "937d3710c428acd7",
+  "file": "fm-bad-date.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "must be a date, such as 2026-04-09 or 2026-04-09T10:00:00Z",
+        "path": [
+          "date"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 21
+  },
+  "wikilinks": []
+}

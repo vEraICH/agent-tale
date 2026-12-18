@@ -1,10 +1,12 @@
-//! The Rust core against what the Node core produced (`reference/outputs/`, board task rust-01).
+//! The Rust core against its expected files, `reference/expected/` (board task rust-02b).
 //!
 //! For each corpus this builds `graph.json`, `traverse.json` and `tales/<slug>.json` in memory,
-//! the way `packages/core/scripts/export-reference.ts` wrote them, and compares them with the
-//! committed files byte for byte. Only the three differences in [`forgive_allowed_differences`]
-//! are forgiven. It never writes to `reference/`: Node made those files, and only Node remakes
-//! them.
+//! in the layout `packages/core/scripts/export-reference.ts` used for the Node core, and compares
+//! them with the committed files byte for byte. Nothing is forgiven.
+//!
+//! It only reads, unless `UPDATE_EXPECTED=1` is set: then it writes `reference/expected/` again
+//! first (`UPDATE_EXPECTED=1 cargo test --test reference`). Read the diff before committing it.
+//! It never touches `reference/outputs/`: that is what the Node core produced, kept as a record.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -21,20 +23,25 @@ const CORPORA: [(&str, &str); 3] = [
     ("edge-cases", "reference/corpora/edge-cases"),
 ];
 
-const OUTPUT_DIR: &str = "reference/outputs";
+const EXPECTED_DIR: &str = "reference/expected";
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 #[test]
-fn matches_the_node_reference() {
+fn matches_the_expected_files() {
     let root = repo_root();
     let mut actual = BTreeMap::new();
     for (name, dir) in CORPORA {
-        actual.extend(export_corpus(name, &root.join(dir)));
+        for (path, value) in export_corpus(name, &root.join(dir)) {
+            actual.insert(path, stable_json(&value));
+        }
     }
-    let expected = read_committed(&root.join(OUTPUT_DIR));
+    if std::env::var("UPDATE_EXPECTED").is_ok_and(|v| v == "1") {
+        write_expected(&root, &actual);
+    }
+    let expected = read_committed(&root.join(EXPECTED_DIR));
 
     let expected_paths: BTreeSet<&String> = expected.keys().collect();
     let actual_paths: BTreeSet<&String> = actual.keys().collect();
@@ -42,115 +49,46 @@ fn matches_the_node_reference() {
     let extra: Vec<_> = actual_paths.difference(&expected_paths).collect();
     assert!(
         missing.is_empty() && extra.is_empty(),
-        "files differ: not made {missing:?}, not in the reference {extra:?}"
+        "files differ: not made {missing:?}, not in {EXPECTED_DIR} {extra:?}\n{REGENERATE}"
     );
 
-    let mut forgiven = Forgiven::default();
-    let mut failures = Vec::new();
-    for ((path, mut value), expected_text) in actual.into_iter().zip(expected.values()) {
-        let expected_value: Value =
-            serde_json::from_str(expected_text).unwrap_or_else(|e| panic!("{path}: {e}"));
-        forgive_allowed_differences(&path, &expected_value, &mut value, &mut forgiven);
-        let actual_text = stable_json(&value);
-        if &actual_text != expected_text {
-            failures.push(first_difference(&path, expected_text, &actual_text));
-        }
-    }
-
+    let failures: Vec<String> = actual
+        .iter()
+        .zip(expected.values())
+        .filter(|((_, actual_text), expected_text)| actual_text != expected_text)
+        .map(|((path, actual_text), expected_text)| {
+            first_difference(path, expected_text, actual_text)
+        })
+        .collect();
     println!(
         "compared {} files; {} differ",
         expected.len(),
         failures.len()
     );
-    println!("{forgiven}");
     assert!(
         failures.is_empty(),
-        "{} of {} files differ:\n\n{}",
+        "{} of {} files differ:\n\n{}\n\n{REGENERATE}",
         failures.len(),
         expected.len(),
         failures.join("\n\n")
     );
 }
 
-// ─── The three allowed differences ───
+const REGENERATE: &str = "If the change is meant, write the files again with \
+     `UPDATE_EXPECTED=1 cargo test --test reference` and read the diff before committing it.";
 
-/// How often each allowed difference was used.
-#[derive(Default)]
-struct Forgiven {
-    now_dates: usize,
-    tale_issue_messages: usize,
-    graph_error_messages: usize,
-}
-
-impl std::fmt::Display for Forgiven {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "forgiven: {} dates (\"<now>\" vs null), {} issue messages in tales/*.json, {} frontmatter error messages in graph.json",
-            self.now_dates, self.tale_issue_messages, self.graph_error_messages
-        )
+/// Replace `reference/expected/` with these files, so a file the core no longer makes goes too.
+fn write_expected(root: &Path, files: &BTreeMap<String, String>) {
+    let dir = root.join(EXPECTED_DIR);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     }
-}
-
-/// The only differences forgiven (rust-02, "Three differences that are allowed"). Each copies the
-/// reference's value into ours at one exact place, and only where ours has the allowed shape;
-/// everything else is then compared byte for byte.
-///
-/// 1. No clock in the core: a tale whose frontmatter failed has `date: null`; the reference has
-///    `"<now>"`.
-/// 2. Frontmatter messages are ours: in `tales/*.json`, an issue's `message`. Its `path` is still
-///    compared.
-/// 3. The same in `graph.json`, for errors of type `frontmatter`. Their `file`, `slug` and `type`
-///    are still compared. Broken-link messages are not forgiven.
-///
-/// (The third allowed difference in the brief, UTC as a rule, needs no forgiving: the reference
-/// was made in UTC.)
-fn forgive_allowed_differences(
-    path: &str,
-    expected: &Value,
-    actual: &mut Value,
-    used: &mut Forgiven,
-) {
-    if path.ends_with("/graph.json") {
-        let expected_nodes = expected["nodes"].as_array().cloned().unwrap_or_default();
-        if let Some(nodes) = actual.get_mut("nodes").and_then(Value::as_array_mut) {
-            for (node, expected_node) in nodes.iter_mut().zip(&expected_nodes) {
-                if node["date"].is_null() && expected_node["date"] == "<now>" {
-                    node["date"] = json!("<now>");
-                    used.now_dates += 1;
-                }
-            }
+    for (path, text) in files {
+        let path = root.join(path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap_or_else(|e| panic!("{}: {e}", parent.display()));
         }
-        let expected_errors = expected["errors"].as_array().cloned().unwrap_or_default();
-        if let Some(errors) = actual.get_mut("errors").and_then(Value::as_array_mut) {
-            for (error, expected_error) in errors.iter_mut().zip(&expected_errors) {
-                let same_place = ["file", "slug", "type"]
-                    .iter()
-                    .all(|k| error[k] == expected_error[k]);
-                if same_place && error["type"] == "frontmatter" {
-                    error["message"] = expected_error["message"].clone();
-                    used.graph_error_messages += 1;
-                }
-            }
-        }
-    } else if path.contains("/tales/") {
-        let expected_issues = expected["frontmatter"]["issues"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        // `get_mut`, not `[]`: indexing a `Value` mutably would add a missing key as null.
-        let issues = actual
-            .get_mut("frontmatter")
-            .and_then(|f| f.get_mut("issues"))
-            .and_then(Value::as_array_mut);
-        if let Some(issues) = issues {
-            for (issue, expected_issue) in issues.iter_mut().zip(&expected_issues) {
-                if issue["path"] == expected_issue["path"] {
-                    issue["message"] = expected_issue["message"].clone();
-                    used.tale_issue_messages += 1;
-                }
-            }
-        }
+        fs::write(&path, text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     }
 }
 
@@ -160,7 +98,7 @@ fn forgive_allowed_differences(
 fn export_corpus(name: &str, dir: &Path) -> Vec<(String, Value)> {
     let tales = read_tales(dir).unwrap_or_else(|e| panic!("{name}: {e}"));
     let graph = Graph::from_tales(&tales, "posts");
-    let base = format!("{OUTPUT_DIR}/{name}");
+    let base = format!("{EXPECTED_DIR}/{name}");
 
     let mut nodes: Vec<_> = graph.nodes().iter().collect();
     nodes.sort_by(|a, b| a.slug.cmp(&b.slug));
@@ -280,7 +218,7 @@ fn first_difference(path: &str, expected: &str, actual: &str) -> String {
             (Some(e), Some(a)) if e == a => line += 1,
             (e, a) => {
                 return format!(
-                    "{path}, line {line}\n  reference: {}\n  rust:      {}",
+                    "{path}, line {line}\n  expected: {}\n  rust:     {}",
                     e.unwrap_or("<end of file>"),
                     a.unwrap_or("<end of file>")
                 );
@@ -289,7 +227,7 @@ fn first_difference(path: &str, expected: &str, actual: &str) -> String {
     }
 }
 
-// ─── JSON as the Node export wrote it ───
+// ─── JSON as the Node export wrote it, so the two folders can be compared ───
 
 /// `JSON.stringify(value, null, 2)` with object keys in byte order, and a final newline.
 fn stable_json(value: &Value) -> String {

@@ -1,0 +1,21 @@
+{
+  "contentHash": "242754ea1e302282",
+  "file": "fm-title-too-long.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "must be at most 200 characters long (an emoji counts as two)",
+        "path": [
+          "title"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 20
+  },
+  "wikilinks": []
+}

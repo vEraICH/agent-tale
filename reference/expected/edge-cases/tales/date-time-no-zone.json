@@ -1,0 +1,19 @@
+{
+  "contentHash": "8ee5112d92203ebf",
+  "file": "date-time-no-zone.md",
+  "frontmatter": {
+    "date": "2026-04-09T10:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "dates"
+    ],
+    "title": "A quoted date and time with no zone",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 23
+  },
+  "wikilinks": []
+}

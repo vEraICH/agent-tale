@@ -1,0 +1,29 @@
+{
+  "contentHash": "06ae349fa7b1f9ea",
+  "file": "fm-confidence-2.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "must be a number from 0 to 1",
+        "path": [
+          "confidence"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 14
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[target-a]]",
+      "slug": "target-a"
+    }
+  ]
+}
