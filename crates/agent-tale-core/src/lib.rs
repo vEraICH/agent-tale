@@ -16,6 +16,7 @@
 
 mod author;
 mod date;
+mod files;
 mod frontmatter;
 mod graph;
 mod id;
@@ -24,8 +25,10 @@ pub mod json;
 pub mod layout;
 mod matter;
 mod reading_time;
+mod secrets;
 mod series;
 mod series_file;
+mod settings;
 mod tale;
 mod topics;
 mod traverse;
@@ -35,13 +38,18 @@ pub use author::{
     Author, AuthorError, AuthorKind, AuthorProblem, Authors, parse_author, read_authors,
 };
 pub use date::Date;
+pub use files::{AuthorsRead, Found, find_files_inside, read_authors_inside, read_tales_inside};
 pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
 pub use id::heading_id;
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
+pub use secrets::{Secret, find_secrets};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
 pub use series_file::{
     SeriesFile, SeriesFileProblem, SeriesFiles, parse_series_file, read_series_files,
+};
+pub use settings::{
+    Folders, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink, SettingsRead, parse_settings,
 };
 pub use tale::{
     Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
