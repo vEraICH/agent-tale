@@ -225,6 +225,7 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         "index.html".to_owned(),
         graph::home_page(&view, &part, &ctx, theme)?,
     ));
+    files.push(page("404.html".to_owned(), not_found_page(&ctx, theme)?));
     files.push(page(
         "graph/index.html".to_owned(),
         graph::graph_page(&view, &ctx, theme)?,
@@ -868,6 +869,27 @@ fn author_page(author: &Author, ctx: &Context, theme: &Theme) -> Result<String, 
         feed => FEED_HREF,
     };
     Ok(theme.env.get_template("author.html")?.render(page)?)
+}
+
+/// Where the not-found page is written: `/404.html`, the file static hosts serve for an address
+/// they do not have.
+pub const NOT_FOUND_HREF: &str = "/404.html";
+
+/// `/404.html` (the theme's `not-found.html`). Served for any unknown address at any depth, so
+/// every address in it must start from the site's root. It has no canonical address and is
+/// listed nowhere; `page.noindex` asks search engines to leave it out. It gets the usual `site`
+/// (with nothing current in the menu) and `readout`, and the addresses `all_tales`, `home` and
+/// `graph`.
+fn not_found_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
+    let page = context! {
+        site => site_value(ctx.site, NOT_FOUND_HREF),
+        readout => ctx.readout.clone(),
+        page => context! { path => NOT_FOUND_HREF, noindex => true },
+        all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
+        home => context! { href => "/" },
+        graph => context! { href => GRAPH_HREF },
+    };
+    Ok(theme.env.get_template("not-found.html")?.render(page)?)
 }
 
 /// `/authors/`.

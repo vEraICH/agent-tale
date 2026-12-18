@@ -69,7 +69,9 @@ fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
 fn pages(files: &BTreeMap<String, Vec<u8>>) -> Vec<(&String, String)> {
     files
         .iter()
-        .filter(|(path, _)| *path == "index.html" || path.ends_with("/index.html"))
+        .filter(|(path, _)| {
+            *path == "index.html" || *path == "404.html" || path.ends_with("/index.html")
+        })
         .map(|(path, bytes)| (path, String::from_utf8_lossy(bytes).into_owned()))
         .collect()
 }
@@ -1100,4 +1102,79 @@ fn the_home_page_loads_its_graph_from_the_site_and_nothing_inline() {
     // Here picking does not change the address.
     assert!(!home.contains("data-graph-address"));
     assert!(page_of(&files, "graph/index.html").contains("data-graph-address"));
+}
+
+// ─── rust-03i: the not-found page ───
+
+#[test]
+fn the_not_found_page_has_its_three_ways_out_and_the_slim_footer() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let page = page_of(&files, "404.html");
+    assert!(page.contains("<title>Not found — VRA Lab</title>"));
+    assert_eq!(page.matches("<h1").count(), 1);
+    assert!(page.contains("<h1 class=\"th1\">This tale isn’t here.</h1>"));
+    assert!(page.contains("<p class=\"nf-label\">404 · Not found</p>"));
+    assert!(page.contains("<meta name=\"robots\" content=\"noindex\">"));
+    assert!(!page.contains("rel=\"canonical\""));
+    assert!(page.contains("<a class=\"fp on\" href=\"/tales/\">Go to all tales"));
+    assert!(page.contains("<a class=\"fp\" href=\"/\">Back to home</a>"));
+    assert!(page.contains("<a class=\"fp\" href=\"/graph/\">Walk the graph</a>"));
+    // The slim footer: one line, no wave, no readout, no link groups.
+    assert!(page.contains("site-footer--slim"));
+    assert!(page.contains("Made with <strong>Agent-Tale</strong>"));
+    for absent in [
+        "site-footer--full",
+        "foot-wave",
+        "Lab readout",
+        "foot-grid",
+        "foot-col",
+    ] {
+        assert!(!page.contains(absent), "{absent}");
+    }
+    // The scene: hidden from assistive technology, the shared robot, no script for it.
+    assert!(page.contains("<div class=\"ng-stage\" aria-hidden=\"true\">"));
+    assert!(page.contains("<span class=\"ng-flip\"><svg class=\"bot-svg\""));
+    assert_eq!(page.matches("<script").count(), 2);
+    // Nothing in the menu is marked.
+    assert!(!page.contains("aria-current"));
+}
+
+#[test]
+fn every_address_in_the_not_found_page_starts_from_the_root() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let page = page_of(&files, "404.html");
+    let addresses: Vec<&str> = attribute_values(&page, "href")
+        .into_iter()
+        .chain(attribute_values(&page, "src"))
+        .collect();
+    assert!(addresses.len() > 10);
+    for address in addresses {
+        let rooted = address.starts_with('/')
+            || address.starts_with('#')
+            || address.starts_with("https:")
+            || address.starts_with("mailto:");
+        assert!(
+            rooted && !address.starts_with("//"),
+            "{address} is relative to the page"
+        );
+    }
+    // The stylesheet's own addresses too.
+    let css = String::from_utf8_lossy(&files["assets/style.css"]).into_owned();
+    for url in css.split("url(").skip(1) {
+        assert!(url.starts_with("\"/assets/"), "style.css: {url:.40}");
+    }
+}
+
+#[test]
+fn the_robot_is_drawn_once_and_shared() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let home = page_of(&files, "index.html");
+    let not_found = page_of(&files, "404.html");
+    let drawing = |html: &str| {
+        let start = html.find("<svg class=\"bot-svg\"").unwrap_or(0);
+        let end = start + html[start..].find("</svg>").unwrap_or(0);
+        html[start..end].to_owned()
+    };
+    assert!(!drawing(&home).is_empty());
+    assert_eq!(drawing(&home), drawing(&not_found));
 }

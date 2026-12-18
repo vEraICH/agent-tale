@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Not found — {{ site.title }}{% endblock %}
+{% block main %}
+<section class="shell lhead nf-head">
+<p class="nf-label">404 · Not found</p>
+<h1 class="th1">This tale isn’t here.</h1>
+<p class="tdesc nf-lede">The path stops short of it. The page may have moved, or the link was mistyped.</p>
+</section>
+<div class="shell"><div class="ng-stage" aria-hidden="true">
+<span class="ng-line ng-l1"><svg focusable="false" width="100%" height="12"><defs><pattern id="nf-wave-1" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round"/></pattern></defs><rect width="100%" height="12" fill="url(#nf-wave-1)"/></svg></span><span class="ng-ghost"></span><span class="ng-line ng-l2"><svg focusable="false" width="100%" height="12"><defs><pattern id="nf-wave-2" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round"/></pattern></defs><rect width="100%" height="12" fill="url(#nf-wave-2)"/></svg></span>
+<span class="ng-dust"><i></i><i></i><i></i></span><span class="ng-peb"></span>
+<span class="ng-bot"><span class="ng-q">?</span><span class="ng-flip">{% include "robot.html" %}</span></span>
+</div></div>
+<nav class="shell nf-links" aria-label="Ways out"><a class="fp on" href="{{ all_tales.href }}">Go to all tales<span class="arrow" aria-hidden="true">→</span></a><a class="fp" href="{{ home.href }}">Back to home</a><a class="fp" href="{{ graph.href }}">Walk the graph</a></nav>
+{% endblock %}
+{% block footer %}{% set footer_variant = "slim" %}{% include "footer.html" %}{% endblock %}

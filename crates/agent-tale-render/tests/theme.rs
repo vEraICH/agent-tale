@@ -107,6 +107,7 @@ fn a_theme_is_every_template_and_every_asset_in_its_folder() {
             "graph.html",
             "home.html",
             "list.html",
+            "not-found.html",
             "parts/body.html",
             "series-list.html",
             "series.html",
@@ -1150,4 +1151,28 @@ fn a_part_of_a_bigger_graph_is_laid_out_on_its_own() {
         !t0_x.is_empty() && !generated.contains(&format!(": {t0_x},")),
         "{t0_x} in {generated}"
     );
+}
+
+// ─── rust-03i: the not-found page ───
+
+#[test]
+fn the_not_found_page_is_404_html_and_listed_nowhere() {
+    let mut settings = site();
+    settings.menu.push(Link::new("Graph", "/graph/"));
+    let files = build(&linked_tales(), &settings, &theme());
+    let page = &files["404.html"];
+    assert_eq!(field(page, "noindex"), "True");
+    // No canonical address: it is served for any address.
+    assert_eq!(field(page, "canonical"), "");
+    assert_eq!(field(page, "ways"), "/tales/|/|/graph/");
+    assert_eq!(field(page, "menu"), "Tales;About;Graph;");
+    // Not in any list the engine makes: no page links to it, the graph and the counts leave it out.
+    for (path, text) in &files {
+        assert!(
+            !text.contains("404.html"),
+            "{path} names the not-found page"
+        );
+    }
+    assert_eq!(field(&files["graph/index.html"], "count"), "5/3/4/1");
+    assert_eq!(field(&files["index.html"], "tales"), "e,d,c,b,a,");
 }
