@@ -110,17 +110,45 @@ Sample: the model name.
 
 Desktop and phone show the graph differently, on purpose.
 
-- **Desktop: the whole map.** Linked tales as dots joined by lines, in a bordered stage 470 px tall. The dot grows with the link count. One tale is picked: it is filled in the accent with a dark label, its links are thick accent lines, its neighbours get an accent ring, and every other tale goes quiet. Tales with no links sit in a "Not linked yet" tray under the map, with a dashed top border.
+- **Desktop: the whole map,** in a bordered stage 470 px tall. The linked tales turn (see "The turning graph" below). The dot grows with the link count. One tale is picked: it is filled in the accent with a dark label, its links are thick accent lines, its neighbours get an accent ring, and every other tale goes quiet. Labels sit under the dots, centred, 128 px wide. Tales with no links sit in a "Not linked yet" tray under the map, with a dashed top border; they do not turn.
 - **Beside the map:** the picked tale's title, meta line and "Read this tale", then "Links to" and "Linked from".
-- **Phone: a walk.** No whole map. The picked tale in the middle with its neighbours around it, in a stage 330 px tall, and the line "Tap a neighbour to move there." The same lists follow.
+- **Phone: a walk.** No whole map. The picked tale in the middle with its neighbours turning round it in a flat circle, in a stage 330 px tall, and the line "Tap a neighbour to move there. Touch the map to hold it still." The same lists follow.
 - **Both: "Every tale, most linked first"** in index rows, two columns on desktop. This is the same graph as plain HTML. It must work with no script, for screen readers and for agents.
 
 Build notes:
 
 - Lay the graph out at build time. Picking a tale is this page's one script. With no script, the page shows the most linked tale picked, and each tale in the list links to its own page.
-- The preview's classes are prefixed `vgn`, `vgd`, `vgl` because the home page's hero graph already uses `.gn`. Keep the two apart in the theme too.
+- The preview's classes are prefixed `vgn`, `vgd`, `vgl` because the home page's hero graph uses `.gn`. Keep the two apart in the theme too, or better, build one graph component with two skins.
 - At a few hundred tales the desktop map will need zoom or a filter. Not designed; not needed for launch.
 - The links and counts in the preview are real, read from the live tales on 2026-12-17: 10 tales, 7 links, 4 tales with none.
+
+## The turning graph
+
+Approved by Vashira on 2026-12-18, for the Graph page and the home page's hero graph. One component, two skins. All of it is CSS; the rules are the `orb-` ones in `source/Graph.dc.html` and `source/FrontDesk.dc.html`.
+
+**How it turns**
+
+- The linked tales travel round a tilted disc: a square layer that rotates, inside a layer that is squashed vertically (`--k`: 0.5 on the Graph page, 0.62 on the home page, 1 for the phone walk, 1.5 for the phone hero).
+- **One turn takes 200 seconds.** Vashira's words: barely moving. Do not make it faster.
+- **Labels stay level and round.** Each tale is turned back by the same angle and un-squashed.
+- **One clock drives everything.** A registered custom property, `--t`, is animated from 0 to 360 degrees on the stage. The disc uses `rotate: var(--t)`; each tale uses `rotate: calc(-1 * var(--t))`. Do **not** give the disc and the tales separate animations: in the first version they fell out of step in one renderer, and the labels came out slanted and squashed.
+- **It stops while the pointer is inside the stage,** and while a tale has keyboard focus (`:focus-visible`). On phones it turns, and holds still while touched; build that with pointer events, since the preview only leans on how phones treat `:hover`.
+- **Reduced motion:** no turning and none of the effects below. The graph is a still picture.
+- Where `@property` is not supported the graph stays still, with level labels. That is an acceptable fallback.
+
+**The four effects**
+
+1. **Depth.** A tale at the back of the disc is smaller and dimmer, and grows as it comes to the front: `scale` and `opacity` from `sin(var(--t) + the tale's own angle)`. The picked tale never dims.
+2. **Travelling light.** A small bead runs along each of the picked tale's links, in the direction of the link, from the tale that links to the tale it links to. Where two tales link each other, beads run both ways. 4.5 seconds per run, staggered by 0.9 seconds.
+3. **Hover focus.** Pointing at a tale keeps its links and its neighbours, dims everything else, and hides the beads. The preview does it with `:has()` and one rule per tale; generate those rules or use a small script.
+4. **Ripple.** Picking a tale sends one ring out from it, once.
+
+**Known rough spots**
+
+- As it turns, a label sometimes passes over another. The tale under the pointer and the picked tale always come to the front.
+- On phones, with six pills in a narrow circle, the home page's labels overlap at times. Accepted for now.
+
+Checked on 2026-12-18 in Chromium and WebKit: labels level at eight points round the turn; the graph moves, and stops under the pointer; picking a tale in `front-desk.html` moves the links, the beads and the card.
 
 ## Not found page
 

@@ -92,11 +92,14 @@ A small robot runs along the wavy line, drops off the end, climbs back with a je
 
 ## The hero graph
 
-- 10 tales and 7 links, taken from the live site on 2026-12-16. Four tales link to nothing: Slow Reading, Threadline, Equal Footing and Own Analytics. They are drawn with a dashed border. Board task rl-28 gives them real links.
-- One tale is selected. Its links are drawn thick in the accent; the others thin in the border colour. Its neighbours get an accent border.
-- Each tale is a real button, at least 44 px tall, with `aria-pressed`.
-- Desktop and phone use **different node positions**, not a scaled copy: 540 × 400 on desktop, a taller 326 × 480 on phones. Both sets are in the source file.
-- Build notes (rl-25): lay the graph out at build time and ship it as static SVG. Load JavaScript only when the reader touches it or it scrolls into view. It is the home page's only island.
+Changed on 2026-12-18: the graph turns. `pages.md` has the full description under "The turning graph"; the same component is used on the Graph page.
+
+- 10 tales and 7 links, taken from the live site. Six tales are linked; four link to nothing: Slow Reading, Threadline, Equal Footing and Own Analytics. Board task rl-28 gives them real links.
+- **The six linked tales turn** round a tilted disc in the middle of the stage, one turn in 200 seconds, with their labels level. **The four unlinked tales stay still** in the four corners, with a dashed border.
+- One tale is selected. Its links are thick and in the accent; the others thin in the border colour. Its neighbours get an accent border. A small light runs along each of its links.
+- Each tale is a real button, at least 44 px tall, with `aria-pressed`. Picking one sends a single ring out from it.
+- Desktop stage: 540 × 400, disc squashed to 0.62. Phone stage: full width × 440, disc at 80% of the width and stretched to 1.5, so the orbit is taller than wide.
+- Build notes (rl-25): lay the graph out at build time. The turning, the depth, the travelling light and the hover focus are CSS only. Picking a tale is the home page's only script; load it when the reader touches the graph or it scrolls into view.
 
 ## Phone layout
 
@@ -116,6 +119,7 @@ Motion orients or delights; it never decorates. All of it is CSS, with no scroll
 - **Parallax:** hero layers drift at different speeds on scroll, using `animation-timeline: view()`. The graph stage drifts slightly against the text.
 - **Rise:** tales, the side blocks and the Sathana card fade and rise as they enter the view.
 - **Small touches:** the "Read more" arrow slides on hover; topic pills lift and tilt; the selected graph node grows slightly; the constellation turns slowly.
+- **The graph turns** (2026-12-18), slowly, and stops while the pointer is inside it. See "The turning graph" in `pages.md`.
 - **Day/night:** colours cross-fade over 0.35 s.
 - **Reduced motion:** everything above is switched off under `prefers-reduced-motion: reduce`.
 - **Browsers without scroll-driven animations** get the page with no parallax and no rise. Nothing is hidden waiting for an animation.
