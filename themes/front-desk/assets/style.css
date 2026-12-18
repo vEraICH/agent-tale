@@ -3249,7 +3249,12 @@ a.azl:hover {
 }
 .bot-svg {
   display: block;
+  width: 100%;
+  height: 100%;
   overflow: visible;
+}
+.bot-still {
+  opacity: 0;
 }
 .bot-accent,
 .bot-jet {
@@ -3347,9 +3352,9 @@ a.azl:hover {
       animation-timeline: view();
       animation-range: cover;
     }
-    .bot,
-    .bot-jet,
-    .bot-leg {
+    .site-footer--robot .bot,
+    .site-footer--robot .bot-jet,
+    .site-footer--robot .bot-leg {
       animation-play-state: var(--bot-run);
     }
   }
@@ -3528,5 +3533,232 @@ a.azl:hover {
   .sat-m3 {
     right: 0;
     top: 170px;
+  }
+}
+
+/* ─── Not found ───
+   The scene: the wavy line with a piece missing. The home page's robot (robot.html) runs up,
+   skids to a stop at the edge with a puff of dust, a pebble drops, it leans over to look, a "?"
+   appears, and it trots back: a 9-second loop. Its base style is the still picture, standing
+   at the edge and leaning over: the loop is added only for those who have not asked for less
+   motion. */
+.nf-head {
+  padding-block-end: 0;
+}
+.nf-label {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.nf-lede {
+  max-width: 640px;
+}
+.ng-stage {
+  --bw: 42px;
+  --gap: 110px;
+  --y: 96px;
+  --e: 58%;
+  position: relative;
+  height: 210px;
+  overflow: hidden;
+}
+.ng-line {
+  position: absolute;
+  bottom: calc(var(--y) - 7px);
+  display: block;
+}
+.ng-line svg {
+  display: block;
+}
+.ng-line path {
+  stroke: var(--accent);
+}
+.ng-l1 {
+  left: 0;
+  width: var(--e);
+}
+.ng-l2 {
+  left: calc(var(--e) + var(--gap));
+  right: 0;
+}
+.ng-ghost {
+  position: absolute;
+  left: calc(var(--e) + 10px);
+  width: calc(var(--gap) - 20px);
+  bottom: calc(var(--y) - 2px);
+  border-top: 3px dotted var(--border);
+}
+.ng-bot {
+  position: absolute;
+  bottom: var(--y);
+  left: calc(var(--e) - var(--bw) * 0.62);
+  width: var(--bw);
+  height: calc(var(--bw) * 32 / 28);
+  margin-left: calc(var(--bw) * -0.5);
+  transform-origin: 60% 100%;
+  rotate: 20deg;
+}
+.ng-flip {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ng-bot .bot-jet {
+  display: none;
+}
+.ng-bot .bot-run {
+  opacity: 0;
+}
+.ng-bot .bot-still {
+  opacity: 1;
+}
+.ng-bot .bot-eyes {
+  transform: translate(1px, 1.6px);
+}
+.ng-q {
+  position: absolute;
+  left: 78%;
+  bottom: 104%;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--text2);
+}
+.ng-peb {
+  position: absolute;
+  left: calc(var(--e) - 9px);
+  bottom: calc(var(--y) + 1px);
+  width: 7px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text2);
+  opacity: 0;
+}
+.ng-dust {
+  position: absolute;
+  left: calc(var(--e) - var(--bw) * 1.5);
+  bottom: var(--y);
+  width: 30px;
+  height: 12px;
+  opacity: 0;
+}
+.ng-dust i {
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.ng-dust i:nth-child(2) {
+  left: 10px;
+  bottom: 4px;
+  width: 9px;
+  height: 9px;
+}
+.ng-dust i:nth-child(3) {
+  left: 22px;
+}
+@keyframes ngmove {
+  0% { left: -6%; rotate: 0deg; translate: 0 0; animation-timing-function: linear; }
+  27% { left: calc(var(--e) - var(--bw) * 1.1); rotate: 0deg; translate: 0 0; animation-timing-function: ease-out; }
+  31% { left: calc(var(--e) - var(--bw) * 0.62); rotate: -16deg; }
+  35% { rotate: 4deg; }
+  37%, 41% { left: calc(var(--e) - var(--bw) * 0.62); rotate: 0deg; animation-timing-function: ease-in-out; }
+  46%, 58% { rotate: 20deg; animation-timing-function: ease-in-out; }
+  62%, 66% { left: calc(var(--e) - var(--bw) * 0.62); rotate: 0deg; animation-timing-function: linear; }
+  96%, 100% { left: -6%; rotate: 0deg; }
+}
+@keyframes ngflip {
+  0% { scale: 1 1; }
+  64% { scale: -1 1; }
+  100% { scale: -1 1; }
+}
+@keyframes ngrun {
+  0% { opacity: 1; }
+  27% { opacity: 0; }
+  66% { opacity: 1; }
+}
+@keyframes ngstill {
+  0% { opacity: 0; }
+  27% { opacity: 1; }
+  66% { opacity: 0; }
+}
+@keyframes ngeyes {
+  0%, 41% { transform: translate(0, 0); }
+  46%, 58% { transform: translate(1px, 1.6px); }
+  62%, 100% { transform: translate(0, 0); }
+}
+@keyframes ngq {
+  0%, 48% { opacity: 0; translate: 0 6px; }
+  51%, 57% { opacity: 1; translate: 0 0; }
+  60%, 100% { opacity: 0; translate: 0 0; }
+}
+@keyframes ngpeb {
+  0%, 31% { opacity: 1; translate: 0 0; }
+  33% { translate: 8px -3px; animation-timing-function: ease-in; }
+  47% { opacity: 1; translate: 16px calc(var(--y) + 20px); }
+  48%, 92% { opacity: 0; translate: 16px calc(var(--y) + 20px); }
+  93% { opacity: 0; translate: 0 0; }
+  100% { opacity: 1; translate: 0 0; }
+}
+@keyframes ngdust {
+  0%, 28% { opacity: 0; scale: 0.5; translate: 0 0; }
+  30% { opacity: 0.9; scale: 1; }
+  37%, 100% { opacity: 0; scale: 1.5; translate: -10px -8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ng-bot {
+    animation: ngmove 9s infinite;
+  }
+  .ng-flip {
+    animation: ngflip 9s steps(1) infinite;
+  }
+  .ng-bot .bot-leg {
+    animation: rstep 0.3s steps(1) infinite;
+  }
+  .ng-bot .bot-leg2 {
+    animation-delay: -0.15s;
+  }
+  .ng-bot .bot-run {
+    animation: ngrun 9s steps(1) infinite;
+  }
+  .ng-bot .bot-still {
+    animation: ngstill 9s steps(1) infinite;
+  }
+  .ng-bot .bot-eyes {
+    animation: ngeyes 9s infinite;
+  }
+  .ng-q {
+    animation: ngq 9s infinite;
+  }
+  .ng-peb {
+    animation: ngpeb 9s infinite;
+  }
+  .ng-dust {
+    animation: ngdust 9s infinite;
+  }
+}
+.nf-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-block-end: 80px;
+}
+@media (max-width: 640px) {
+  .ng-stage {
+    --bw: 36px;
+    --gap: 76px;
+    --y: 84px;
+    --e: 60%;
+    height: 180px;
+  }
+  .nf-links .fp {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .site-footer--slim .foot {
+    padding-block: 18px;
   }
 }

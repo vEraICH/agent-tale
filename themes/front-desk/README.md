@@ -12,7 +12,8 @@ themes/front-desk/
                neighbours.html, index-bar.html, list.html, list-lede.html, tale-row.html,
                topics.html, authors.html, author.html, crew-lede.html, series-list.html,
                series.html, series-lede.html, series-facts.html, graph.html, orb-map.html,
-               orb-walk.html, orb-places.css, home.html, hero-limits.html (minijinja)
+               orb-walk.html, orb-places.css, home.html, hero-limits.html, robot.html,
+               not-found.html (minijinja)
   assets/      every file here is published at /assets/ (files starting with "." are not)
   generated/   graph.css and hero.css: written at each build to /assets/, from the graph's ids and numbers only
 ```
@@ -26,6 +27,10 @@ unlinked ones sit still in the corners. `orb-places.css` writes the places for b
 The home page is VRA Lab's: its hero words and the Sathana section live in `home.html`. The Sathana section shows
 only when the journal sets `sathana` (its address); `sathana_version` adds the version chip and `sathana_story` the
 link "Read how we built it". The robot runs in the footer of the home page only (`footer_robot`).
+
+The robot is drawn once, in `robot.html`: the home page's footer runs it, and the not-found page's scene
+(`not-found.html`, written to `/404.html`) stops it at the gap in the line. That page asks for the slim footer
+(`footer_variant = "slim"`); it is served for any unknown address, so every address in it starts from the root.
 
 The engine gives each template data and no words: the theme decides what is written and how. A journal's own
 template folder can replace any of these templates by name.

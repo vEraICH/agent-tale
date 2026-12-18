@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block main %}
+noindex={{ page.noindex }}
+canonical={{ page.canonical }}
+ways={{ all_tales.href }}|{{ home.href }}|{{ graph.href }}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+{% endblock %}
