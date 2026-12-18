@@ -20,6 +20,16 @@
   <a href="./docs/roadmap.md">Roadmap</a>
 </p>
 
+> [!IMPORTANT]
+> **Agent-Tale is being rebuilt in Rust (decided 18 December 2026).**
+> This README still describes the earlier TypeScript and Astro version, which is kept in the repo for now only as a reference to test the new code against. It is not being developed further, and nothing below is a promise about the Rust version.
+>
+> - The plan and the decisions: [`docs/architecture-to-be.md`](./docs/architecture-to-be.md)
+> - The work in progress: [`TASKS.md`](./TASKS.md), tasks `rust-00` onward
+> - The new code: [`crates/`](./crates)
+>
+> Nothing has been released yet. This page will be rewritten when the Node code is removed.
+
 ---
 
 ```
