@@ -7,6 +7,7 @@
 //!   edges for it.) Stopping a build is the caller's job: see [`Graph::any_tale_failed`].
 //! - A link from a tale to itself makes no edge and counts in no degree. It is still in the
 //!   tale's `wikilinks`. (Node made an edge, so such a tale was never an orphan.)
+//! - A node carries its tale's reading time. (Node computed it and threw it away.)
 //! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
 //!   last (JavaScript's `Map.set`). Kept from the Node core.
 //! - Several links from one tale to another make one edge, with the first link's text as its
@@ -24,6 +25,7 @@ use serde::Serialize;
 
 use crate::date::Date;
 use crate::frontmatter::{FrontmatterError, TaleType};
+use crate::reading_time::ReadingTime;
 use crate::tale::{Tale, read_tales};
 
 /// A tale in the graph.
@@ -43,6 +45,8 @@ pub struct GraphNode {
     pub kind: TaleType,
     pub in_degree: usize,
     pub out_degree: usize,
+    /// `None` only if the markdown could not be read (see [`ErrorKind::Parse`]).
+    pub reading_time: Option<ReadingTime>,
 }
 
 /// A link from one tale to another.
@@ -148,6 +152,7 @@ impl Graph {
                 kind: fm.kind,
                 in_degree: 0,
                 out_degree: 0,
+                reading_time: tale.body.as_ref().map(|b| b.reading_time.clone()),
             };
             let links = match &tale.body {
                 Some(body) => body.wikilinks.as_slice(),

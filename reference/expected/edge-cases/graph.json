@@ -127,6 +127,11 @@
       "filePath": "body-empty.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 0
+      },
       "slug": "body-empty",
       "tags": [],
       "title": "An empty body",
@@ -141,6 +146,11 @@
       "filePath": "body-heading-only.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 3
+      },
       "slug": "body-heading-only",
       "tags": [],
       "title": "Only a heading",
@@ -155,6 +165,11 @@
       "filePath": "crlf.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 10
+      },
       "slug": "crlf",
       "tags": [],
       "title": "CRLF line endings",
@@ -169,6 +184,11 @@
       "filePath": "date-plain.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 2
+      },
       "slug": "date-plain",
       "tags": [
         "dates"
@@ -185,6 +205,11 @@
       "filePath": "date-time-no-zone.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 2
+      },
       "slug": "date-time-no-zone",
       "tags": [
         "dates"
@@ -201,6 +226,11 @@
       "filePath": "date-time-zone.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 2
+      },
       "slug": "date-time-zone",
       "tags": [
         "dates"
@@ -217,6 +247,11 @@
       "filePath": "target-a.md",
       "inDegree": 10,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 12
+      },
       "slug": "target-a",
       "tags": [
         "graph",
@@ -234,6 +269,11 @@
       "filePath": "title-at-limit-thai-emoji.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 3
+      },
       "slug": "title-at-limit-thai-emoji",
       "tags": [],
       "title": "กกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกกก🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱🌱",
@@ -248,6 +288,11 @@
       "filePath": "title-thai-emoji.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 7
+      },
       "slug": "title-thai-emoji",
       "tags": [],
       "title": "สวัสดี 🌱 Hello: Thai and emoji",
@@ -262,6 +307,11 @@
       "filePath": "wikilink-alias.md",
       "inDegree": 1,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 4
+      },
       "slug": "wikilink-alias",
       "tags": [
         "links"
@@ -278,6 +328,11 @@
       "filePath": "wikilink-alias-heading.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 4
+      },
       "slug": "wikilink-alias-heading",
       "tags": [],
       "title": "Wikilink with a heading and an alias",
@@ -292,6 +347,11 @@
       "filePath": "wikilink-broken.md",
       "inDegree": 0,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 5
+      },
       "slug": "wikilink-broken",
       "tags": [],
       "title": "Wikilink to a tale that does not exist",
@@ -306,6 +366,11 @@
       "filePath": "wikilink-collection.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 4
+      },
       "slug": "wikilink-collection",
       "tags": [],
       "title": "Wikilink with a collection prefix",
@@ -320,6 +385,11 @@
       "filePath": "wikilink-duplicate.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 7
+      },
       "slug": "wikilink-duplicate",
       "tags": [
         "links",
@@ -337,6 +407,11 @@
       "filePath": "wikilink-empty.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 8
+      },
       "slug": "wikilink-empty",
       "tags": [],
       "title": "An empty wikilink",
@@ -351,6 +426,11 @@
       "filePath": "wikilink-fenced-code.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 4
+      },
       "slug": "wikilink-fenced-code",
       "tags": [],
       "title": "Wikilink inside a fenced code block",
@@ -365,6 +445,11 @@
       "filePath": "wikilink-heading.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 3
+      },
       "slug": "wikilink-heading",
       "tags": [
         "links"
@@ -381,6 +466,11 @@
       "filePath": "wikilink-inline-code.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 7
+      },
       "slug": "wikilink-inline-code",
       "tags": [],
       "title": "Wikilink inside inline code",
@@ -395,6 +485,11 @@
       "filePath": "wikilink-self.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 5
+      },
       "slug": "wikilink-self",
       "tags": [],
       "title": "A tale that links to itself",
@@ -409,6 +504,11 @@
       "filePath": "wikilink-transclusion.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 5
+      },
       "slug": "wikilink-transclusion",
       "tags": [],
       "title": "Transclusion is not a link",

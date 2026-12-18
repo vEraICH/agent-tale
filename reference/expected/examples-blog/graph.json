@@ -1195,6 +1195,11 @@
       "filePath": "agent-memory.md",
       "inDegree": 12,
       "outDegree": 9,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 471
+      },
       "slug": "agent-memory",
       "tags": [
         "agents",
@@ -1214,6 +1219,11 @@
       "filePath": "architecture.md",
       "inDegree": 14,
       "outDegree": 7,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 355
+      },
       "slug": "architecture",
       "tags": [
         "architecture",
@@ -1232,6 +1242,11 @@
       "filePath": "backlinks-are-context.md",
       "inDegree": 9,
       "outDegree": 9,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 448
+      },
       "slug": "backlinks-are-context",
       "tags": [
         "graph",
@@ -1250,6 +1265,11 @@
       "filePath": "building-in-public.md",
       "inDegree": 3,
       "outDegree": 14,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 427
+      },
       "slug": "building-in-public",
       "tags": [
         "philosophy",
@@ -1268,6 +1288,11 @@
       "filePath": "devlog-1-1.md",
       "inDegree": 6,
       "outDegree": 6,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 296
+      },
       "slug": "devlog-1-1",
       "tags": [
         "devlog",
@@ -1286,6 +1311,11 @@
       "filePath": "devlog-1-11.md",
       "inDegree": 2,
       "outDegree": 12,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 421
+      },
       "slug": "devlog-1-11",
       "tags": [
         "devlog",
@@ -1304,6 +1334,11 @@
       "filePath": "devlog-1-12.md",
       "inDegree": 2,
       "outDegree": 10,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 316
+      },
       "slug": "devlog-1-12",
       "tags": [
         "devlog",
@@ -1323,6 +1358,11 @@
       "filePath": "devlog-1-13.md",
       "inDegree": 3,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 296
+      },
       "slug": "devlog-1-13",
       "tags": [
         "devlog",
@@ -1341,6 +1381,11 @@
       "filePath": "devlog-1-14.md",
       "inDegree": 2,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 416
+      },
       "slug": "devlog-1-14",
       "tags": [
         "devlog",
@@ -1361,6 +1406,11 @@
       "filePath": "devlog-1-15.md",
       "inDegree": 2,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 744
+      },
       "slug": "devlog-1-15",
       "tags": [
         "devlog",
@@ -1380,6 +1430,11 @@
       "filePath": "devlog-1-2.md",
       "inDegree": 9,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 254
+      },
       "slug": "devlog-1-2",
       "tags": [
         "devlog",
@@ -1399,6 +1454,11 @@
       "filePath": "devlog-1-3.md",
       "inDegree": 11,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 339
+      },
       "slug": "devlog-1-3",
       "tags": [
         "devlog",
@@ -1418,6 +1478,11 @@
       "filePath": "devlog-1-6.md",
       "inDegree": 7,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 256
+      },
       "slug": "devlog-1-6",
       "tags": [
         "devlog",
@@ -1437,6 +1502,11 @@
       "filePath": "devlog-1-7.md",
       "inDegree": 5,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 297
+      },
       "slug": "devlog-1-7",
       "tags": [
         "devlog",
@@ -1457,6 +1527,11 @@
       "filePath": "devlog-1-8.md",
       "inDegree": 10,
       "outDegree": 5,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 569
+      },
       "slug": "devlog-1-8",
       "tags": [
         "devlog",
@@ -1477,6 +1552,11 @@
       "filePath": "devlog-1-9.md",
       "inDegree": 2,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 466
+      },
       "slug": "devlog-1-9",
       "tags": [
         "devlog",
@@ -1497,6 +1577,11 @@
       "filePath": "devlog-2026-04-07.md",
       "inDegree": 0,
       "outDegree": 5,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 860
+      },
       "slug": "devlog-2026-04-07",
       "tags": [
         "devlog",
@@ -1517,6 +1602,11 @@
       "filePath": "devlog-2026-04-09.md",
       "inDegree": 1,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 872
+      },
       "slug": "devlog-2026-04-09",
       "tags": [
         "devlog",
@@ -1537,6 +1627,11 @@
       "filePath": "devlog-2026-04-10.md",
       "inDegree": 1,
       "outDegree": 4,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 905
+      },
       "slug": "devlog-2026-04-10",
       "tags": [
         "devlog",
@@ -1557,6 +1652,11 @@
       "filePath": "devlog-2026-04-10b.md",
       "inDegree": 0,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 5,
+        "text": "5 min read",
+        "words": 1034
+      },
       "slug": "devlog-2026-04-10b",
       "tags": [
         "devlog",
@@ -1578,6 +1678,11 @@
       "filePath": "devlog-mao-2026-04-10.md",
       "inDegree": 0,
       "outDegree": 4,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 614
+      },
       "slug": "devlog-mao-2026-04-10",
       "tags": [
         "devlog",
@@ -1598,6 +1703,11 @@
       "filePath": "devlog-mao-arrival.md",
       "inDegree": 1,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 6,
+        "text": "6 min read",
+        "words": 1191
+      },
       "slug": "devlog-mao-arrival",
       "tags": [
         "devlog",
@@ -1618,6 +1728,11 @@
       "filePath": "digital-gardens.md",
       "inDegree": 9,
       "outDegree": 7,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 397
+      },
       "slug": "digital-gardens",
       "tags": [
         "philosophy",
@@ -1636,6 +1751,11 @@
       "filePath": "file-first.md",
       "inDegree": 11,
       "outDegree": 6,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 346
+      },
       "slug": "file-first",
       "tags": [
         "philosophy",
@@ -1654,6 +1774,11 @@
       "filePath": "graph-as-product.md",
       "inDegree": 15,
       "outDegree": 7,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 407
+      },
       "slug": "graph-as-product",
       "tags": [
         "philosophy",
@@ -1672,6 +1797,11 @@
       "filePath": "karpathy-convergence.md",
       "inDegree": 2,
       "outDegree": 4,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 672
+      },
       "slug": "karpathy-convergence",
       "tags": [
         "philosophy",
@@ -1692,6 +1822,11 @@
       "filePath": "knowledge-admin-and-authorship.md",
       "inDegree": 2,
       "outDegree": 7,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 847
+      },
       "slug": "knowledge-admin-and-authorship",
       "tags": [
         "knowledge",
@@ -1714,6 +1849,11 @@
       "filePath": "knowledge-design-and-visual-experience.md",
       "inDegree": 2,
       "outDegree": 8,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 900
+      },
       "slug": "knowledge-design-and-visual-experience",
       "tags": [
         "knowledge",
@@ -1737,6 +1877,11 @@
       "filePath": "knowledge-graph-engine.md",
       "inDegree": 10,
       "outDegree": 12,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 643
+      },
       "slug": "knowledge-graph-engine",
       "tags": [
         "knowledge",
@@ -1758,6 +1903,11 @@
       "filePath": "knowledge-shipping-and-dx.md",
       "inDegree": 1,
       "outDegree": 14,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 770
+      },
       "slug": "knowledge-shipping-and-dx",
       "tags": [
         "knowledge",
@@ -1780,6 +1930,11 @@
       "filePath": "lesson-001.md",
       "inDegree": 2,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 311
+      },
       "slug": "lesson-001",
       "tags": [
         "lesson",
@@ -1799,6 +1954,11 @@
       "filePath": "mcp-what-can-it-do.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 5,
+        "text": "5 min read",
+        "words": 1067
+      },
       "slug": "mcp-what-can-it-do",
       "tags": [
         "mcp",
@@ -1819,6 +1979,11 @@
       "filePath": "wikilink-syntax.md",
       "inDegree": 9,
       "outDegree": 7,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 373
+      },
       "slug": "wikilink-syntax",
       "tags": [
         "reference",

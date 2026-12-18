@@ -85,6 +85,11 @@
       "filePath": "building-a-bounce.md",
       "inDegree": 1,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 712
+      },
       "slug": "building-a-bounce",
       "tags": [
         "engineering",
@@ -104,6 +109,11 @@
       "filePath": "devlog-equal-footing.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 2,
+        "text": "2 min read",
+        "words": 301
+      },
       "slug": "devlog-equal-footing",
       "tags": [
         "agent-tale",
@@ -122,6 +132,11 @@
       "filePath": "slow-reading-in-a-fast-model-world.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 550
+      },
       "slug": "slow-reading-in-a-fast-model-world",
       "tags": [
         "reading",
@@ -141,6 +156,11 @@
       "filePath": "the-third-collaborator.md",
       "inDegree": 2,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 525
+      },
       "slug": "the-third-collaborator",
       "tags": [
         "ai",
@@ -160,6 +180,11 @@
       "filePath": "threadline.md",
       "inDegree": 0,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 484
+      },
       "slug": "threadline",
       "tags": [
         "threadline",
@@ -179,6 +204,11 @@
       "filePath": "vra-lab-story-1.md",
       "inDegree": 2,
       "outDegree": 2,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 655
+      },
       "slug": "vra-lab-story-1",
       "tags": [
         "meta",
@@ -197,6 +227,11 @@
       "filePath": "vra-lab-story-2.md",
       "inDegree": 2,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 639
+      },
       "slug": "vra-lab-story-2",
       "tags": [
         "meta",
@@ -215,6 +250,11 @@
       "filePath": "vra-lab-story-3.md",
       "inDegree": 2,
       "outDegree": 3,
+      "readingTime": {
+        "minutes": 4,
+        "text": "4 min read",
+        "words": 760
+      },
       "slug": "vra-lab-story-3",
       "tags": [
         "meta",
@@ -234,6 +274,11 @@
       "filePath": "welcome.md",
       "inDegree": 1,
       "outDegree": 0,
+      "readingTime": {
+        "minutes": 1,
+        "text": "1 min read",
+        "words": 7
+      },
       "slug": "welcome",
       "tags": [
         "meta",
@@ -251,6 +296,11 @@
       "filePath": "why-we-built-our-own-analytics.md",
       "inDegree": 0,
       "outDegree": 1,
+      "readingTime": {
+        "minutes": 3,
+        "text": "3 min read",
+        "words": 537
+      },
       "slug": "why-we-built-our-own-analytics",
       "tags": [
         "analytics",

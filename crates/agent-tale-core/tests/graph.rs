@@ -459,3 +459,27 @@ fn a_broken_link_is_one_error_per_tale_and_missing_target() {
         ]
     );
 }
+
+// Fix F: reading time is kept on the node.
+
+#[test]
+fn a_node_carries_its_reading_time() {
+    let tales = [good("x", "One two.\n\nThree [[y|four five]].")];
+    let g = Graph::from_tales(&tales, "posts");
+    let node = g.node("x").unwrap_or_else(|| panic!("no node x"));
+    assert_eq!(
+        node.reading_time,
+        Some(agent_tale_core::calculate_reading_time(5, 238))
+    );
+    assert_eq!(
+        node.reading_time,
+        tales[0].body.as_ref().map(|b| b.reading_time.clone())
+    );
+    for node in graph().nodes() {
+        assert!(
+            node.reading_time.as_ref().is_some_and(|r| r.minutes >= 1),
+            "{}",
+            node.slug
+        );
+    }
+}
