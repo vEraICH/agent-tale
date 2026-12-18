@@ -28,6 +28,8 @@ pub use date::Date;
 pub use frontmatter::{Frontmatter, FrontmatterError, Issue, PathSegment, TaleType};
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
-pub use tale::{Body, Tale, find_tales, parse_tale, read_tales, slug_from_path};
+pub use tale::{
+    Body, Tale, find_tales, parse_options, parse_tale, read_body, read_tales, slug_from_path,
+};
 pub use traverse::{GraphStats, RELATED_LIMIT};
-pub use wikilinks::{WikilinkData, parse_wikilink};
+pub use wikilinks::{Segment, WikilinkData, parse_wikilink, split_text};

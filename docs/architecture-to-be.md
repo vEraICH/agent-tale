@@ -39,7 +39,7 @@ People ──MCP prompts►  tools · prompts                         commands  
 | D5 | Order | Relaunch VRA Lab as a static site first (level 1). The remote door comes after. Publishing for outside users comes after the relaunch. |
 | D6 | Repo | This same GitHub repo, with a fresh start. The Node version is kept on a tagged branch. |
 | D7 | Security | Designed as "a safe toy for a casual user". The rules are below. |
-| D8 | Libraries | `comrak`, `minijinja`, `rmcp`, `dist`, and Cargo's own waiting period for new versions. See "Building blocks". |
+| D8 | Libraries | `markdown`, `minijinja`, `rmcp`, `dist`, and Cargo's own waiting period for new versions. See "Building blocks". |
 | D9 | Publishing for a casual user | Two ways at the relaunch: drag the built folder onto a host's drop page, or start from a template repo that builds and publishes itself. A `publish` command is held until people ask for it. |
 | D10 | Tools for people who write | The command line and prompts on the door for the relaunch. An editor inside the chat comes with the remote door. A web page to write on is parked. |
 | D11 | Who does what | Merlin researches and writes each task. Tim builds. Vashira decides and merges. |
@@ -114,11 +114,14 @@ assistant. Whether an assistant's voice mode can reach the door is not known yet
 
 | Need | Choice | Why |
 |---|---|---|
-| Markdown | [`comrak`](https://github.com/kivikakk/comrak) | CommonMark and GitHub flavour, with front matter, wikilinks, footnotes and heading ids, and a plug-in for code highlighting. |
+| Markdown | [`markdown`](https://github.com/wooorm/markdown-rs) (markdown-rs), for the core and the renderer | One reading of a tale gives both the graph and the page, so a link on a page is exactly a link in the graph. |
 | Templates | [`minijinja`](https://github.com/mitsuhiko/minijinja) | Templates are read when the program runs, so a user restyles a journal by editing HTML files, with no Rust. Defaults are embedded in the program; a `templates/` folder overrides them. |
 | The door | [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) | The official Rust SDK for MCP, for both forms of the door: a pipe locally, HTTPS with sign-in remotely. |
 | Getting the program | [`dist`](https://github.com/axodotdev/cargo-dist) | Builds for macOS, Linux and Windows on each release and makes the installers: a shell script, Homebrew and an npm package. |
 | Supply chain | Cargo's waiting period for new versions, set to seven days, with a committed lockfile | Replaces the pnpm rule in `docs/agent/supply-chain.md` one for one. That document is rewritten for Cargo when the Rust workspace is created. |
+
+Markdown: no code colouring at the relaunch (the approved tale design shows code blocks plain), and GitHub's extras
+are on (tables, footnotes, strikethrough, task lists, bare web addresses as links), for the core and the pages alike.
 
 Still to be researched, by trying them on the real tales: share images, the dev server with reload, writing commits
 for level 2, and sign-in for the remote door.

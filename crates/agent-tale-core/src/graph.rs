@@ -8,8 +8,10 @@
 //! - A link from a tale to itself makes no edge and counts in no degree. It is still in the
 //!   tale's `wikilinks`. (Node made an edge, so such a tale was never an orphan.)
 //! - A node carries its tale's reading time. (Node computed it and threw it away.)
-//! - Two tales with one slug make one node: it keeps the place of the first, and the data of the
-//!   last (JavaScript's `Map.set`). Kept from the Node core.
+//! - Two files with one slug are an error. The first file read keeps the slug; every later one
+//!   is left out of the graph, with a [`ErrorKind::DuplicateSlug`] error naming both files. The
+//!   first file keeps the slug even if its own frontmatter fails, so then neither is in the
+//!   graph. (Node merged them into one node, silently.)
 //! - Several links from one tale to another make one edge, with the first link's text as its
 //!   context. A degree counts tales, not links: out-degree is the number of other tales linked
 //!   to (existing or not), in-degree the number of tales linking in. Every link is still in the
@@ -17,6 +19,7 @@
 //! - A broken link is one error per tale and missing target, however often the tale names it.
 //!   (Node reported every link.)
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
@@ -88,6 +91,8 @@ pub enum ErrorKind {
     Parse,
     /// A wikilink to a tale that does not exist.
     BrokenLink,
+    /// A file whose slug an earlier file already has. It is not in the graph.
+    DuplicateSlug,
 }
 
 /// Nodes, edges and what went wrong, with indexes for traversal (see `traverse.rs`).
@@ -116,6 +121,8 @@ impl Graph {
         let mut errors = Vec::new();
         // (source, target) of every edge made.
         let mut pairs: HashSet<(String, String)> = HashSet::new();
+        // The file that has each slug: the first one read, whether it passes or not.
+        let mut owners: HashMap<&str, &str> = HashMap::new();
 
         for tale in tales {
             let error = |kind, message| BuildError {
@@ -124,6 +131,23 @@ impl Graph {
                 kind,
                 message,
             };
+            match owners.entry(&tale.slug) {
+                Entry::Occupied(first) => {
+                    errors.push(error(
+                        ErrorKind::DuplicateSlug,
+                        format!(
+                            "Duplicate slug \"{}\": {} was read first and keeps it; {} is left out",
+                            tale.slug,
+                            first.get(),
+                            tale.file
+                        ),
+                    ));
+                    continue;
+                }
+                Entry::Vacant(slot) => {
+                    slot.insert(&tale.file);
+                }
+            }
             let fm = match &tale.frontmatter {
                 Ok(fm) => fm,
                 Err(FrontmatterError::Unreadable(message)) => {
@@ -170,13 +194,8 @@ impl Graph {
                 .map(|l| l.slug.as_str())
                 .collect::<HashSet<_>>()
                 .len();
-            match by_slug.get(&tale.slug) {
-                Some(&i) => nodes[i] = node,
-                None => {
-                    by_slug.insert(tale.slug.clone(), nodes.len());
-                    nodes.push(node);
-                }
-            }
+            by_slug.insert(tale.slug.clone(), nodes.len());
+            nodes.push(node);
             for link in links {
                 if pairs.insert((tale.slug.clone(), link.slug.clone())) {
                     edges.push(GraphEdge {
@@ -227,7 +246,7 @@ impl Graph {
         }
     }
 
-    /// Every node, in the order its slug was first seen.
+    /// Every node, in the order its file was read.
     pub fn nodes(&self) -> &[GraphNode] {
         &self.nodes
     }
@@ -246,12 +265,16 @@ impl Graph {
         &self.errors
     }
 
-    /// The errors of tales that could not be read or broke the rules: every tale left out of the
-    /// graph, and any tale whose markdown could not be read. Broken links are not among them.
+    /// The errors of tales that could not be read, broke the rules or repeat a slug: every tale
+    /// left out of the graph, and any tale whose markdown could not be read. Broken links are not
+    /// among them.
     pub fn failed_tales(&self) -> impl Iterator<Item = &BuildError> {
-        self.errors
-            .iter()
-            .filter(|e| matches!(e.kind, ErrorKind::Frontmatter | ErrorKind::Parse))
+        self.errors.iter().filter(|e| {
+            matches!(
+                e.kind,
+                ErrorKind::Frontmatter | ErrorKind::Parse | ErrorKind::DuplicateSlug
+            )
+        })
     }
 
     /// Did any tale fail? A build should stop if so; the graph holds only the tales that passed.
