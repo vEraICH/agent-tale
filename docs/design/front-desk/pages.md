@@ -9,7 +9,7 @@ The previews are **design previews, not production code.** They are static: the 
 ## What every page shares
 
 - **Shell:** the header and the footer from the home page, with the tokens and type in `README.md`.
-- **Footer:** the wavy line with **no robot**. The robot runs on the home page only. The Not found page has its own robot scene.
+- **Footer:** the wavy line with **no robot**. The robot runs on the home page only. The Not found page is the exception: it has its own robot scene and a slim footer.
 - **Header mark:** the new flask icon (see "Icon" below). It replaces the globe mark everywhere, the home page included.
 - **Page head:** a title (52 / 1.06, weight 800; 28 / 1.15 on phones) and one lede line (21 / 1.55; 16 / 1.5 on phones), left-anchored.
 - **Two columns on desktop:** a main column (up to 760 px) and a side column (300 px, sticky). On phones the side column drops below the main one.
@@ -129,6 +129,8 @@ Build notes:
 - Small label "404 · Not found", title "This tale isn't here.", lede "The path stops short of it. The page may have moved, or the link was mistyped."
 - **The scene:** the wavy line with a piece missing, and faint dots where it should be. The home page robot runs along it, skids to a stop at the edge with a puff of dust, a pebble drops, it leans over to look, a small "?" appears, then it turns and trots back. A 9-second loop.
 - Three ways out, as pills: "Go to all tales" (the main one), "Back to home", "Walk the graph". Full width on phones.
+- **A slim footer, on this page only** (decided 2026-12-18): one line, "Made with Agent-Tale" with its mark on the left and the licence line on the right, stacked on phones. No wavy line, no lab readout, no link groups. The scene's line is the only wavy line on the page, and the header and the three pills carry the navigation.
+- **One screen tall.** The content above the footer has a minimum height of the window minus the footer, so the footer line sits at the bottom with no scrolling at 1440 × 900 or 390 × 844.
 
 Build notes:
 

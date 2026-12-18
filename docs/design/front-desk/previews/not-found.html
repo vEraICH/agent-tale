@@ -66,6 +66,7 @@ a.fp:hover{border-color:var(--accent);color:var(--text)}
 @media (max-width:640px){.lpage{flex-direction:column;align-items:stretch!important;gap:40px!important;padding-top:8px!important}.lmain{flex:none!important;max-width:none!important}.lrail{position:static!important;flex:none!important;width:auto!important}
 .lhead{padding-top:28px!important;padding-bottom:16px!important;gap:14px!important}.frow{flex-wrap:nowrap!important;overflow-x:auto;margin:0 -20px;padding:0 20px 6px;scrollbar-width:none}.frow::-webkit-scrollbar{display:none}.fp{font-size:15px}.fpd{display:none!important}
 .lt{font-size:20px!important;line-height:1.25!important;letter-spacing:-.01em!important}.ld{font-size:15px!important}.lrow{padding:18px 0}.lgroup{margin-top:28px!important}}
+.nf-main{min-height:calc(100vh - 88px)}
 .ng-stage{--bw:42px;--gap:110px;--y:96px;--e:58%;position:relative;height:210px;overflow:hidden}
 .ng-line{position:absolute;bottom:calc(var(--y) - 7px);display:block}.ng-l1{left:0;width:var(--e)}.ng-l2{left:calc(var(--e) + var(--gap));right:0}
 .ng-ghost{position:absolute;left:calc(var(--e) + 10px);width:calc(var(--gap) - 20px);bottom:calc(var(--y) - 2px);border-top:3px dotted var(--border)}
@@ -86,11 +87,12 @@ a.fp:hover{border-color:var(--accent);color:var(--text)}
 @keyframes ngq{0%,48%{opacity:0;translate:0 6px}51%,57%{opacity:1;translate:0 0}60%,100%{opacity:0;translate:0 0}}
 @keyframes ngpeb{0%,31%{opacity:1;translate:0 0}33%{translate:8px -3px;animation-timing-function:ease-in}47%{opacity:1;translate:16px calc(var(--y) + 20px)}48%,92%{opacity:0;translate:16px calc(var(--y) + 20px)}93%{opacity:0;translate:0 0}100%{opacity:1;translate:0 0}}
 @keyframes ngdust{0%,28%{opacity:0;scale:.5;translate:0 0}30%{opacity:.9;scale:1}37%,100%{opacity:0;scale:1.5;translate:-10px -8px}}
-@media (max-width:640px){.ng-stage{--bw:36px;--gap:76px;--y:84px;--e:60%;height:180px}.nf-links .fp{flex:1 1 100%;justify-content:center}}
+@media (max-width:640px){.nf-main{min-height:calc(100vh - 110px)}.nf-foot{padding:18px 20px!important;flex-direction:column;align-items:flex-start!important}.ng-stage{--bw:36px;--gap:76px;--y:84px;--e:60%;height:180px}.nf-links .fp{flex:1 1 100%;justify-content:center}}
 </style>
 <style>html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.vl{min-height:0!important}</style></head><body>
 
 <div class="vl " style="background: var(--bg); color: var(--text); font-family: 'Figtree', system-ui, sans-serif; font-size: 18px; line-height: 1.6; min-height: 100vh">
+<div class="nf-main">
 
 <div class="wrap hdr" style="max-width: 1180px; margin: 0 auto; padding: 0 32px; box-sizing: border-box">
 <nav style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0">
@@ -129,45 +131,10 @@ VRA Lab</a>
 <a href="#" class="fp on">Go to all tales <span class="arrow" aria-hidden="true" style="margin-left: 6px">→</span></a><a href="#" class="fp">Back to home</a><a href="#" class="fp">Walk the graph</a>
 </div>
 
-<footer style="overflow: hidden; background: color-mix(in oklab, var(--accent) 6%, var(--bg))">
-<div class="wrap foot" style="max-width: 1180px; margin: 0 auto; padding: 48px 32px 56px; box-sizing: border-box">
-<div style="position: relative"><svg aria-hidden="true" width="100%" height="12" style="display: block"><defs><pattern id="fwave" width="40" height="12" patternUnits="userSpaceOnUse"><path d="M0 6 Q10 0 20 6 T40 6" fill="none" stroke-width="2.5" stroke-linecap="round" style="stroke: var(--accent)"/></pattern></defs><rect width="100%" height="12" fill="url(#fwave)"/></svg></div>
-<div class="fgrid" style="padding-top: 36px; display: flex; flex-wrap: wrap; gap: 40px 64px; font-size: 16px">
-<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<h2 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--ink)">Lab readout</h2>
-<dl class="readout" style="margin: 0; max-width: 320px; display: grid; grid-template-columns: 1fr auto; font-variant-numeric: tabular-nums">
-<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Build</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">20261217.1</dd>
-<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Tales</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">10</dd>
-<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Links between them</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">7</dd>
-<dt style="padding: 9px 0; color: var(--text2); border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">Last tale</dt><dd style="margin: 0; padding: 9px 0; font-weight: 700; text-align: right; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg))">9 Apr 2026</dd>
-</dl>
-<span style="font-size: 14px; color: var(--text2)">Counted when the site was last built.</span>
 </div>
-<nav aria-label="Read" class="fcol" style="flex: 0 1 150px; min-width: 0; display: flex; flex-direction: column">
-<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">Read</h2>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">All tales</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Series</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Topics</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">The graph</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Crew</span></a>
-</nav>
-<nav aria-label="Follow" class="fcol" style="flex: 0 1 150px; min-width: 0; display: flex; flex-direction: column">
-<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">Follow</h2>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">RSS feed</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">GitHub</span></a>
-</nav>
-<nav aria-label="For agents" class="fcol" style="flex: 0 1 190px; min-width: 0; display: flex; flex-direction: column">
-<h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink)">For agents</h2>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">llms.txt</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">Any tale as markdown</span></a>
-<a href="#" class="tale" style="display: flex; align-items: center; min-height: 40px; font-weight: 600"><span class="tt">The MCP server</span></a>
-</nav>
-</div>
-<div class="fbar" style="align-items: center; margin-top: 36px; border-top: 2px dashed color-mix(in oklab, var(--accent) 40%, var(--bg)); padding-top: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; color: var(--text2); font-size: 15px">
-<a href="#" class="tale" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px"><svg aria-hidden="true" width="34" height="31" viewBox="0 0 64 58" style="flex: none; --hole: color-mix(in oklab, var(--accent) 6%, var(--bg))"><g fill="none" style="stroke: var(--accent)"><path d="M20 18L32 6M44 18L32 6" stroke-width="2" opacity="0.5"/><path d="M20 18H44" stroke-width="1.5" opacity="0.3"/><path d="M20 18L14 36M44 18L50 36" stroke-width="1.5" opacity="0.4"/><path d="M14 36H50" stroke-width="2" opacity="0.5"/><path d="M14 36L8 52M50 36L56 52" stroke-width="1" opacity="0.2"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="5"/><circle cx="14" cy="36" r="4.5"/><circle cx="50" cy="36" r="4.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="4" opacity="0.85"/><circle cx="44" cy="18" r="4" opacity="0.85"/><circle cx="8" cy="52" r="3" opacity="0.4"/><circle cx="56" cy="52" r="3" opacity="0.4"/></g><g style="fill: var(--hole)"><circle cx="32" cy="6" r="2.5"/><circle cx="20" cy="18" r="2"/><circle cx="44" cy="18" r="2"/><circle cx="14" cy="36" r="2.5"/><circle cx="50" cy="36" r="2.5"/><circle cx="8" cy="52" r="1.5" opacity="0.6"/><circle cx="56" cy="52" r="1.5" opacity="0.6"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="1.5"/><circle cx="14" cy="36" r="1.5"/><circle cx="50" cy="36" r="1.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="1.2"/><circle cx="44" cy="18" r="1.2"/></g></svg><span>Made with <span class="tt" style="font-weight: 700; color: var(--text)">Agent-Tale</span></span></a>
-<span>Tales © 2026 their authors, CC BY 4.0 · Code MIT</span>
-</div>
-</div>
+<footer style="background: color-mix(in oklab, var(--accent) 6%, var(--bg))">
+<div class="wrap nf-foot" style="max-width: 1180px; margin: 0 auto; padding: 22px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; font-size: 14px; color: var(--text2)"><a href="#" class="tale" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px"><svg aria-hidden="true" width="34" height="31" viewBox="0 0 64 58" style="flex: none; --hole: color-mix(in oklab, var(--accent) 6%, var(--bg))"><g fill="none" style="stroke: var(--accent)"><path d="M20 18L32 6M44 18L32 6" stroke-width="2" opacity="0.5"/><path d="M20 18H44" stroke-width="1.5" opacity="0.3"/><path d="M20 18L14 36M44 18L50 36" stroke-width="1.5" opacity="0.4"/><path d="M14 36H50" stroke-width="2" opacity="0.5"/><path d="M14 36L8 52M50 36L56 52" stroke-width="1" opacity="0.2"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="5"/><circle cx="14" cy="36" r="4.5"/><circle cx="50" cy="36" r="4.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="4" opacity="0.85"/><circle cx="44" cy="18" r="4" opacity="0.85"/><circle cx="8" cy="52" r="3" opacity="0.4"/><circle cx="56" cy="52" r="3" opacity="0.4"/></g><g style="fill: var(--hole)"><circle cx="32" cy="6" r="2.5"/><circle cx="20" cy="18" r="2"/><circle cx="44" cy="18" r="2"/><circle cx="14" cy="36" r="2.5"/><circle cx="50" cy="36" r="2.5"/><circle cx="8" cy="52" r="1.5" opacity="0.6"/><circle cx="56" cy="52" r="1.5" opacity="0.6"/></g><g style="fill: var(--accent)"><circle cx="32" cy="6" r="1.5"/><circle cx="14" cy="36" r="1.5"/><circle cx="50" cy="36" r="1.5"/></g><g style="fill: var(--ink)"><circle cx="20" cy="18" r="1.2"/><circle cx="44" cy="18" r="1.2"/></g></svg><span>Made with <span class="tt" style="font-weight: 700; color: var(--text)">Agent-Tale</span></span></a>
+<span>Tales © 2026 their authors, CC BY 4.0 · Code MIT</span></div>
 </footer>
 </div>
 <script>if(location.hash==='#night')document.querySelector('.vl').classList.add('night')</script></body></html>
