@@ -556,3 +556,29 @@ fn neighbours_come_linked_from_first_then_links_to_each_by_date_once() {
     );
     assert_eq!(field(&files["tales/stranger/index.html"], "neighbours"), "");
 }
+
+#[test]
+fn the_before_filter_cuts_at_the_first_separator() {
+    let tales = [
+        tale(
+            "a",
+            "title: 'The Graph Awakens: When Connections Become the Product'\ndate: 2026-01-01",
+            "",
+        ),
+        tale("b", "title: No colon here\ndate: 2026-01-01", ""),
+        tale("c", "title: ': starts with one'\ndate: 2026-01-01", ""),
+    ];
+    let files = build(&tales, &site(), &theme());
+    assert_eq!(
+        field(&files["tales/a/index.html"], "short_title"),
+        "The Graph Awakens"
+    );
+    assert_eq!(
+        field(&files["tales/b/index.html"], "short_title"),
+        "No colon here"
+    );
+    assert_eq!(
+        field(&files["tales/c/index.html"], "short_title"),
+        ": starts with one"
+    );
+}

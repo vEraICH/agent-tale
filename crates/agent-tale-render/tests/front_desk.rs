@@ -462,10 +462,7 @@ fn pills(page: &str) -> Vec<String> {
 fn a_tale_with_one_neighbour_and_one_with_none() {
     let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
     let welcome = live_page(&files, "welcome");
-    assert_eq!(
-        pills(&welcome),
-        ["Building a Bounce: Physics-Inspired CSS Animations"]
-    );
+    assert_eq!(pills(&welcome), ["Building a Bounce"]);
     assert!(welcome.contains(
         "<line x1=\"50\" y1=\"51\" x2=\"26\" y2=\"21\" vector-effect=\"non-scaling-stroke\"/>"
     ));
@@ -519,4 +516,16 @@ fn the_index_bar_and_its_script_come_with_three_sections() {
     let welcome = live_page(&files, "welcome");
     assert!(!welcome.contains("tale-index") && !welcome.contains("index.js"));
     assert!(files.contains_key("assets/index.js"));
+}
+
+#[test]
+fn the_neighbours_picture_names_a_tale_up_to_its_first_colon() {
+    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let two = live_page(&files, "vra-lab-story-2");
+    assert!(two.contains("<span class=\"n n-0\">Making It Legible</span>"));
+    assert!(pills(&two).contains(&"The Graph Awakens".to_owned()));
+    // Everywhere else the full title stays.
+    assert!(two.contains(
+        "<span class=\"tt\">The Graph Awakens: When Connections Become the Product</span>"
+    ));
 }

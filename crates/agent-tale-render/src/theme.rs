@@ -137,6 +137,7 @@ fn new_environment() -> Environment<'static> {
         minijinja::escape_formatter(out, state, value)
     });
     env.add_filter("date", date_filter);
+    env.add_filter("before", before_filter);
     env
 }
 
@@ -160,6 +161,17 @@ fn date_filter(value: String, pattern: String) -> Result<String, minijinja::Erro
             "date: unknown pattern {pattern:?} (use day, month, year, ymd or iso)"
         ))
     })
+}
+
+/// `{{ title | before(":") }}`: the text up to the first `separator`, without the spaces around
+/// it; the whole text when the separator isn't there (or nothing comes before it).
+fn before_filter(value: String, separator: String) -> String {
+    match value.split_once(separator.as_str()) {
+        Some((head, _)) if !separator.is_empty() && !head.trim().is_empty() => {
+            head.trim().to_owned()
+        }
+        _ => value,
+    }
 }
 
 const MONTHS: [&str; 12] = [
