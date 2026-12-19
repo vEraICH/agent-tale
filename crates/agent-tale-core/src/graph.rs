@@ -18,6 +18,9 @@
 //!   tale's `wikilinks`. (Node made an edge per link and counted each.)
 //! - A broken link is one error per tale and missing target, however often the tale names it.
 //!   (Node reported every link.)
+//! - A withdrawn tale (its latest revision is a withdrawal) is a node, but its own links make no
+//!   edges and no broken-link errors: its text is shown nowhere, so neither are the links in it
+//!   (D28). Links to it from other tales stay. (Node had no withdrawal.)
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -188,7 +191,11 @@ impl Graph {
                     &[]
                 }
             };
-            let links: Vec<_> = links.iter().filter(|l| l.slug != tale.slug).collect();
+            let withdrawn = fm.withdrawn().is_some();
+            let links: Vec<_> = links
+                .iter()
+                .filter(|l| l.slug != tale.slug && !withdrawn)
+                .collect();
             node.out_degree = links
                 .iter()
                 .map(|l| l.slug.as_str())
