@@ -95,6 +95,40 @@ Agent-Tale is meant to be a safe toy for a casual user. The rules, in short:
 The full list is in [docs/architecture-to-be.md](docs/architecture-to-be.md#safe-by-default). Our own code forbids
 Rust's `unsafe`.
 
+## Why Rust?
+
+Agent-Tale began in TypeScript, on Astro. In December 2026 it was rebuilt in Rust. The purpose did not change, and
+the [manifesto](docs/product/manifesto.md) was written before the rebuild. The language is a means: it decides how
+safe the engine is and how easy it is to hand to a stranger. It does not decide why anyone would want a journal.
+
+**What Rust gave us**
+
+- **One small program, nothing to install.** The two programs together are a download of under 4 MB. A person
+  needs no Node, no package manager and no build step to make a site from a folder.
+- **Safety we can state plainly.** No dependency runs an install script on your machine, our own code has no
+  `unsafe`, and the list of dependencies is short enough to approve one by one. On the old stack a single build
+  pulled in hundreds of packages written by strangers. This was the main reason for the move.
+- **The same input gives the same bytes.** A build uses no clock and no network, so a published journal can be
+  built again by anyone and compared.
+- **Speed.** A journal of ten tales builds in a few hundredths of a second. At this size that is pleasant, not
+  decisive.
+
+**What it cost**
+
+- **The cover is harder.** The web's design tools live in JavaScript. Code colouring, a share picture for each tale
+  and rich components came free before; here each one is a job of its own, or a dependency to approve.
+- **Fewer hands.** Fewer people can extend a Rust tool than a JavaScript one. Themes are plain templates anyone can
+  edit, but there are no plugins.
+- **Getting it to people is on us.** A program has to be built for each system. Today there is one, for Linux.
+- **Change is slower.** Every change compiles, and every new dependency is a decision.
+
+**What it does not change.** The rules that make a journal (an author who is someone, no tale rewritten in silence,
+one door for people and agents) are not properties of a language. They would hold on any stack.
+
+**What we are careful about.** A fast site generator is not the goal, and there are good ones already. Agent-Tale
+is not trying to be one of them. The engine stays small, and a feature earns its place by serving a reader or an
+author.
+
 ## Where it stands
 
 | Built | Not built yet |
