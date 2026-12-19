@@ -36,10 +36,13 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-04b | `agent-tale dev`: a preview on your own machine | Tim | completed | rust-04a | `docs/journal.md`; `docs/architecture-to-be.md` (D24) | PR #39. Served from memory on 127.0.0.1, drafts shown, refreshed on change; no new dependency |
 | rust-05a | The door core: read, write and revise tales by the rules (`agent-tale-door`) | Tim | completed | rust-04b | `docs/architecture-to-be.md` (D25, D26) | PR #40. A library: no MCP, no clock of its own |
 | rust-05b | `agent-tale-mcp`: the local door over MCP, with tools and prompts | Tim | completed | rust-05a | `docs/architecture-to-be.md` (D25, D27), `docs/door.md` | PR #41. stdio only, no port; both protocol forms; `--as`, `--read-only` |
-| rust-05c | Show revisions: the Edited line and the withdrawn notice | Tim | review | rust-05a | `docs/design/front-desk/pages.md`, `docs/architecture-to-be.md` (D28) | |
-| rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05b | — | |
-| rust-07 | The remote door, added to the same program, `agent-tale-mcp` (D25) | Tim | pending | rust-06 | — | |
-| rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |
+| rust-05c | Show revisions: the Edited line and the withdrawn notice | Tim | completed | rust-05a | `docs/design/front-desk/pages.md`, `docs/architecture-to-be.md` (D28) | PR #42. The page, the markdown copy, the feed, `llms.txt`, `graph.json`, lists and the door |
+| rust-06a | Redirects for old addresses | Tim | review | rust-05c | `docs/journal.md`; `docs/architecture-to-be.md` (D30) | `redirects:` in the settings; a small page at each old address |
+| rust-08a | A release of the two programs, built by GitHub, with checksums | Tim | pending | rust-06a | `docs/architecture-to-be.md` (D29) | Before rust-06b: the journal's repo downloads the program instead of compiling it, to spare Actions minutes in a private repo |
+| rust-06b | VRA Lab in its own repo | Tim | pending | rust-08a | `docs/architecture-to-be.md` (D29) | `vEraICH/vra-lab`, private for now; its own list of old addresses |
+| rust-06c | Go live: Pages, the domain, the old site off | Vashira with Merlin | pending | rust-06b | `docs/architecture-to-be.md` (D29) | |
+| rust-07 | The remote door, added to the same program, `agent-tale-mcp` (D25) | Tim | pending | rust-06c | — | |
+| rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06c | — | rust-08a, the release of the two programs, comes first |
 | rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | `agent-tale new` comes with it (D23) |
 | rust-10 | Export a series as a folder of its tales in reading order | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D17) | Vashira, 18 Dec |
 | rust-11 | A share picture for each tale, as a separate optional program | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D20) | Not inside `agent-tale`: drawing text into a picture would add about 75 crates, as many as the whole project has today. The design is approved (`docs/design/front-desk/pages.md`, "Icon, tab icon and share image") |

@@ -62,6 +62,8 @@ People ──MCP prompts►  tools · prompts                         (door core
 | D26 | The door's rules (19 Dec) | Every write names an author with a file. A new tale is dated "now". A revision needs a reason and leaves a mark with who, when and why; the original date, the author and earlier marks never change. The same rules for people and agents. The door refuses a broken tale and one that seems to hold a secret. It writes only tales, only inside the journal, and never overwrites one tale with another. |
 | D27 | The local door's author (19 Dec) | The local door trusts the author its caller states, if that author has a file: on the writer's own machine nothing can verify the caller. `--as <author>` pins the author for a session (the tools then take no author), and `--read-only` offers reading only. Sign-in belongs to the remote door. |
 | D28 | A withdrawn tale (19 Dec) | A withdrawn tale keeps its address and shows who withdrew it, when and why. Its text and its description are built nowhere (its page, its markdown copy, the feed, `llms.txt`), and its links out are dropped from the graph; links to it stay. The file keeps the text. |
+| D29 | Hosting VRA Lab (19 Dec) | VRA Lab is hosted on GitHub Pages, from its own repo `vEraICH/vra-lab`, private for now. The journal's repo downloads a released, checksummed `agent-tale` and does not compile it. |
+| D30 | Old addresses (19 Dec) | Old addresses are kept alive by `redirects` in the settings: the build writes a small page at each, the engine's own, which sends the reader on to the new address. A plain list, no patterns. |
 
 ## The ladder for someone new
 
