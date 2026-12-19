@@ -9,4 +9,5 @@ side_authors={% for a in side.authors %}{{ a.name }}|{{ a.kind }}|{{ a.href }}|{
 feed={{ side.feed }}
 menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
 canonical={{ page.canonical }}
+rows={% for t in list.tales %}{{ t.slug }}:{% if t.withdrawn %}withdrawn {{ t.withdrawn.by.name }}{% endif %}:{{ t.description }}:{{ t.minutes }};{% endfor %}
 {% endblock %}

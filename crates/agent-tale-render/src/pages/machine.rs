@@ -216,6 +216,18 @@ fn item(x: &mut Xml, p: &Published, ctx: &Context) {
     for tag in &p.fm.tags {
         x.text("category", &[], tag);
     }
+    if let Some(r) = p.withdrawn() {
+        // The item stays; its description and its content are the notice, not the text (D28).
+        let notice = super::withdrawn_notice(r, ctx);
+        x.text("description", &[], &notice);
+        x.text(
+            "content:encoded",
+            &[],
+            &format!("<p>{}</p>", crate::theme::escape_html(&notice)),
+        );
+        x.close("item");
+        return;
+    }
     if let Some(description) = &p.fm.description {
         x.text("description", &[], description);
     }
@@ -332,11 +344,16 @@ pub(super) fn llms(ctx: &Context, feed: bool, graph_json: &str) -> String {
         }
         let links = super::link_count(slug, ctx);
         facts.push(format!("{links} link{}", if links == 1 { "" } else { "s" }));
+        // A withdrawn tale is listed, marked, with no description (D28).
+        let withdrawn = p.withdrawn().is_some();
+        if withdrawn {
+            facts.push("withdrawn".to_owned());
+        }
         out.push_str(&format!(
             "- {}",
             link(&p.fm.title, &format!("/tales/{slug}.md"))
         ));
-        if let Some(description) = &p.fm.description {
+        if let Some(description) = p.fm.description.as_ref().filter(|_| !withdrawn) {
             out.push_str(&format!(": {}", md_text(description)));
         }
         out.push_str(&format!(" ({})\n", md_text(&facts.join(" · "))));

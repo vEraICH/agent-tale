@@ -274,21 +274,35 @@ impl<'a> GraphView<'a> {
     }
 
     /// The linked tales, most linked first, each as the graph page has it (with `links`, its
-    /// number of links). For "Most connected".
+    /// number of links). For "Most connected", which leaves withdrawn tales out.
     pub(super) fn connected(&self, ctx: &Context) -> Vec<Value> {
         (0..self.nodes.len())
-            .filter(|&i| self.nodes[i].links > 0)
+            .filter(|&i| self.nodes[i].links > 0 && self.nodes[i].tale.withdrawn().is_none())
             .map(|i| self.node_value(i, ctx))
             .collect()
     }
 
-    /// An owned copy of the graph, from which a template can ask for a part of it.
+    /// An owned copy of the graph without its withdrawn tales, from which a template can ask for
+    /// a part of it. The ids stay the whole graph's.
     pub(super) fn part(&self, ctx: &Context) -> Arc<GraphPart> {
+        let kept = |i: usize| self.nodes[i].tale.withdrawn().is_none();
         Arc::new(GraphPart {
             nodes: (0..self.nodes.len())
-                .map(|i| (self.node_value(i, ctx), self.nodes[i].links))
+                .filter(|&i| kept(i))
+                .map(|i| PartNode {
+                    id: i,
+                    value: self.node_value(i, ctx),
+                    links: self.nodes[i].links,
+                    date: self.nodes[i].tale.fm.date.as_millisecond(),
+                })
                 .collect(),
-            links: self.links.iter().map(|l| (l.from, l.to, l.both)).collect(),
+            links: self
+                .links
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| kept(l.from) && kept(l.to))
+                .map(|(i, l)| (i, l.from, l.to, l.both))
+                .collect(),
         })
     }
 
@@ -301,20 +315,37 @@ impl<'a> GraphView<'a> {
             .map(|(i, n)| {
                 let p = n.tale;
                 let minutes = p.tale.body.as_ref().map_or(0, |b| b.reading_time.minutes);
-                Json::object([
+                // A withdrawn tale stays a node, marked, with no description or reading time.
+                let withdrawn = p.withdrawn().is_some();
+                let description = p.fm.description.as_deref().filter(|_| !withdrawn);
+                let mut fields = vec![
                     ("id", Json::from(tale_id(i))),
                     ("slug", Json::from(p.tale.slug.as_str())),
                     ("title", Json::from(p.fm.title.as_str())),
                     ("href", Json::from(super::tale_href(&p.tale.slug))),
                     ("date", Json::from(p.fm.date.to_string())),
                     ("author", author_json(p, ctx)),
-                    ("minutes", Json::from(minutes)),
-                    ("description", Json::maybe_text(p.fm.description.as_deref())),
+                    (
+                        "minutes",
+                        if withdrawn {
+                            Json::Null
+                        } else {
+                            Json::from(minutes)
+                        },
+                    ),
+                    ("description", Json::maybe_text(description)),
+                ];
+                // Only a withdrawn tale says so: every other node is as it was.
+                if withdrawn {
+                    fields.push(("withdrawn", Json::from(true)));
+                }
+                fields.extend([
                     ("links", Json::from(n.links)),
                     ("neighbours", Json::from(ids(&n.neighbours))),
                     ("links_to", Json::from(ids(&n.links_to))),
                     ("linked_from", Json::from(ids(&n.linked_from))),
-                ])
+                ]);
+                Json::object(fields)
             })
             .collect();
         let links: Vec<Json> = self
@@ -387,10 +418,19 @@ pub(super) fn graph_page(view: &GraphView, ctx: &Context, theme: &Theme) -> Resu
 /// `by_id`, `links`. In a generated file: `nodes` (`id`, `x`, `y`, `angle`, `links`) and
 /// `links`, ids and numbers only.
 pub(super) struct GraphPart {
-    /// Each tale's value and number of links, most linked first.
-    nodes: Vec<(Value, usize)>,
-    /// Each pair once: from, to, both ways.
-    links: Vec<(usize, usize, bool)>,
+    /// Each tale that is not withdrawn, most linked first, as on the whole graph.
+    nodes: Vec<PartNode>,
+    /// Each pair once between those tales: its number on the whole graph, from, to (ids), both.
+    links: Vec<(usize, usize, usize, bool)>,
+}
+
+struct PartNode {
+    /// Its id's number on the whole graph.
+    id: usize,
+    value: Value,
+    /// Its links on the whole graph.
+    links: usize,
+    date: i64,
 }
 
 impl GraphPart {
@@ -402,22 +442,33 @@ impl GraphPart {
     }
 
     fn value(&self, linked: usize, unlinked: usize, with_text: bool) -> Value {
-        let all_linked = self.nodes.iter().take_while(|(_, n)| *n > 0).count();
-        let shown = all_linked.min(linked);
-        // The unlinked tales come after the linked ones, newest first: their order already.
-        let tray: Vec<usize> = (all_linked..self.nodes.len()).take(unlinked).collect();
-        let links: Vec<(usize, &(usize, usize, bool))> = self
+        // Linked here means linked to another tale of the part.
+        let mut around: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &(_, a, b, _) in &self.links {
+            around.entry(a).or_default().insert(b);
+            around.entry(b).or_default().insert(a);
+        }
+        let has_links = |n: &&PartNode| around.contains_key(&n.id);
+        let shown: Vec<&PartNode> = self.nodes.iter().filter(has_links).take(linked).collect();
+        // The unlinked tales, newest first (then as on the whole graph).
+        let mut tray: Vec<&PartNode> = self.nodes.iter().filter(|n| !has_links(n)).collect();
+        tray.sort_by_key(|n| (Reverse(n.date), n.id));
+        tray.truncate(unlinked);
+        // Places on the disc are by the order shown: `local[id]`.
+        let local: BTreeMap<usize, usize> =
+            shown.iter().enumerate().map(|(i, n)| (n.id, i)).collect();
+        let links: Vec<&(usize, usize, usize, bool)> = self
             .links
             .iter()
-            .enumerate()
-            .filter(|(_, (a, b, _))| *a < shown && *b < shown)
+            .filter(|(_, a, b, _)| local.contains_key(a) && local.contains_key(b))
             .collect();
-        let edges: Vec<(usize, usize)> = links.iter().map(|(_, l)| (l.0, l.1)).collect();
-        let at = lay_out(shown, &edges);
+        let edges: Vec<(usize, usize)> = links.iter().map(|l| (local[&l.1], local[&l.2])).collect();
+        let at = lay_out(shown.len(), &edges);
+        let place = |id: usize| at[local[&id]];
         let link_values: Vec<Value> = links
             .iter()
-            .map(|&(i, &(from, to, both))| {
-                let (a, b) = (at[from], at[to]);
+            .map(|&&(i, from, to, both)| {
+                let (a, b) = (place(from), place(to));
                 context! {
                     id => link_id(i), from => tale_id(from), to => tale_id(to), both => both,
                     x1 => a.x, y1 => a.y, x2 => b.x, y2 => b.y,
@@ -425,23 +476,23 @@ impl GraphPart {
             })
             .collect();
         if !with_text {
-            let nodes: Vec<Value> = at
+            let nodes: Vec<Value> = shown
                 .iter()
-                .enumerate()
-                .map(|(i, q)| {
-                    context! { id => tale_id(i), x => q.x, y => q.y, angle => q.angle(), links => self.nodes[i].1 }
+                .map(|n| {
+                    let q = place(n.id);
+                    context! { id => tale_id(n.id), x => q.x, y => q.y, angle => q.angle(), links => n.links }
                 })
                 .collect();
             return context! { nodes => nodes, links => link_values };
         }
-        let ways = |i: usize| {
+        let ways = |id: usize| {
             let (mut to, mut from) = (Vec::new(), Vec::new());
-            for &(_, &(a, b, both)) in &links {
-                if a == i || (both && b == i) {
-                    to.push(if a == i { b } else { a });
+            for &&(_, a, b, both) in &links {
+                if a == id || (both && b == id) {
+                    to.push(if a == id { b } else { a });
                 }
-                if b == i || (both && a == i) {
-                    from.push(if b == i { a } else { b });
+                if b == id || (both && a == id) {
+                    from.push(if b == id { a } else { b });
                 }
             }
             to.sort_unstable();
@@ -451,24 +502,24 @@ impl GraphPart {
             around.dedup();
             (to, from, around)
         };
-        let shown_nodes: Vec<Value> = (0..shown)
-            .map(|i| {
-                let (to, from, around) = ways(i);
+        let shown_nodes: Vec<Value> = shown
+            .iter()
+            .map(|n| {
+                let (to, from, around) = ways(n.id);
+                let q = place(n.id);
                 context! {
-                    x => at[i].x, y => at[i].y, angle => at[i].angle(),
+                    x => q.x, y => q.y, angle => q.angle(),
                     links_to => ids(&to), linked_from => ids(&from), neighbours => ids(&around),
-                    ..self.nodes[i].0.clone()
+                    ..n.value.clone()
                 }
             })
             .collect();
-        let tray_nodes: Vec<Value> = tray.iter().map(|&i| self.nodes[i].0.clone()).collect();
-        let by_id: BTreeMap<String, Value> = (0..shown)
-            .map(|i| (tale_id(i), shown_nodes[i].clone()))
-            .chain(
-                tray.iter()
-                    .zip(&tray_nodes)
-                    .map(|(&i, v)| (tale_id(i), v.clone())),
-            )
+        let tray_nodes: Vec<Value> = tray.iter().map(|n| n.value.clone()).collect();
+        let by_id: BTreeMap<String, Value> = shown
+            .iter()
+            .zip(&shown_nodes)
+            .chain(tray.iter().zip(&tray_nodes))
+            .map(|(n, v)| (tale_id(n.id), v.clone()))
             .collect();
         let pick = shown_nodes.first().or_else(|| tray_nodes.first()).cloned();
         context! {
