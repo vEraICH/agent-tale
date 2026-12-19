@@ -10,7 +10,8 @@
 # dependencies: fails if the pull request adds or changes a crate with a known flaw, of any
 # severity (sec-01, D34). It compares the lockfile of the two branches through GitHub's dependency
 # graph; nothing is installed. Crates we already use are watched by Dependabot alerts, outside CI.
-# It only reads, and writes no comment: its result is in the job's summary.
+# It only reads, and writes no comment: its result is in the job's summary. Since 19 Dec the ruleset
+# on `main` requires this status too, so the same warning holds: rename it only with the ruleset.
 
 name: Pull request checks
 
