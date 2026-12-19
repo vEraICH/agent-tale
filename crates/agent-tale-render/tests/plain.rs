@@ -2,7 +2,7 @@
 //! `markdown` crate writes itself, byte for byte, with the same parse options and its safe
 //! defaults. That crate's writer is tested against the whole CommonMark suite, so it is the judge.
 //!
-//! Inputs: every tale in the three corpora and in `examples/blog/content/memory`, and every
+//! Inputs: every tale in the three corpora and in `fixtures/journals/examples-blog/content/memory`, and every
 //! snippet in `tests/snippets/` (one construct each). Each is checked twice: safe (raw HTML
 //! shown as text) and with raw HTML allowed.
 
@@ -15,10 +15,10 @@ use markdown::{CompileOptions, to_html_with_options};
 
 /// Folders of tales, from the repo root.
 const CORPORA: [&str; 4] = [
-    "sites/vra-lab/content/posts",
-    "examples/blog/content/posts",
+    "fixtures/journals/vra-lab/content/posts",
+    "fixtures/journals/examples-blog/content/posts",
     "reference/corpora/edge-cases",
-    "examples/blog/content/memory",
+    "fixtures/journals/examples-blog/content/memory",
 ];
 
 /// Cases left out, by name, each with the reason. Empty: every case matches.

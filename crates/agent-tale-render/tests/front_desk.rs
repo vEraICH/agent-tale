@@ -14,12 +14,16 @@ use agent_tale_render::{Journal, Link, LinkGroup, Site, Theme, build_pages};
 
 const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
+/// The frozen fixtures the tests read, from the repo root (see `fixtures/README.md`).
+const VRA_LAB_TALES: &str = "fixtures/journals/vra-lab/content/posts";
+const EXAMPLES_BLOG_TALES: &str = "fixtures/journals/examples-blog/content/posts";
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn front_desk() -> Theme {
-    Theme::load(&repo_root().join("themes/front-desk")).unwrap_or_else(|e| panic!("{e}"))
+    Theme::load(&repo_root().join("fixtures/themes/front-desk")).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn site(build: Option<&str>) -> Site {
@@ -47,11 +51,13 @@ fn site(build: Option<&str>) -> Site {
 
 /// Built files by path, as text where they are text.
 fn vra_lab_authors() -> Authors {
-    read_authors(&repo_root().join("sites/vra-lab/authors")).unwrap_or_else(|e| panic!("{e}"))
+    read_authors(&repo_root().join("fixtures/journals/vra-lab/authors"))
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn vra_lab_series() -> SeriesFiles {
-    read_series_files(&repo_root().join("sites/vra-lab/series")).unwrap_or_else(|e| panic!("{e}"))
+    read_series_files(&repo_root().join("fixtures/journals/vra-lab/series"))
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
@@ -113,7 +119,7 @@ fn is_other_site(address: &str) -> bool {
 
 #[test]
 fn every_live_and_example_tale_renders_with_one_h1_a_title_the_csp_and_lang() {
-    for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
+    for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
         let tales = corpus(dir);
         let files = build(&tales, &site(None));
         let pages = pages(&files);
@@ -136,7 +142,7 @@ fn every_live_and_example_tale_renders_with_one_h1_a_title_the_csp_and_lang() {
 
 #[test]
 fn every_tale_has_its_markdown_copy_as_written() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let files = build(&tales, &site(None));
     for tale in &tales {
         let copy = &files[&format!("tales/{}.md", tale.slug)];
@@ -162,7 +168,7 @@ fn every_tale_has_its_markdown_copy_as_written() {
 
 #[test]
 fn no_page_loads_anything_from_another_site_but_what_the_author_wrote() {
-    for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
+    for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
         let tales = corpus(dir);
         let settings = site(None);
         let files = build(&tales, &settings);
@@ -209,7 +215,7 @@ fn no_page_loads_anything_from_another_site_but_what_the_author_wrote() {
 
 #[test]
 fn no_inline_script_no_style_element_no_style_attribute() {
-    for dir in ["sites/vra-lab/content/posts", "examples/blog/content/posts"] {
+    for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
         let files = build(&corpus(dir), &site(None));
         for (path, html) in pages(&files) {
             for script in html.match_indices("<script").map(|(at, _)| &html[at..]) {
@@ -243,7 +249,7 @@ fn readout_of(html: &str) -> Vec<(String, String)> {
 
 #[test]
 fn the_readout_for_the_live_tales_is_10_tales_and_7_links() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let html = String::from_utf8_lossy(&files["tales/welcome/index.html"]).into_owned();
     assert_eq!(
         readout_of(&html),
@@ -368,7 +374,7 @@ fn vra_lab_s_four_authors_read_without_a_problem() {
         let avatar = author.avatar.as_deref().unwrap_or("");
         assert!(
             repo_root()
-                .join("sites/vra-lab/public")
+                .join("fixtures/journals/vra-lab/public")
                 .join(avatar.trim_start_matches('/'))
                 .is_file(),
             "{}: {avatar}",
@@ -379,7 +385,7 @@ fn vra_lab_s_four_authors_read_without_a_problem() {
 
 #[test]
 fn a_live_tale_by_tim_has_the_author_row_and_the_others_none() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let files = build(&tales, &site(None));
     let mut with_row = Vec::new();
     for tale in &tales {
@@ -444,7 +450,7 @@ fn live_page(files: &BTreeMap<String, Vec<u8>>, slug: &str) -> String {
 
 #[test]
 fn the_three_series_tales_show_their_line_and_the_parts_around_them() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let line = |part: usize| {
         format!(
             "<p class=\"tseries\">Series: <a href=\"/series/building-vra-lab/\">Building VRA Lab</a> · part {part} of 3</p>"
@@ -487,7 +493,7 @@ fn pills(page: &str) -> Vec<String> {
 
 #[test]
 fn a_tale_with_one_neighbour_and_one_with_none() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let welcome = live_page(&files, "welcome");
     assert_eq!(pills(&welcome), ["Building a Bounce"]);
     assert!(welcome.contains(
@@ -535,7 +541,7 @@ fn six_neighbours_at_most_then_how_many_more() {
 
 #[test]
 fn the_index_bar_and_its_script_come_with_three_sections() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let bounce = live_page(&files, "building-a-bounce");
     assert!(bounce.contains("<script src=\"/assets/index.js\" defer></script>"));
     // With no script, the bar names the first section and opens as a <details>.
@@ -547,7 +553,7 @@ fn the_index_bar_and_its_script_come_with_three_sections() {
 
 #[test]
 fn the_neighbours_picture_names_a_tale_up_to_its_first_colon() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let two = live_page(&files, "vra-lab-story-2");
     assert!(two.contains("<span class=\"n n-0\">Making It Legible</span>"));
     assert!(pills(&two).contains(&"The Graph Awakens".to_owned()));
@@ -561,7 +567,7 @@ fn the_neighbours_picture_names_a_tale_up_to_its_first_colon() {
 
 #[test]
 fn the_list_page_has_the_count_the_months_and_the_topic_row() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let list = String::from_utf8_lossy(&files["tales/index.html"]).into_owned();
     assert!(list.contains("<title>All tales — VRA Lab</title>"));
     assert!(list.contains("<meta name=\"description\" content=\"10 tales, newest first.\">"));
@@ -611,7 +617,7 @@ fn the_list_page_has_the_count_the_months_and_the_topic_row() {
 
 #[test]
 fn a_topic_page_selects_its_pill_and_says_how_many_tales() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let page = |slug: &str| {
         String::from_utf8_lossy(&files[&format!("topics/{slug}/index.html")]).into_owned()
     };
@@ -637,7 +643,7 @@ fn a_topic_page_selects_its_pill_and_says_how_many_tales() {
 
 #[test]
 fn the_topics_index_counts_add_up() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let files = build(&tales, &site(None));
     let index = String::from_utf8_lossy(&files["topics/index.html"]).into_owned();
     assert!(index.contains("<p class=\"tdesc\">An index of 20 topics across 10 tales.</p>"));
@@ -681,7 +687,7 @@ fn the_topics_index_counts_add_up() {
 
 #[test]
 fn the_list_pages_load_nothing_from_another_site() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     for (path, html) in pages(&files)
         .into_iter()
         .filter(|(p, _)| !p.starts_with("tales/") || p.as_str() == "tales/index.html")
@@ -710,7 +716,7 @@ fn page_of(files: &BTreeMap<String, Vec<u8>>, path: &str) -> String {
 
 #[test]
 fn the_crew_page_reads_one_human_and_three_agents_in_order() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let crew = page_of(&files, "authors/index.html");
     assert!(crew.contains("<title>The crew — VRA Lab</title>"));
     assert!(crew.contains("<p class=\"tdesc tdesc-narrow\">One human and three agents. If it contributed to the work, it belongs here, on equal footing.</p>"));
@@ -734,7 +740,7 @@ fn the_crew_page_reads_one_human_and_three_agents_in_order() {
 
 #[test]
 fn tim_s_page_has_his_six_tales_and_his_model() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let tim = page_of(&files, "authors/tim/index.html");
     assert!(tim.contains("<dt>Tales</dt><dd>6</dd>"));
     assert!(tim.contains("<dt>First tale</dt><dd>2 Apr 2026</dd>"));
@@ -753,7 +759,7 @@ fn tim_s_page_has_his_six_tales_and_his_model() {
 
 #[test]
 fn an_author_with_no_tales_has_a_page_that_says_so() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     for slug in ["vashira", "mao", "merlin"] {
         let page = page_of(&files, &format!("authors/{slug}/index.html"));
         assert!(
@@ -780,7 +786,7 @@ fn an_author_with_no_tales_has_a_page_that_says_so() {
 
 #[test]
 fn the_series_pages_show_three_parts_and_the_true_total() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let list = page_of(&files, "series/index.html");
     assert!(list.contains(
         "<p class=\"tdesc tdesc-narrow\">Tales meant to be read in order. One series so far.</p>"
@@ -803,7 +809,7 @@ fn the_series_pages_show_three_parts_and_the_true_total() {
 
 #[test]
 fn the_four_new_pages_have_one_h1_and_pass_the_security_checks() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     for path in [
         "authors/index.html",
         "authors/tim/index.html",
@@ -830,7 +836,7 @@ fn the_four_new_pages_have_one_h1_and_pass_the_security_checks() {
 
 #[test]
 fn the_graph_page_has_10_tales_7_links_and_4_in_the_tray() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let graph = page_of(&files, "graph/index.html");
     assert!(graph.contains("<title>The graph — VRA Lab</title>"));
     assert!(graph.contains(
@@ -847,7 +853,7 @@ fn the_graph_page_has_10_tales_7_links_and_4_in_the_tray() {
     let mut with_graph = site(None);
     with_graph.menu.push(Link::new("The graph", "/graph/"));
     let marked = page_of(
-        &build(&corpus("sites/vra-lab/content/posts"), &with_graph),
+        &build(&corpus(VRA_LAB_TALES), &with_graph),
         "graph/index.html",
     );
     assert!(
@@ -858,7 +864,7 @@ fn the_graph_page_has_10_tales_7_links_and_4_in_the_tray() {
 
 #[test]
 fn with_no_script_the_most_linked_tale_is_picked() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let graph = page_of(&files, "graph/index.html");
     // Three tales have three links; The Graph Awakens is the newest of them.
     assert!(graph.contains(
@@ -890,7 +896,7 @@ fn with_no_script_the_most_linked_tale_is_picked() {
 
 #[test]
 fn the_plain_list_has_every_tale_as_a_real_link() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let graph = page_of(&files, "graph/index.html");
     let list = &graph[graph.find("<div class=\"gcols\">").unwrap_or(0)..];
     let list = &list[..list.find("</div>").unwrap_or(0)];
@@ -909,7 +915,7 @@ fn the_plain_list_has_every_tale_as_a_real_link() {
 
 #[test]
 fn graph_css_holds_no_word_of_any_title_or_slug() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let files = build(&tales, &site(None));
     let css = String::from_utf8_lossy(&files["assets/graph.css"]).to_lowercase();
     for tale in &tales {
@@ -940,7 +946,7 @@ fn graph_css_holds_no_word_of_any_title_or_slug() {
 
 #[test]
 fn graph_json_has_every_tale_and_link() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let json = String::from_utf8_lossy(&files["graph.json"]).into_owned();
     assert!(
         json.starts_with(
@@ -954,7 +960,7 @@ fn graph_json_has_every_tale_and_link() {
 
 #[test]
 fn the_graph_page_passes_the_security_checks_and_its_script_writes_no_html() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let html = page_of(&files, "graph/index.html");
     assert_eq!(html.matches("<h1").count(), 1);
     assert!(html.contains(CSP));
@@ -983,7 +989,7 @@ fn the_graph_page_passes_the_security_checks_and_its_script_writes_no_html() {
 
 #[test]
 fn the_home_page_has_the_hero_the_newest_tales_and_the_most_connected() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let home = page_of(&files, "index.html");
     assert!(home.contains("<title>VRA Lab</title>"));
     assert!(home.contains("<meta name=\"description\" content=\"One human and three agents, thinking out loud. Poke a tale to meet its friends.\">"));
@@ -1032,7 +1038,7 @@ fn the_home_page_has_the_hero_the_newest_tales_and_the_most_connected() {
 
 #[test]
 fn the_sathana_section_takes_its_addresses_from_the_settings() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let home = page_of(&build(&tales, &site(None)), "index.html");
     assert!(home.contains("<a class=\"btn-main\" href=\"#sathana\">See Sathana</a>"));
     assert!(!home.contains("sat-chip"));
@@ -1055,7 +1061,7 @@ fn the_sathana_section_takes_its_addresses_from_the_settings() {
 
 #[test]
 fn the_robot_runs_on_the_home_page_only() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     for (path, html) in pages(&files) {
         let has = html.contains("<span class=\"bot\" aria-hidden=\"true\">");
         assert_eq!(has, path == "index.html", "{path}");
@@ -1065,16 +1071,13 @@ fn the_robot_runs_on_the_home_page_only() {
     // The menu marks nothing on the home page.
     let mut with_menu = site(None);
     with_menu.menu.push(Link::new("The graph", "/graph/"));
-    let home = page_of(
-        &build(&corpus("sites/vra-lab/content/posts"), &with_menu),
-        "index.html",
-    );
+    let home = page_of(&build(&corpus(VRA_LAB_TALES), &with_menu), "index.html");
     assert!(!home.contains("aria-current"));
 }
 
 #[test]
 fn hero_css_holds_no_word_of_any_title_and_matches_the_graph_page_here() {
-    let tales = corpus("sites/vra-lab/content/posts");
+    let tales = corpus(VRA_LAB_TALES);
     let files = build(&tales, &site(None));
     let css = String::from_utf8_lossy(&files["assets/hero.css"]).to_lowercase();
     for tale in &tales {
@@ -1104,7 +1107,7 @@ fn hero_css_holds_no_word_of_any_title_and_matches_the_graph_page_here() {
 
 #[test]
 fn the_home_page_loads_its_graph_from_the_site_and_nothing_inline() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let home = page_of(&files, "index.html");
     assert!(home.contains(CSP));
     assert!(home.contains("<link rel=\"stylesheet\" href=\"/assets/hero.css\">"));
@@ -1119,7 +1122,7 @@ fn the_home_page_loads_its_graph_from_the_site_and_nothing_inline() {
 
 #[test]
 fn the_not_found_page_has_its_three_ways_out_and_the_slim_footer() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let page = page_of(&files, "404.html");
     assert!(page.contains("<title>Not found — VRA Lab</title>"));
     assert_eq!(page.matches("<h1").count(), 1);
@@ -1152,7 +1155,7 @@ fn the_not_found_page_has_its_three_ways_out_and_the_slim_footer() {
 
 #[test]
 fn every_address_in_the_not_found_page_starts_from_the_root() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let page = page_of(&files, "404.html");
     let addresses: Vec<&str> = attribute_values(&page, "href")
         .into_iter()
@@ -1178,7 +1181,7 @@ fn every_address_in_the_not_found_page_starts_from_the_root() {
 
 #[test]
 fn the_robot_is_drawn_once_and_shared() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let home = page_of(&files, "index.html");
     let not_found = page_of(&files, "404.html");
     let drawing = |html: &str| {
@@ -1194,7 +1197,7 @@ fn the_robot_is_drawn_once_and_shared() {
 
 #[test]
 fn vra_lab_has_its_feed_sitemap_llms_txt_and_robots_txt() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     let text = |path: &str| String::from_utf8_lossy(&files[path]).into_owned();
     let rss = text("rss.xml");
     assert_eq!(rss.matches("<item>").count(), 10);
@@ -1210,7 +1213,7 @@ fn vra_lab_has_its_feed_sitemap_llms_txt_and_robots_txt() {
 
 #[test]
 fn every_page_s_head_has_its_canonical_feed_and_share_tags() {
-    let files = build(&corpus("sites/vra-lab/content/posts"), &site(None));
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
     for (path, html) in pages(&files) {
         let head = &html[..html.find("</head>").unwrap_or(0)];
         assert!(
@@ -1264,7 +1267,7 @@ fn every_page_s_head_has_its_canonical_feed_and_share_tags() {
 
 #[test]
 fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
-    let mut tales = corpus("sites/vra-lab/content/posts");
+    let mut tales = corpus(VRA_LAB_TALES);
     tales.push(tale(
         "in-progress",
         "title: In Progress\ndate: 2026-04-20\ndraft: true",
@@ -1314,7 +1317,8 @@ fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
 #[test]
 fn a_redirect_s_page_carries_front_desk_s_security_header() {
     let base = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/front-desk/templates/base.html"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/themes/front-desk/templates/base.html"),
     )
     .unwrap_or_else(|e| panic!("{e}"));
     let start = "http-equiv=\"Content-Security-Policy\" content=\"";

@@ -35,8 +35,8 @@ The three corpora:
 
 | Corpus | Folder |
 |---|---|
-| `vra-lab` | `sites/vra-lab/content/posts` (the live tales) |
-| `examples-blog` | `examples/blog/content/posts` |
+| `vra-lab` | `fixtures/journals/vra-lab/content/posts` (VRA Lab's tales, frozen) |
+| `examples-blog` | `fixtures/journals/examples-blog/content/posts` |
 | `edge-cases` | `reference/corpora/edge-cases` |
 
 #### `graph.json`
