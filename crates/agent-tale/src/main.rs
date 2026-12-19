@@ -210,8 +210,10 @@ fn done(command: Command, s: &Summary, started: Instant) {
         n => plural(n, "warning", "warnings"),
     };
     let tales = plural(s.tales, "tale", "tales");
-    let pages = plural(s.pages, "page", "pages");
+    let pages = pages_and_redirects(s);
     match command {
+        // "Checked 10 tales, 42 pages and 31 redirects".
+        Command::Check if s.redirects > 0 => eprintln!("Checked {tales}, {pages}: {warnings}."),
         Command::Check => eprintln!("Checked {tales} and {pages}: {warnings}."),
         _ => eprintln!(
             "Built {tales} into {pages} ({}) in {}, with {warnings}, in {:.2} s.",
@@ -219,6 +221,15 @@ fn done(command: Command, s: &Summary, started: Instant) {
             s.out.display(),
             started.elapsed().as_secs_f64()
         ),
+    }
+}
+
+/// "42 pages", or "42 pages and 31 redirects" when there are redirects.
+fn pages_and_redirects(s: &Summary) -> String {
+    let pages = plural(s.pages, "page", "pages");
+    match s.redirects {
+        0 => pages,
+        n => format!("{pages} and {}", plural(n, "redirect", "redirects")),
     }
 }
 
@@ -242,7 +253,7 @@ fn run_dev(folder: &std::path::Path, options: Options, port: u16) -> ExitCode {
                     eprintln!(
                         "Built {} into {}, drafts included (build {number}), with {warnings}, in {:.2} s.",
                         plural(summary.tales, "tale", "tales"),
-                        plural(summary.pages, "page", "pages"),
+                        pages_and_redirects(&summary),
                         took.as_secs_f64()
                     );
                 }

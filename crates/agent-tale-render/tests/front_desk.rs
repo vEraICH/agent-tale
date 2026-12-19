@@ -1308,6 +1308,24 @@ fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
     assert!(built.values().all(|page| !page.contains(">Draft</span>")));
 }
 
+// ─── Redirects (rust-06a) ───
+
+/// A redirect's page is the engine's, and carries the security header Front desk's pages carry.
+#[test]
+fn a_redirect_s_page_carries_front_desk_s_security_header() {
+    let base = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/front-desk/templates/base.html"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let start = "http-equiv=\"Content-Security-Policy\" content=\"";
+    let at = base.find(start).unwrap_or_else(|| panic!("no policy")) + start.len();
+    let policy = &base[at..at + base[at..].find('"').unwrap_or_default()];
+    assert_eq!(policy, agent_tale_render::SECURITY_POLICY);
+    // The page's whole line is the one Front desk's pages carry.
+    let page = agent_tale_render::redirect_page("/tales/x/", &site(None));
+    assert!(page.contains(CSP), "{page}");
+}
+
 // ─── Revisions and withdrawal (rust-05c) ───
 
 /// A word only in the withdrawn tale's text.
