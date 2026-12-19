@@ -331,8 +331,11 @@ fn redirect_pages(
     public: &[(String, Vec<u8>)],
     report: &mut Report,
 ) -> Vec<OutputFile> {
-    // `a` is `b`, or one is inside the other as a folder.
+    // `a` is `b`, or one is inside the other as a folder; without regard to case, since a file
+    // system that ignores it (macOS, Windows) writes `Tales/Welcome/` into `tales/welcome/`.
     let overlaps = |a: &str, b: &str| {
+        let (a, b) = (a.to_lowercase(), b.to_lowercase());
+        let (a, b) = (a.as_str(), b.as_str());
         a == b
             || a.strip_prefix(b).is_some_and(|rest| rest.starts_with('/'))
             || b.strip_prefix(a).is_some_and(|rest| rest.starts_with('/'))

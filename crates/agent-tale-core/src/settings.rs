@@ -224,7 +224,7 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
     let licence = get("licence").map(|v| r.text(&["licence"], v, 300));
     let folders = get("folders").map_or_else(Folders::default, |v| r.folders(v));
     let extra = get("extra").map_or_else(BTreeMap::new, |v| r.extra(v));
-    let redirects = get("redirects").map_or_else(Vec::new, |v| r.redirects(v));
+    let redirects = get("redirects").map_or_else(Vec::new, |v| r.redirects(v, address.as_deref()));
 
     let settings = Settings {
         title,
@@ -298,6 +298,53 @@ fn site_address_problem(text: &str, fragment: bool) -> Option<&'static str> {
     None
 }
 
+/// The first character in `text` that does not show, if there is one: a soft hyphen, a zero-width
+/// space or joiner, a mark that turns text right to left (U+202E and its kin), a word joiner, an
+/// invisible operator or a byte order mark. An address holding one reads as another.
+fn hidden_char(text: &str) -> Option<char> {
+    text.chars().find(|&c| {
+        matches!(
+            c,
+            '\u{00AD}'
+                | '\u{200B}'..='\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{2069}'
+                | '\u{FEFF}'
+        )
+    })
+}
+
+/// The message for a character that does not show.
+fn hidden_problem(c: char) -> String {
+    format!(
+        "must not hold U+{:04X}, a character that does not show: write the address's characters as they are",
+        u32::from(c)
+    )
+}
+
+/// Whether a redirect from `from` to `to` would send the reader back to the page itself: the same
+/// address inside the site, with or without a final `/`, a fragment or the site's own address in
+/// front, and without regard to case (a host that ignores case serves both from one file).
+fn sends_to_itself(from: &str, to: &str, address: Option<&str>) -> bool {
+    let lower = to.to_lowercase();
+    let mut path = lower.as_str();
+    if let Some(site) = address.map(str::to_lowercase)
+        && let Some(rest) = lower.strip_prefix(site.as_str())
+        && (rest.is_empty() || rest.starts_with(['/', '#']))
+    {
+        path = &lower[site.len()..];
+    }
+    if path.is_empty() || path.starts_with('#') {
+        path = "/";
+    }
+    if !path.starts_with('/') {
+        return false;
+    }
+    let path = path.split('#').next().unwrap_or_default();
+    let page = |p: &str| p.trim_end_matches('/').to_owned();
+    page(path) == page(&from.to_lowercase())
+}
+
 /// A folder's path: relative, plain names only, `/` between them.
 fn is_plain_relative(text: &str) -> bool {
     !text.is_empty()
@@ -314,6 +361,9 @@ fn is_plain_relative(text: &str) -> bool {
 /// `https://` address.
 fn target_problem(to: &str) -> Option<String> {
     const SHAPE: &str = "must be an address inside the site (such as /tales/welcome/) or a full https:// address (such as https://example.com/)";
+    if let Some(c) = hidden_char(to) {
+        return Some(hidden_problem(c));
+    }
     if to.starts_with('/') {
         return site_address_problem(to, true)
             .map(|p| format!("{p} (an address inside the site, such as /tales/welcome/)"));
@@ -555,7 +605,7 @@ impl Reader {
         folders
     }
 
-    fn redirects(&mut self, value: &YamlOwned) -> Vec<Redirect> {
+    fn redirects(&mut self, value: &YamlOwned, address: Option<&str>) -> Vec<Redirect> {
         let Some(items) = value.as_vec() else {
             self.error(
                 &["redirects"],
@@ -597,9 +647,11 @@ impl Reader {
                 continue;
             };
             let from_problem = if from == "/" {
-                Some("must not be / (the home page is the site's own)")
+                Some("must not be / (the home page is the site's own)".to_owned())
+            } else if let Some(c) = hidden_char(&from) {
+                Some(hidden_problem(c))
             } else {
-                site_address_problem(&from, false)
+                site_address_problem(&from, false).map(str::to_owned)
             };
             if let Some(problem) = from_problem {
                 self.error(
@@ -607,7 +659,8 @@ impl Reader {
                     &format!("{problem} (an old address inside the site, such as /posts/welcome)"),
                 );
             } else {
-                let key = from.strip_suffix('/').unwrap_or(&from).to_owned();
+                // Without regard to case: a host that ignores it writes both into one folder.
+                let key = from.strip_suffix('/').unwrap_or(&from).to_lowercase();
                 if let Some(first) = seen.get(&key) {
                     self.error(
                         &["redirects", &index, "from"],
@@ -627,6 +680,11 @@ impl Reader {
             }
             if let Some(problem) = target_problem(&to) {
                 self.error(&["redirects", &index, "to"], &problem);
+            } else if sends_to_itself(&from, &to, address) {
+                self.error(
+                    &["redirects", &index, "to"],
+                    &format!("{to} is this redirect's own address, so its page would send the reader back to itself for ever"),
+                );
             }
             redirects.push(Redirect { from, to });
         }
@@ -974,12 +1032,93 @@ mod tests {
     }
 
     #[test]
+    fn a_character_that_does_not_show_is_refused_in_from_and_to() {
+        for c in [
+            '\u{00AD}', '\u{200B}', '\u{200D}', '\u{200F}', '\u{2028}', '\u{202A}', '\u{202E}',
+            '\u{2060}', '\u{2066}', '\u{2069}', '\u{FEFF}',
+        ] {
+            let message = format!(
+                "must not hold U+{:04X}, a character that does not show: write the address's characters as they are",
+                u32::from(c)
+            );
+            let hidden = format!("/ol{c}d");
+            assert_eq!(
+                redirect_errors(&hidden, "/tales/x/"),
+                [format!(
+                    "redirects.0.from: {message} (an old address inside the site, such as /posts/welcome)"
+                )],
+                "{c:?}"
+            );
+            assert_eq!(
+                redirect_errors("/old", &format!("/tales/x{c}/")),
+                [format!("redirects.0.to: {message}")],
+                "{c:?}"
+            );
+            assert_eq!(
+                redirect_errors("/old", &format!("https://elsewhere.example/x{c}")),
+                [format!("redirects.0.to: {message}")],
+                "{c:?}"
+            );
+        }
+        // Their neighbours that show are fine.
+        assert!(redirect_errors("/old\u{00AC}", "/tales/\u{2030}/").is_empty());
+    }
+
+    #[test]
+    fn a_redirect_to_itself_is_an_error() {
+        let message = |to: &str| {
+            format!(
+                "redirects.0.to: {to} is this redirect's own address, so its page would send the reader back to itself for ever"
+            )
+        };
+        for (from, to) in [
+            ("/old", "/old"),
+            ("/old", "/old/"),
+            ("/old/", "/old"),
+            ("/old", "/old#top"),
+            ("/Old", "/old/"),
+            ("/old.html", "/OLD.html"),
+        ] {
+            assert_eq!(redirect_errors(from, to), [message(to)], "{from} {to}");
+        }
+        // The site's own address in front is the same page.
+        let with_address = |to: &str| {
+            errors(&format!(
+                "title: t\naddress: https://journal.example\nredirects:\n  - {{from: /old, to: \"{to}\"}}\n"
+            ))
+        };
+        for to in [
+            "https://journal.example/old",
+            "https://JOURNAL.example/old/#x",
+        ] {
+            assert_eq!(with_address(to), [message(to)], "{to}");
+        }
+        // Not itself: another page, another site, a longer name.
+        for to in [
+            "https://journal.example/older",
+            "https://journal.example.evil/old",
+            "https://elsewhere.example/old",
+            "/old/x",
+            "/",
+        ] {
+            assert!(with_address(to).is_empty(), "{to}");
+        }
+        assert!(redirect_errors("/a", "/b").is_empty());
+    }
+
+    #[test]
     fn two_redirects_from_one_address_and_more_than_a_thousand_are_errors() {
         assert_eq!(
             errors(
                 "title: t\nredirects:\n  - {from: /a, to: /x/}\n  - {from: /b, to: /x/}\n  - {from: /a/, to: /y/}\n"
             ),
             ["redirects.2.from: /a/ is already redirected by redirects.0"]
+        );
+        assert_eq!(
+            errors(
+                "title: t\nredirects:\n  - {from: /Tales/Welcome, to: /x/}\n  - {from: /tales/welcome/, to: /y/}\n"
+            ),
+            ["redirects.1.from: /tales/welcome/ is already redirected by redirects.0"]
         );
         let many: String = (0..=REDIRECTS_LIMIT)
             .map(|i| format!("  - {{from: /p{i}, to: /}}\n"))
