@@ -818,3 +818,53 @@ fn authors_with_their_tales() {
         ]
     );
 }
+
+#[test]
+fn a_withdrawn_tale_is_listed_and_found_by_title_but_not_its_description_or_text() {
+    let j = journal("withdrawn-reading");
+    let d = door(&j);
+    // "Graph Notes" (description "How the graph works.", text "Nodes and edges.") is withdrawn.
+    let w = revise(
+        "graph-notes",
+        "tim",
+        RevisionKind::Withdraw,
+        "No longer true.",
+    );
+    d.revise_tale(&w, now()).unwrap_or_else(|e| panic!("{e}"));
+    // list_tales: the row stays, with no description.
+    let listed = d
+        .list_tales(&ListFilter::default())
+        .unwrap_or_else(|e| panic!("{e}"));
+    let row = listed
+        .iter()
+        .find(|t| t.slug == "graph-notes")
+        .unwrap_or_else(|| panic!("not listed"));
+    assert_eq!(row.description, None);
+    assert!(row.withdrawn.is_some());
+    // read_tale: no description and no body.
+    let read = d
+        .read_tale("graph-notes", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!((read.summary.description, read.body), (None, None));
+    // search: found by its title, with no description; not by its description or its text.
+    let by_title = d
+        .search("graph notes", 10)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let hit = by_title
+        .iter()
+        .find(|h| h.tale.slug == "graph-notes")
+        .unwrap_or_else(|| panic!("not found by title"));
+    assert_eq!(hit.tale.description, None);
+    for words in ["works", "nodes edges"] {
+        let found = d.search(words, 10).unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            !found.iter().any(|h| h.tale.slug == "graph-notes"),
+            "{words:?} found the withdrawn tale"
+        );
+    }
+    // suggest_links: not suggested.
+    let s = d
+        .suggest_links("More on Graph Notes.")
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(s.is_empty(), "{s:?}");
+}
