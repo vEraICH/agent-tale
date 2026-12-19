@@ -21,6 +21,8 @@ saphyr = { version = "0.4.1", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 url = "2.5.9"
+# PROOF ONLY, never merge: a version with a known flaw, to see the dependencies job fail.
+smallvec = "=0.6.13"
 
 [dev-dependencies]
 serde_json = "1.0.157"
