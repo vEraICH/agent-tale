@@ -116,7 +116,9 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-The job is named `check` because the ruleset on `main` requires a status of that name.
+The job is named `check` because the ruleset on `main` requires a status of that name. A second job,
+`dependencies`, checks a pull request's new or changed crates for known flaws; the ruleset requires it too.
+Rename either job only together with the ruleset.
 
 ## Key constraints
 

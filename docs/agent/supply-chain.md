@@ -59,6 +59,8 @@ against GitHub's attestation, before running it. It does not compile the engine.
   warn when a crate in it gets a new advisory. They work outside CI.
 - **What a pull request adds:** the `dependencies` job in `pull-request.yml` runs GitHub's dependency review action.
   It fails if the pull request adds or changes a crate with a known flaw of any severity. It installs nothing.
+  The ruleset on `main` requires it. Proven on 19 Dec: a pull request adding `smallvec 0.6.13` (GHSA-43w2-9j62-hq99)
+  failed this job while `check` passed (#58, closed unmerged).
 - **Planned:** `cargo deny` (advisories, licences, banned crates, sources) for the stage "ready for contribution",
   towards 1.0.0 (`ready-01`). It has to be installed in CI, which is a decision under rule 6.
 

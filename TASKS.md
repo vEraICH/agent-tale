@@ -51,7 +51,7 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | fresh-03 | The merged branches are deleted | Tim | completed | fresh-01 | — | 19 Dec, deleted by Vashira from Tim's checked list. Engine: 61 branches → 6 (`main`, `develop`, `feat/sec-01-dependency-review`, three `release/vra-lab-*` kept for Railway); 55 deleted, three of them unmerged by decision (`feat/rl-23-shell`, `features/steering-2026`, `hotfix/image-passthrough`). `vra-lab`: 6 → 1 (`main`). Tags untouched |
 | rust-12 | Analytics for the Rust engine, planned fresh | — | pending | after the fresh start | — | Vashira, 19 Dec |
 | rust-13 | Announcing new tales on social networks, as a separate optional program | — | pending | rust-09, rust-11 | `docs/architecture-to-be.md` (D33) | Vashira, 19 Dec. Research first: each network's current terms and cost. Open networks first (Mastodon, Bluesky); Instagram takes no links, so it stays a picture posted by hand |
-| sec-01 | Check a pull request's new dependencies for known flaws: the `dependencies` job | Tim | review | — | `docs/agent/supply-chain.md` ("Known flaws"), `docs/architecture-to-be.md` (D34) | GitHub's dependency review action v5.0.1, pinned by SHA; fails on any severity. `check` unchanged |
+| sec-01 | Check a pull request's new dependencies for known flaws: the `dependencies` job | Tim | completed | — | `docs/agent/supply-chain.md` ("Known flaws"), `docs/architecture-to-be.md` (D34) | GitHub's dependency review action v5.0.1, pinned by SHA; fails on any severity. `check` unchanged. Merged in #57. Proven by #58 (closed unmerged): `smallvec 0.6.13` failed the job. Required on `main` by the ruleset since 19 Dec |
 
 ## Ready for contribution (towards 1.0.0)
 
