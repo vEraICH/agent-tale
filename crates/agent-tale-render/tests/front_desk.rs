@@ -1312,6 +1312,8 @@ fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
 
 /// A word only in the withdrawn tale's text.
 const WITHDRAWN_MARKER: &str = "quillzanzibar";
+/// A word only in the withdrawn tale's description.
+const WITHDRAWN_DESCRIPTION_MARKER: &str = "finchmarrow";
 
 fn revised_journal() -> BTreeMap<String, Vec<u8>> {
     let long = format!(
@@ -1339,7 +1341,9 @@ fn revised_journal() -> BTreeMap<String, Vec<u8>> {
         ),
         tale(
             "gone",
-            "title: Gone Tale\ndate: 2026-12-03\nauthor: tim\ndescription: The gone description.\nrevisions:\n  - date: 2026-12-20T10:00:00Z\n    by: vashira\n    kind: withdraw\n    reason: No longer true.",
+            &format!(
+                "title: Gone Tale\ndate: 2026-12-03\nauthor: tim\ndescription: The gone {WITHDRAWN_DESCRIPTION_MARKER} description.\nrevisions:\n  - date: 2026-12-20T10:00:00Z\n    by: vashira\n    kind: withdraw\n    reason: No longer true."
+            ),
             &format!(
                 "## One\n\n{WITHDRAWN_MARKER} links [[corrected]].\n\n## Two\n\nMore {WITHDRAWN_MARKER}.\n\n## Three\n\nEnd.\n"
             ),
@@ -1437,7 +1441,7 @@ fn a_withdrawn_tale_shows_the_notice_and_none_of_its_text() {
     );
     for absent in [
         WITHDRAWN_MARKER,
-        "The gone description.",
+        WITHDRAWN_DESCRIPTION_MARKER,
         "class=\"prose\"",
         "In this tale",
         "This tale's neighbours",
@@ -1480,7 +1484,10 @@ fn no_file_of_the_built_site_holds_the_withdrawn_text() {
     let files = revised_journal();
     let holding: Vec<&String> = files
         .iter()
-        .filter(|(_, bytes)| String::from_utf8_lossy(bytes).contains(WITHDRAWN_MARKER))
+        .filter(|(_, bytes)| {
+            let text = String::from_utf8_lossy(bytes);
+            text.contains(WITHDRAWN_MARKER) || text.contains(WITHDRAWN_DESCRIPTION_MARKER)
+        })
         .map(|(p, _)| p)
         .collect();
     assert!(files.len() > 30, "{}", files.len());

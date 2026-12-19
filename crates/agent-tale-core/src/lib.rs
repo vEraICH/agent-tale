@@ -45,6 +45,7 @@ pub use frontmatter::{
 };
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
 pub use id::{heading_id, slug_from_title};
+pub use matter::frontmatter_without;
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
 pub use secrets::{Secret, find_secrets};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};

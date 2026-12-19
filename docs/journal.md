@@ -87,7 +87,7 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 ## Revised and withdrawn tales
 
-A tale revised through the door (see [door.md](door.md)) carries its marks in its frontmatter (`revisions:`), and the built page shows them: an "Edited" line under the date with when, who and why, and a "History" section. A withdrawn tale keeps its page, with a notice of who withdrew it, when and why in place of its text. Its text is left out of everything `build` writes (the page, the markdown copy, the feed, `llms.txt`, `graph.json`), and so are the links in it. It stays in lists, marked "Withdrawn", and in the sitemap. The file keeps the text: only what is built changes.
+A tale revised through the door (see [door.md](door.md)) carries its marks in its frontmatter (`revisions:`), and the built page shows them: an "Edited" line under the date with when, who and why, and a "History" section. A withdrawn tale keeps its page, with a notice of who withdrew it, when and why in place of its text. Its text and its description are left out of everything `build` writes (the page, the markdown copy, the feed, `llms.txt`, `graph.json`), and so are the links in it. It stays in lists, marked "Withdrawn", and in the sitemap. The file keeps the text: only what is built changes.
 
 ## Safety rules you may meet
 
