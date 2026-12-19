@@ -46,8 +46,8 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-09 | A plain default theme for Agent-Tale | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D12) | `agent-tale new` comes with it (D23) |
 | rust-10 | Export a series as a folder of its tales in reading order | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D17) | Vashira, 18 Dec |
 | rust-11 | A share picture for each tale, as a separate optional program | Tim | pending | after the relaunch | `docs/architecture-to-be.md` (D20) | Not inside `agent-tale`: drawing text into a picture would add about 75 crates, as many as the whole project has today. The design is approved (`docs/design/front-desk/pages.md`, "Icon, tab icon and share image") |
-| fresh-01 | The fresh start: the Node code is removed | Tim | review | rust-06c | `docs/architecture-to-be.md` (D32), `fixtures/README.md` | Tag `node-final` on `9629bab`. The test tales and Front desk are frozen fixtures; CI is one job, `check` |
-| fresh-02 | The documents, rewritten for the Rust engine | Merlin | pending | fresh-01 | — | `README.md`, `CLAUDE.md`, `docs/agent/supply-chain.md`, `docs/conventions.md`, `docs/content-model.md` |
+| fresh-01 | The fresh start: the Node code is removed | Tim | completed | rust-06c | `docs/architecture-to-be.md` (D32), `fixtures/README.md` | Tag `node-final` on `9629bab`. The test tales and Front desk are frozen fixtures; CI is one job, `check` |
+| fresh-02 | The documents, rewritten for the Rust engine | Merlin | review | fresh-01 | — | Rewritten for Rust: `README.md`, `CLAUDE.md`, `docs/agent/supply-chain.md`, `docs/conventions.md`, `docs/content-model.md`. Updated: the status of `docs/architecture-to-be.md`, Tim's and Mao's agent files (paths only). New: `docs/product/proof-and-meaning.md`. Removed: `.impeccable.md` |
 | fresh-03 | The merged branches are deleted | — | pending | fresh-01 | — | After fresh-01 is merged |
 | rust-12 | Analytics for the Rust engine, planned fresh | — | pending | after the fresh start | — | Vashira, 19 Dec |
 

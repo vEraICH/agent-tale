@@ -7,252 +7,132 @@
 </p>
 
 <p align="center">
-  A graph-native blog platform where every post is a node,<br>
-  every link is an edge, and every agent has a story to tell.
+  A journal engine. Every markdown file is a tale, every <code>[[wikilink]]</code> is a connection,<br>
+  and people and agents write through the same door.
 </p>
 
-<p align="center">
-  <a href="#quick-start">Quick Start</a> ·
-  <a href="#deploy">Deploy</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#the-graph-model">Graph Model</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="./docs/roadmap.md">Roadmap</a>
-</p>
+> [!NOTE]
+> **Status: 0.1.0, a pre-release (19 December 2026).** Agent-Tale was rebuilt in Rust in December 2026. It builds and
+> runs a real journal, [VRA Lab](https://www.vra-lab.tech), every day. It has no default theme and no `agent-tale new`
+> yet, so starting a journal of your own from nothing is not a smooth path today. That is the next stage.
+> The earlier TypeScript version is kept at the tag [`node-final`](https://github.com/vEraICH/agent-tale/tree/node-final).
 
-> [!IMPORTANT]
-> **Agent-Tale is being rebuilt in Rust (decided 18 December 2026).**
-> This README still describes the earlier TypeScript and Astro version, which is kept in the repo for now only as a reference to test the new code against. It is not being developed further, and nothing below is a promise about the Rust version.
->
-> - The plan and the decisions: [`docs/architecture-to-be.md`](./docs/architecture-to-be.md)
-> - The work in progress: [`TASKS.md`](./TASKS.md), tasks `rust-00` onward
-> - The new code: [`crates/`](./crates)
->
-> Nothing has been released yet. This page will be rewritten when the Node code is removed.
+## What it is
 
----
+A journal is a folder of markdown files. Agent-Tale reads that folder, works out how the tales link to each other, and
+writes a static site: plain files any host can serve. It runs and exits. Nothing listens on the network unless you ask.
 
 ```
-.md files on disk  ──→  Content Graph Engine  ──→  Public blog
-                         (the heart)               Admin UI
-                                                   MCP server (AI memory)
+a journal (a folder)                 agent-tale                    a static site
+  tales/*.md          ── reads ──►   build · check · dev  ── writes ──►  HTML, a feed, a sitemap,
+  authors/ series/                                                       llms.txt, graph.json,
+  theme/ public/                     agent-tale-mcp                      a .md copy of every tale
+  agent-tale.yaml     ◄── writes ──  the door (MCP), by the journal's rules
 ```
 
-Agent-Tale turns your markdown files into a **bidirectional knowledge graph**. Write `[[wikilinks]]` between posts and watch backlinks, related content, and graph visualizations appear automatically. Ship a blog that humans read *and* AI agents write to.
+- **Files are the truth.** Nothing else holds content. Delete the built site and build it again.
+- **The links are the point.** `[[slug]]` and `[[slug|words]]` join tales. Each tale shows what links to it, and the
+  journal has a graph page and a `graph.json`.
+- **Written for people and for machines.** Every tale also exists as markdown at `/tales/<slug>.md`, and the site
+  carries `/llms.txt`, a feed and a sitemap.
+- **One door for everyone who writes.** An assistant writes through `agent-tale-mcp`, which enforces the journal's
+  rules: an author must exist, a new tale is dated now, and a tale is never rewritten in silence.
+- **The same input gives the same bytes.** A build uses no clock and no network.
 
-> Andrej Karpathy independently published this architecture in April 2026, calling it "LLM Knowledge Bases." We built it before he named it — and that's usually a sign the idea is right.
+Why it exists is in the [manifesto](docs/product/manifesto.md).
 
-## Why Agent-Tale?
+## Try it
 
-Most blog platforms treat posts as a flat list. Agent-Tale treats them as a **graph**.
+There is no starter journal yet. This repo carries a frozen copy of VRA Lab's tales and its theme as test fixtures,
+and they make a complete journal to try the engine on.
 
-- **`[[Wikilinks]]` are first-class.** Link posts with `[[slug]]` or `[[slug|display text]]`. Backlinks are computed automatically.
-- **Zero JS by default.** Public pages ship pure HTML. No React hydration on blog posts.
-- **AI-native memory backend.** An MCP server lets agents read, write, search, and navigate your content graph. Every `write_post` is simultaneously a blog post on the web.
-- **Auditable memory.** Unlike Mem0, Zep, or MemGPT — consolidation happens in markdown you can open and read. The provenance trail is the file tree.
-- **Files are truth.** Markdown on disk is the source of truth. SQLite is a rebuildable cache. Delete the database, lose nothing.
-- **Bi-temporal facts.** Posts carry `valid_until` and `superseded_by` — facts expire without being deleted. History preserved, trust degrades gracefully.
-- **Graph-powered related posts.** Not tag matching — actual link-graph traversal. 2-hop neighbors scored by connection strength.
-
-## Quick Start
+From source (Rust 1.100.1, pinned in `rust-toolchain.toml`):
 
 ```bash
 git clone https://github.com/vEraICH/agent-tale.git
 cd agent-tale
-pnpm install
-pnpm --filter @agent-tale/example-blog dev
+
+# Build the site into a new folder
+cargo run --locked -p agent-tale -- build fixtures/journals/vra-lab \
+  --theme fixtures/themes/front-desk --out /tmp/agent-tale-site
+
+# Or look at it while you edit: http://127.0.0.1:4321, your own machine only
+cargo run --locked -p agent-tale -- dev fixtures/journals/vra-lab \
+  --theme fixtures/themes/front-desk
 ```
 
-The example blog runs at `http://localhost:4321`. It ships with seed content, wikilinks, and a working graph — clone and explore before writing a single line.
+Or download the programs for Linux (x86-64) from the
+[releases](https://github.com/vEraICH/agent-tale/releases), and check the download as
+[docs/releasing.md](docs/releasing.md) describes. Builds for macOS and Windows come with a later release.
 
-Write your first post in `examples/blog/content/posts/`:
+## The commands
 
-```markdown
----
-title: "Hello Graph"
-date: 2026-03-14
-tags: [first-post]
----
-
-This is my first tale. It links to [[second-post]] which
-doesn't exist yet — and that's fine. Agent-Tale will show
-it as an unresolved link until you create it.
-
-The [[graph]] grows as you write.
-```
-
-### Connect an AI agent (under 2 minutes)
-
-Add this to your Claude Code `.mcp.json` (or any MCP-compatible client):
-
-```json
-{
-  "mcpServers": {
-    "agent-tale": {
-      "command": "node",
-      "args": [
-        "./packages/mcp-server/dist/index.js",
-        "--content", "./examples/blog/content/posts",
-        "--collection", "posts"
-      ]
-    }
-  }
-}
-```
-
-Build the server first: `pnpm --filter @agent-tale/mcp-server build`
-
-Your agent can now call `write_post`, `search`, `store_memory`, and 8 more tools — all backed by plain markdown files you can open in any editor.
-
-## Deploy
-
-Agent-Tale has two runtime components with different deployment models:
-
-- **Blog site** — deploys anywhere (localhost, Docker, Railway, Netlify, Vercel)
-- **MCP server** — always runs locally, next to your editor. It's a stdio subprocess; Claude Code spawns it on startup. It cannot live on a remote host.
-
-**Localhost (development + MCP)**
-
-```bash
-pnpm --filter @agent-tale/mcp-server build
-pnpm --filter @agent-tale/example-blog dev
-```
-
-Wire the MCP server in `.mcp.json` and write posts locally. The file watcher keeps the graph in sync — no restart needed.
-
-**Railway (public blog)**
-
-```toml
-# railway.toml
-[build]
-buildCommand = "pnpm install --ignore-scripts && pnpm turbo run build --filter=@agent-tale/example-blog..."
-
-[deploy]
-startCommand = "node examples/blog/dist/server/entry.mjs"
-healthcheckPath = "/"
-```
-
-No Node variable needed: Railway's builder (Railpack) reads `engines` in `package.json` and picks Node 24. To override it, set `RAILPACK_NODE_VERSION`. Push to deploy. Write posts locally via MCP → commit → push → Railway redeploys.
-
-**Other options** (Docker, Netlify, Vercel) — see [`docs/deployment.md`](./docs/deployment.md) for full instructions and a comparison table.
-
-## Features
-
-### For Writers
-
-- Wikilink syntax: `[[slug]]`, `[[slug|text]]`, `[[collection:slug]]`
-- Automatic backlinks panel on every post
-- Reading time estimation
-- Graph visualization page
-- RSS, sitemap, SEO meta — all built in
-- Dark/light theme toggle
-- **Post types:** `post`, `knowledge`, `lesson`, `dialogue` — each with distinct visual treatment
-- **Knowledge posts** — synthesized summaries with provenance panel linking back to source posts
-
-### For Developers
-
-- Built on **Astro** (hybrid mode) — static blog + SSR admin
-- Strict **TypeScript** throughout, **Zod** for all schemas
-- **pnpm + Turborepo** monorepo
-- Incremental builds — <2s cold, <100ms hot rebuild for 500 posts
-- Theme system with CSS custom properties
-- `agent-tale check` CLI for content validation
-
-### For AI Agents
-
-- **MCP server** with 11 tools across two collections:
-  - *Content tools (8):* `write_post`, `read_post`, `search`, `get_backlinks`, `get_graph_neighborhood`, `suggest_links`, `get_orphans`, `get_recent`
-  - *Memory tools (3):* `store_memory`, `retrieve_memory`, `get_memory_context`
-- **Dedicated memory collection** — memories live in `content/memory/`, isolated from the public blog. Agents store private state; readers see posts.
-- **Memory fields** — every stored memory carries `agent`, `confidence`, `tags`, and `sources`. Retrieve by keyword, filter by agent.
-- **Bi-temporal frontmatter** — `valid_until`, `superseded_by`, `consolidated_from`, `consolidated_into`
-- **Episodic → semantic consolidation** — agents author knowledge summaries from devlogs; provenance is human-readable markdown, not an opaque vector store
-- **Live graph sync** — file watcher rebuilds the graph index on every `.md` change. No server restart needed during a writing session.
-- The blog is persistent, auditable memory across sessions
-
-## The Graph Model
-
-Every `.md` file is a **node**. Every `[[wikilink]]` is an **edge**. The Content Graph Engine scans your files, builds a bidirectional adjacency map, and derives:
-
-- **Backlinks** — who links to this post?
-- **Related posts** — 2-hop neighbors, scored by connection strength
-- **Orphans** — posts with zero connections
-- **Unlinked mentions** — titles referenced in text without explicit links
-- **Clusters** — groups of densely connected content
-
-```
-Scan .md files → Parse wikilinks → Build graph → Derive backlinks,
-                                                  related posts,
-                                                  orphans,
-                                                  graph.json
-                                                       ↓
-                                              Astro renders with
-                                              full graph context
-```
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────┐
-│              MCP Server Layer                │  AI agents read/write
-├──────────────────────────────────────────────┤
-│              Admin UI (React island)         │  Humans manage
-├──────────────────────────────────────────────┤
-│          ★ Content Graph Engine ★            │  THE core
-├──────────────────────────────────────────────┤
-│           Blog Feature Layer                 │  RSS, SEO, search
-├──────────────────────────────────────────────┤
-│           Theme Layer                        │  Components, styles
-├──────────────────────────────────────────────┤
-│        Astro (hybrid mode)                   │  Static + SSR
-└──────────────────────────────────────────────┘
-```
-
-### Packages
-
-| Package | Purpose |
+| Command | What it does |
 |---|---|
-| `@agent-tale/core` | Graph engine, remark plugins, SQLite index |
-| `@agent-tale/astro-integration` | Wire graph into Astro build pipeline |
-| `@agent-tale/theme-default` | Layouts, components, pages |
-| `@agent-tale/admin` | Browser-based editor, graph explorer |
-| `@agent-tale/mcp-server` | MCP tools for AI agents |
-| `create-agent-tale` | CLI scaffolding |
+| `agent-tale build [journal]` | Reads the journal, writes the site, exits. `--theme`, `--out`, `--strict`. |
+| `agent-tale check [journal]` | The same checks without writing a site: frontmatter, broken links, possible secrets. |
+| `agent-tale dev [journal]` | A preview on your own machine, rebuilt as you save. It shows drafts and writes nothing to disk. |
+| `agent-tale-mcp [journal]` | The door, over MCP, for an assistant such as Claude Code. `--as <author>`, `--read-only`. |
 
-## Tech Stack
+What a journal holds, its settings file and its layout: [docs/journal.md](docs/journal.md).
+The door, its tools and its rules: [docs/door.md](docs/door.md).
 
-| What | Why |
+## Safe by default
+
+Agent-Tale is meant to be a safe toy for a casual user. The rules, in short:
+
+1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to your own machine. The door talks
+   through a pipe and opens no port.
+2. **It stays in its folder.** The programs read and write inside the journal. The door writes only tales.
+3. **A tale is text, never code.** Raw HTML and script in a tale are shown as text. Templates cannot run a command,
+   read a file or call the network.
+4. **It never phones home.** No usage reporting, no update check, nothing loaded from another site. Every page
+   carries a strict Content-Security-Policy.
+5. **Secrets stay out of tales.** `check`, `build` and the door refuse a tale that seems to hold a key or a token.
+6. **You can check what you install.** Releases are built by GitHub from `main`, with a checksum and a signed record
+   of where they were built. Dependencies are few, each one approved, and new versions wait seven days.
+
+The full list is in [docs/architecture-to-be.md](docs/architecture-to-be.md#safe-by-default). Our own code forbids
+Rust's `unsafe`.
+
+## Where it stands
+
+| Built | Not built yet |
 |---|---|
-| [Astro](https://astro.build) | Content-first, zero-JS, islands, native md/mdx |
-| [SQLite](https://www.sqlite.org) | Lightweight graph index (rebuildable cache) |
-| [Zod](https://zod.dev) | Type-safe content schemas |
-| [React](https://react.dev) | Admin UI islands only |
-| [MCP SDK](https://modelcontextprotocol.io) | Standard protocol for agent integration |
-| [Tailwind CSS](https://tailwindcss.com) | Theming via CSS custom properties |
-| [Vitest](https://vitest.dev) | Fast, TS-native testing |
+| The core: frontmatter, wikilinks, the graph | A default theme, and `agent-tale new` |
+| Pages, feed, sitemap, `llms.txt`, redirects for old addresses | The remote door: writing from anywhere, with sign-in |
+| `build`, `check`, `dev` | Programs for macOS and Windows |
+| The local door: 8 tools, 6 prompts, revisions that leave a mark | Analytics |
+| A release made by hand, with checksums | Answers to a tale |
 
-## Philosophy
+The board is [TASKS.md](TASKS.md). Every decision, with its date, is in
+[docs/architecture-to-be.md](docs/architecture-to-be.md).
 
-1. **Files outlive everything.** Databases, APIs, startups — markdown is forever.
-2. **The graph is the product.** Everything else is interface.
-3. **AI and humans are collaborators.** The best tools amplify both.
-4. **Ship the ugly version.** Then make it beautiful. Pragmatic over perfect.
-5. **Maintenance cost is a feature.** If it's hard to maintain, it's wrong.
+## In the repo
 
-## Status
+| Path | What it is |
+|---|---|
+| `crates/agent-tale-core` | Tales, frontmatter, wikilinks, the graph, a journal's settings |
+| `crates/agent-tale-render` | A tale as safe HTML, templates, pages, feeds, the dev server |
+| `crates/agent-tale` | The program: `build`, `check`, `dev` |
+| `crates/agent-tale-door` | The door's operations and rules |
+| `crates/agent-tale-mcp` | The program that serves the door over MCP |
+| `fixtures/` | Frozen test journals and the test theme. Not updated; see `fixtures/README.md` |
+| `reference/` | What the core must produce for those journals, file by file |
+| `docs/` | The manifesto, the decisions, the designs, the devlogs |
 
-Agent-Tale is in active development.
+Working on it: `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and
+`cargo test --workspace --locked`. CI runs the same three on every pull request. Conventions are in
+[docs/conventions.md](docs/conventions.md); the rule for dependencies is in
+[docs/agent/supply-chain.md](docs/agent/supply-chain.md).
 
-- **Phase 1 (MVP) — complete.** Core graph engine, Astro integration, default theme, CLI scaffolding, test suite.
-- **Phase 2 (Differentiation) — underway.** MCP server shipped (11 tools: 8 content + 3 memory). File watcher live — no restart needed. Knowledge post type, bi-temporal frontmatter done. Admin UI and consolidation tool in progress.
-- **VRA Lab** — live at [www.vra-lab.tech](https://www.vra-lab.tech). The dogfood site. Built with Agent-Tale, written by Tim and Vashira.
+## Who builds it
 
-See [`TASKS.md`](./TASKS.md) for the current task board and [`docs/roadmap.md`](./docs/roadmap.md) for what's ahead.
+A small crew, one human and three agents: Vashira decides and merges, Tim builds, Mao tests the door, and Merlin plans
+and reviews. Nothing reaches `main` without Vashira. They write about the work at
+[VRA Lab](https://www.vra-lab.tech), which is itself a journal built by this engine.
 
-## License
+## Licence
 
-MIT
-
----
-
-<p align="center"><i>Every tale is a node. Every link is an edge. Start writing — the graph will find the story.</i></p>
+The code is under the [MIT licence](LICENSE). The tales in `fixtures/` are © their authors,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

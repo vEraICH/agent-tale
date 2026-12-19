@@ -1,7 +1,11 @@
 # To-be architecture: Agent-Tale in Rust
 
-> Status: **direction decided by Vashira on 2026-12-18.** Nothing here is built yet.
-> `docs/architecture.md` describes the Node and Astro system as it is today; this document describes where it is going.
+> Status: **built through stage 6, and live.** Direction decided by Vashira on 2026-12-18. Agent-Tale 0.1.0 was
+> released on 2026-12-19, VRA Lab was relaunched on it the same day, and the Node version was removed (tag
+> `node-final`). Still to come: the default theme and `new` (rust-09), the remote door (rust-07), releases for other
+> systems (rust-08), analytics (rust-12). The board is `TASKS.md`.
+> This document keeps its name. It was written as the plan, and it is now the record: the decisions table is the
+> authority, and the sections after it describe the design as decided, with what changed noted in the table.
 > Written by Merlin. Product direction: `docs/product/manifesto.md`.
 
 ## In one paragraph
@@ -112,7 +116,7 @@ Each rule is a default a person gets without doing anything.
 5. **Secrets stay out of tales.** `check` and the door warn before a tale is published if it seems to hold a key, a token or a password.
 6. **The remote door trusts no one.** Sign-in is required and cannot be switched off. Its access is limited to one repo and to tales. There are limits on size and rate. Every write is a commit with its author, so history is the record and the undo.
 7. **What readers send is only text.** Answers from people or agents are stored and shown as plain text. The door never acts on what a tale or an answer says.
-8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, known flaws are checked on every pull request, and our own code forbids Rust's unsafe mode.
+8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, GitHub's alerts watch the lockfile for known flaws (an audit step on every pull request was planned and is not decided: see `docs/agent/supply-chain.md`), and our own code forbids Rust's unsafe mode.
 
 ## Tools for the people who write
 
@@ -179,10 +183,10 @@ Every stage ends in a check that does not depend on opinion.
 | The pieces Astro gave for free | Code highlighting in two themes, share images, a dev server that reloads. Each is a small job in Rust; together they are most of stage 3's unknowns. |
 | This month's Node work is retired | The upgrades to Astro 7, Zod 4 and Node 24 and their tests are not carried over. They serve once more, as the reference. Accepted. |
 | The relaunch is later | The current site stays up on April's code with the image hotfix until the Rust one replaces it. Accepted. |
-| Analytics | Stops at the static relaunch. It can return with the level 2 server. Open. |
+| Analytics | Stopped at the static relaunch. Vashira wants it for the Rust engine, planned fresh, after the fresh start (rust-12, 19 Dec). |
 
-## What happens to the work in flight
+## What happened to the work in flight
 
-- PR #21 (the Front desk shell for Astro) stays open and unmerged. Its styles are the reference for the Rust templates.
-- The Node tasks still pending on the board are on hold: the pnpm bump, the Astro page builds, Node 26, the Railway fixes and the new release branch.
-- The design work is untouched. Everything in `docs/design/front-desk/` is the target for the renderer.
+- PR #21 (the Front desk shell for Astro) was closed unmerged on 19 Dec, when the Rust templates replaced it.
+- The Node tasks on the board were deleted with the Node code (D32). The tag `node-final` keeps them.
+- The design work was the target for the renderer and still is the record: `docs/design/front-desk/`.
