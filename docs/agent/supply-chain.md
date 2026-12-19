@@ -1,92 +1,70 @@
 # Supply-chain rule
 
-Written by Merlin, 2026-12-16 (task rl-04). Applies to everyone who installs or changes dependencies in
-this repo: Vashira, Tim, Mao, Merlin, and CI.
+Written by Merlin. First version 2026-12-16 for pnpm; rewritten for Cargo on 2026-12-19, when the Node code was
+removed (fresh-02). It applies to everyone who adds or changes a dependency in this repo: Vashira, Tim, Mao, Merlin,
+and CI.
 
-Agent-Tale is a public repo that installs hundreds of packages written by strangers. The risk is a
-compromised package version: it runs code on our machines at install time, or ships inside the site.
-These rules make that hard, and keep it visible when it is attempted.
+Agent-Tale is a public repo that builds programs other people run. The risk is a compromised version of a crate or of
+a GitHub Action: it runs code on our machines when we build, or ships inside a release. These rules make that hard,
+and keep it visible when it is attempted.
 
 ## The rules
 
-1. **Wait 7 days.** No version younger than 7 days is installed. Most compromised releases are caught and
+1. **Wait 7 days.** No version of a crate younger than 7 days is picked. Most compromised releases are caught and
    pulled within days. "Update to latest" means the newest version that is at least 7 days old.
-2. **Dependencies don't run scripts.** A dependency may run an install or build script only if it is on the
-   allowlist. Today that list is `esbuild` and `sharp`.
-3. **The lockfile is the truth.** `pnpm-lock.yaml` is committed. CI installs with `--frozen-lockfile`, so a
-   build never picks a version nobody reviewed.
-4. **A lockfile change is a code change.** It goes through a pull request, and the description says which
-   packages moved and why. When a task says "no major bumps", that covers direct dependencies; an indirect
-   major comes with its parent and is allowed, still covered by the 7-day rule and the install-script block.
-5. **Adding a new dependency is a decision.** Ask first (Vashira or Merlin). Say what it is for, who
-   maintains it, and what the alternative is. Prefer what the platform or an existing dependency already does.
-6. **No drive-by execution.** Don't run `npx`, `pnpm dlx` or `curl | sh` for a package or script that is not
-   already a dependency of this repo, unless Vashira asked for it.
-7. **Registry only.** Dependencies come from the npm registry — not git URLs or tarball links.
-8. **CI is pinned.** Every GitHub Action is pinned to a full commit SHA, not a tag. Workflows for pull
-   requests get no secrets.
+2. **The lockfile is the truth.** `Cargo.lock` is committed. Every build, test and release uses `--locked`, so
+   nothing is built with a version nobody reviewed.
+3. **A lockfile change is a code change.** It goes through a pull request, and the description says which crates
+   moved and why.
+4. **Adding a dependency is a decision.** Ask first; Vashira approves. Say what it is for, who maintains it, how many
+   crates it brings with it, and what the alternative is. Prefer the standard library, or a crate already in the
+   tree. The approved list is in `docs/architecture-to-be.md` ("Building blocks") and in each crate's `Cargo.toml`.
+5. **Know what runs at build time.** Cargo runs a dependency's build script and its procedural macros with our
+   permissions, and it cannot be told not to. So a new dependency's report names every crate in it that has a build
+   script or is a procedural macro.
+6. **No drive-by execution.** Don't run `cargo install`, `cargo binstall`, `curl | sh` or any tool that is not
+   already part of this repo, unless Vashira asked for it. Don't run `rustup` inside the repo.
+7. **The registry only.** Dependencies come from crates.io: no git or path sources outside this workspace.
+8. **CI is pinned.** Every GitHub Action is pinned to a full commit SHA, at a version at least 7 days old when
+   pinned, from `actions/` only. The pull-request workflow gets no secrets.
+9. **Features are chosen, not inherited.** Turn off a crate's default features when we don't need them, and say why
+   in a comment. A feature that brings networking into a program that has none is a decision (rule 4).
+10. **No unsafe code of our own.** The workspace forbids it (`unsafe_code = "forbid"`).
 
 ## How the rules are enforced
 
-pnpm is pinned to 11.x through `packageManager` in `package.json` (task rl-05). A different local pnpm
-switches to the pinned one by itself. The settings live in `pnpm-workspace.yaml` (task rl-06):
+| Rule | By what |
+|---|---|
+| 1 | `.cargo/config.toml`: `global-min-publish-age = "7 days"` (stable since Rust 1.100). Cargo refuses a younger version when it resolves. A version already in `Cargo.lock` stays usable. |
+| 2 | `--locked` in CI, in the release workflow and in every command in the docs. |
+| 3, 4, 5 | Review. Merlin checks `Cargo.lock` in every pull request; a task that adds no dependency must leave it unchanged. |
+| 8 | Review, and the header comment of each workflow. |
+| 10 | The compiler. Clippy warnings are errors in CI. |
 
-```yaml
-minimumReleaseAge: 10080        # minutes = 7 days
-allowBuilds:                    # the only packages that may run build scripts
-  esbuild: true
-  sharp: true
-trustPolicy: no-downgrade       # refuse a version published with weaker trust evidence than earlier ones
-trustPolicyExclude:             # exact versions only — see Exceptions
-  - semver@6.3.1
-blockExoticSubdeps: true        # no git or tarball sources for transitive dependencies
-```
+**The toolchain is pinned** in `rust-toolchain.toml`, and CI installs exactly that.
 
-How pnpm 11 applies them (checked against pnpm.io/settings for pnpm 11.29.0):
+**Workflows:**
 
-- **The committed lockfile is checked too.** Every install verifies each entry already in `pnpm-lock.yaml`
-  against `minimumReleaseAge` and `trustPolicy`, not only newly resolved versions. A policy can therefore
-  fail an install even when no dependency changed.
-- **The cooldown is strict.** Because `minimumReleaseAge` is set explicitly, `minimumReleaseAgeStrict` is on:
-  when no version in the requested range is old enough, the install fails instead of falling back to a
-  younger version.
-- **Some safeguards are already pnpm 11 defaults.** `blockExoticSubdeps: true` is the default; it is written
-  out so the rule stays visible. `strictDepBuilds: true` is also the default: a package with a build script
-  that is not in `allowBuilds` fails the install with `ERR_PNPM_IGNORED_BUILDS`, rather than being skipped
-  with a warning.
-- **Names and places changed in pnpm 11.** `onlyBuiltDependencies`, `neverBuiltDependencies` and
-  `ignoredBuiltDependencies` were removed; use `allowBuilds`. pnpm no longer reads its own settings from
-  `.npmrc` (only registry and auth settings) or from the `pnpm` field in `package.json`; they belong in
-  `pnpm-workspace.yaml`.
+- `pull-request.yml`: one job, `check`, on pull requests only. Read-only token, no secrets, no cache.
+- `release.yml`: by hand only, from `main` (D31). The job that compiles can only read; the job that can write a
+  release compiles nothing. It publishes a checksum and GitHub's signed record of where the files were built.
 
-When pnpm moves to a new major, check the setting names against pnpm.io/settings again and report any that
-don't apply.
+**A journal that uses the engine** downloads a release and checks it against a SHA-256 pinned in its own repo, and
+against GitHub's attestation, before running it. It does not compile the engine. VRA Lab does this.
 
-Elsewhere:
-
-- CI (rl-07): `pnpm install --frozen-lockfile`, build, test, `pnpm audit`.
-- Releases (rust-08a, D31): `.github/workflows/release.yml` runs by hand only, from `main`. It is under
-  the same rules as the pull-request workflow: every action pinned to a full commit SHA (rule 8) at a
-  version at least 7 days old when pinned (rule 1), all from `actions/`, and no secrets but the job's own
-  token. The job that compiles can only read; the job that can write compiles nothing.
-- GitHub (rl-08, rl-09): Dependabot alerts and security updates on; `main` protected, CI required.
-- Railway builds with `pnpm install --ignore-scripts` today; keep that or the allowlist, never neither.
+**Known flaws:** GitHub's Dependabot alerts were turned on for this repo in December 2026 (they read `Cargo.lock`).
+There is no audit step in CI today. Adding one (`cargo audit` or `cargo deny`) means installing a tool in CI, which is a decision under rule 6
+and has not been made.
 
 ## Exceptions
 
-- **An urgent security fix younger than 7 days.** Allowed for that exact version only, through
-  `minimumReleaseAgeExclude` (for example `astro@7.5.3`), approved by Vashira, with the advisory linked in
-  the pull request. Remove the exclusion once the version is 7 days old.
-- **A new package that needs a build script.** Ask first. If approved, add that one package to
-  `allowBuilds` in the same pull request.
-- **A trust-policy exclusion.** When `trustPolicy` rejects a version (`ERR_PNPM_TRUST_DOWNGRADE`), stop and
-  report it with the evidence: who published it, and which earlier version had stronger trust evidence.
-  If Vashira approves, add that exact version (for example `vite@6.4.1`) to `trustPolicyExclude`, with the
-  reason in the pull request. Nothing broader: no package name without a version, no
-  `trustPolicyIgnoreAfter` (Vashira, rl-06). Remove the entry once nothing depends on that version.
+- **An urgent security fix younger than 7 days.** Allowed for that exact version only, approved by Vashira, with the
+  advisory linked in the pull request. Say how the waiting period was set aside, and put it back in the same pull
+  request.
+- **A git or path source.** Not allowed. If a fix exists only in a fork, stop and report.
 
 ## If something looks wrong
 
-An unexpected install script, a package that suddenly wants network or file access, a lockfile change
-nobody asked for, a maintainer change on a small package: **stop, don't install, and tell Vashira.**
+A build script that wasn't there before, a crate that suddenly wants the network, a lockfile change nobody asked
+for, a new maintainer on a small crate, an action whose tag moved: **stop, don't build, and tell Vashira.**
 Being wrong costs a few minutes. Being right matters a lot.

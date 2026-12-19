@@ -1,87 +1,84 @@
 # Conventions
 
-## TypeScript
+For the Rust engine. Rewritten on 2026-12-19 (fresh-02); the conventions of the earlier TypeScript version are at the
+tag `node-final`.
 
-- Strict mode everywhere. `"strict": true` in tsconfig.
-- No `any` types unless absolutely unavoidable (and document why).
-- Use `import type` for type-only imports.
-- Zod for all external data validation (frontmatter, API inputs, MCP params).
-- Export types alongside implementations (co-located, not in separate `types/` dirs).
-- Prefer `function` declarations over arrow functions for top-level exports.
-- Use `const` arrow functions for callbacks and inline closures.
+## Rust
+
+- Edition 2024, on the toolchain pinned in `rust-toolchain.toml`.
+- No `unsafe`. The workspace forbids it.
+- `cargo fmt` decides the layout. Clippy warnings are errors.
+- A function that can fail returns `Result`. Don't `unwrap` or `expect` outside tests, unless the comment beside it
+  says why it cannot fail.
+- A problem in a journal is reported, not thrown: collect every problem and report them together, each with the file
+  and a plain sentence. An error says what to do next.
+- No clock and no network in a build. The same input gives the same bytes.
+- Paths from a journal's settings stay inside the journal. Check after following links.
+- Text from a tale, an author file or the settings is data. It is escaped wherever it is written, by the engine's own
+  escaping, and never used as a template, a command or a path without a check.
+- Arguments are read by hand: the programs have no argument-parsing dependency (D23).
 
 ## Naming
 
 | Thing | Convention | Example |
 |---|---|---|
-| Files | `kebab-case.ts` | `graph-builder.ts` |
-| Astro components | `PascalCase.astro` | `BacklinksPanel.astro` |
-| React components | `PascalCase.tsx` | `GraphView.tsx` |
-| Functions | `camelCase` | `buildGraph()` |
-| Types/Interfaces | `PascalCase` | `GraphNode` |
-| Constants | `UPPER_SNAKE_CASE` | `MAX_GRAPH_DEPTH` |
-| Packages | `@agent-tale/kebab-case` | `@agent-tale/core` |
-| CLI commands | `kebab-case` | `agent-tale graph --orphans` |
+| Crates | `agent-tale-<part>` | `agent-tale-render` |
+| Files and modules | `snake_case` | `reading_time.rs` |
+| Types and traits | `PascalCase` | `WikilinkData` |
+| Functions and variables | `snake_case` | `build_graph` |
+| Constants | `UPPER_SNAKE_CASE` | `WORDS_PER_MINUTE` |
+| Tests | a sentence | `the_summary_counts_redirects_apart_from_pages` |
+| Commands and flags | `kebab-case` | `agent-tale-mcp --read-only` |
 
-## File Organization
+**The engine's words.** The engine says *journal*, *tale*, *author*, *series*, *topic*, *the door*. It never holds a
+journal's own name or words (D12); `crates/agent-tale-render/tests/the_line.rs` checks this.
 
-- One primary export per file when possible.
-- Co-locate tests: `graph-builder.ts` → `graph-builder.test.ts` in same dir, or `tests/` subdir.
-- Index files (`index.ts`) re-export public API only. No logic in index files.
+## Where things go
+
+- Logic lives in the library crates; a program is a thin wrapper that reads arguments and prints.
+- A dependency belongs to the one crate that needs it. `rmcp` and `tokio` are only in `agent-tale-mcp`.
+- Tests that read a whole journal go in a crate's `tests/` folder and read `fixtures/`. Small cases sit beside the
+  code.
+- `fixtures/` is frozen. A test that needs a new input makes it in a temporary folder.
+
+## Tests
+
+- Every rule has a test, and every refusal has a test of its message.
+- A test for a safety rule tries to break the rule, with hostile input.
+- A change in what the core produces shows up in `reference/expected/`. Regenerate it with
+  `UPDATE_EXPECTED=1 cargo test --test reference`, read the diff, and commit it with the change.
+- A page is compared with its approved design in `docs/design/`, at 390 and 1440 pixels wide.
+
+## Writing for people
+
+Messages, docs and pull requests are written in plain words: short sentences, the common word, no idiom. Many
+readers use English as a second language. A message from a program says what happened and what to do.
 
 ## Commits
 
-Conventional commits format:
+Conventional commits:
 
 ```
-feat: add wikilink parser remark plugin
-fix: handle wikilinks inside code blocks
-docs: add testing strategy
-test: add fixture-based graph tests
-chore: configure turborepo build pipeline
-refactor: extract link resolution from parser
+feat: redirects for old addresses (rust-06a)
+fix: get-agent-tale.sh decides the folder before it makes anything
+docs: the supply-chain rule, for Cargo
+test: a withdrawn tale's text is in no built file
+chore: the board after the relaunch
+ci: one job, check, for the Rust engine
 ```
 
-Scope is optional but useful:
+A scope is optional: `feat(door): …`. Name the task in brackets when there is one.
 
-```
-feat(core): implement backlink computation
-fix(theme): backlinks panel overflow on mobile
-test(mcp): add write_post integration test
-```
+## Branches and pull requests
 
-## Error Handling
-
-- Use `Result<T, E>` pattern for operations that can fail (no thrown exceptions in core).
-- Remark plugins: collect warnings (broken links), don't throw. Report at build end.
-- MCP tools: return structured errors with codes, not raw strings.
-- Fail fast on config/schema errors (Zod parse at startup).
+- Branch from `develop`: `feat/<task>`, `fix/<what>`, `docs/<what>`, `chore/<what>`.
+- One task, one pull request, into `develop`. Separate commits when the steps can be reviewed apart.
+- The description is the report the brief asked for: what was built, what was tried against it, test counts before
+  and after, and what could not be done.
+- `Cargo.lock` unchanged unless the task adds a dependency.
+- Vashira merges. `develop` goes into `main` by a pull request, with a merge commit, not a squash.
+- `main` is protected: a pull request and the `check` status are required, and nobody bypasses it.
 
 ## Dependencies
 
-- `pnpm` only. No npm or yarn.
-- Pin major versions in `package.json`.
-- `@agent-tale/core` must have zero framework dependencies (no Astro, no React).
-- Minimize dependencies. Prefer Node built-ins where reasonable.
-- Every package has its own `package.json`, `tsconfig.json`, and `README.md`.
-
-## Documentation
-
-- Every public function has a JSDoc comment with `@param` and `@returns`.
-- Every package has a `README.md` explaining what it does and how to use it.
-- Complex decisions get a devlog post (see `docs/dogfooding.md`).
-
-## CLI Commands
-
-```bash
-agent-tale dev                    # Start dev server
-agent-tale build                  # Build static site + graph
-agent-tale preview                # Preview production build
-agent-tale graph                  # Print graph stats
-agent-tale graph --orphans        # List orphaned posts
-agent-tale graph --export out.json # Export graph data
-agent-tale mcp                    # Start MCP server
-agent-tale mcp --watch            # MCP with file watcher
-agent-tale new "My Post Title"    # Create new .md with frontmatter
-agent-tale check                  # Validate content (broken links, schema)
-```
+See `docs/agent/supply-chain.md`. In short: ask first, wait seven days, `--locked` everywhere.
