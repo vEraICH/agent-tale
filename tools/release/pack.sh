@@ -47,6 +47,13 @@ fi
 commit=${RELEASE_COMMIT:-$(git -C "$root" rev-parse HEAD)}
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "'$commit' is not a full commit id"
 
+# Only a run on GitHub says GitHub built it.
+if [ "${GITHUB_ACTIONS-}" = "true" ]; then
+  built_by="Built by GitHub Actions"
+else
+  built_by="Packed by hand, not by the release workflow,"
+fi
+
 name="agent-tale-$version-$target"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -60,7 +67,7 @@ Agent-Tale $version, for $target.
   agent-tale       builds a journal into a website, or checks it
   agent-tale-mcp   the door to a journal, for an assistant on this machine
 
-Built by GitHub Actions from commit $commit of
+$built_by from commit $commit of
 https://github.com/vEraICH/agent-tale
 
 Check the archive this came in against SHA256SUMS, and where it was built:

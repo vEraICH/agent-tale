@@ -50,6 +50,7 @@ fn pack(t: &Temp, version: &str) -> (i32, String) {
         .arg("x86_64-unknown-linux-gnu")
         .arg(t.0.join("dist"))
         .env("RELEASE_COMMIT", COMMIT)
+        .env_remove("GITHUB_ACTIONS")
         .output()
         .unwrap_or_else(|e| panic!("{e}"));
     (
@@ -112,7 +113,12 @@ fn it_packs_the_two_programs_the_licence_and_a_readme_with_their_checksum() {
     run(&dist, "tar", &["-xzf", &format!("{name}.tar.gz")]);
     let readme =
         fs::read_to_string(dist.join(name).join("README")).unwrap_or_else(|e| panic!("{e}"));
-    assert!(readme.contains(&format!("commit {COMMIT}")), "{readme}");
+    assert!(
+        readme.contains(&format!(
+            "Packed by hand, not by the release workflow, from commit {COMMIT}"
+        )),
+        "{readme}"
+    );
     assert!(readme.contains(&format!(
         "gh attestation verify {name}.tar.gz --repo vEraICH/agent-tale"
     )));
