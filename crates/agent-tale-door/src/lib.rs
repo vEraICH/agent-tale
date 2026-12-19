@@ -34,6 +34,7 @@ pub use read::{
     AuthorShown, AuthorSummary, Links, ListFilter, SearchHit, Suggestion, TaleRead, TaleRef,
     TaleSummary,
 };
+pub use write::{MAX_BODY, MAX_REASON};
 
 /// Why the door said no: a code a caller can test, and a sentence a person can read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +79,9 @@ pub enum Code {
     TooLarge,
     /// The tale seems to hold a secret.
     Secret,
+    /// A title, description, tag, series name, model or reason holds a line break or another
+    /// control character.
+    ControlCharacter,
     /// The tale fails the journal's checks.
     Invalid,
     /// A revision has no reason, or one over 300 characters.
@@ -110,6 +114,7 @@ impl Code {
             Self::BodyIsAFile => "body-is-a-file",
             Self::TooLarge => "too-large",
             Self::Secret => "secret",
+            Self::ControlCharacter => "control-character",
             Self::Invalid => "invalid",
             Self::ReasonRequired => "reason-required",
             Self::NoChange => "no-change",
