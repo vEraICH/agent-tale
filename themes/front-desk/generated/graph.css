@@ -1,0 +1,3 @@
+{#- The graph page's places and hover rules, written when the site is built. Only ids the
+    engine made (t0, t1, …) and numbers reach this file: no title, slug or tag. -#}
+{% set g = graph %}{% include "orb-places.css" %}

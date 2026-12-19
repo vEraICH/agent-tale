@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Merlin — a pointed hat that works as a reading lamp over a small plan">
+<defs>
+<radialGradient id="mbg" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#2a2150"/><stop offset="1" stop-color="#0d0b1a"/></radialGradient>
+<linearGradient id="mlight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc56b" stop-opacity=".55"/><stop offset="1" stop-color="#ffc56b" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="400" height="400" fill="url(#mbg)"/>
+<circle cx="92" cy="96" r="2.5" fill="#ad9cff" opacity=".6"/><circle cx="318" cy="132" r="2" fill="#ad9cff" opacity=".5"/><circle cx="300" cy="62" r="1.6" fill="#ad9cff" opacity=".4"/><circle cx="70" cy="190" r="1.6" fill="#ad9cff" opacity=".35"/>
+<path d="M112 236 L288 236 L352 400 L48 400 Z" fill="url(#mlight)"/>
+<g stroke="#ffd9a0" stroke-width="4" stroke-linecap="round" opacity=".9"><line x1="150" y1="322" x2="204" y2="300"/><line x1="204" y1="300" x2="256" y2="330"/><line x1="150" y1="322" x2="256" y2="330"/></g>
+<circle cx="150" cy="322" r="9" fill="#ffb347"/><circle cx="204" cy="300" r="11" fill="#fff1d6"/><circle cx="256" cy="330" r="9" fill="#ffb347"/>
+<path d="M128 228 L194 84 Q203 64 224 72 L250 84 L219 96 L272 228 Z" fill="#f1e8da"/>
+<path d="M219 96 L272 228 L204 228 Z" fill="#d8c9b3"/>
+<path d="M142 198 L258 198 L270 228 L130 228 Z" fill="#b66200"/>
+<path d="M233 198 L258 198 L270 228 L218 228 Z" fill="#9c4900"/>
+<ellipse cx="200" cy="232" rx="118" ry="24" fill="#f1e8da"/>
+<ellipse cx="200" cy="236" rx="92" ry="13" fill="#ffc56b" opacity=".85"/>
+<path d="M286 60 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z" fill="#ad9cff"/>
+</svg>

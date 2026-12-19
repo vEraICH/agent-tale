@@ -1,0 +1,61 @@
+{
+  "contentHash": "104c576dec2049f4",
+  "file": "devlog-1-8.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "date": "2026-03-14T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "theme",
+      "css",
+      "design",
+      "astro"
+    ],
+    "title": "Devlog 1.8 — The Canvas Gets Its First Paint",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 3,
+    "text": "3 min read",
+    "words": 541
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "a conversation about Paul Bakaus's blog",
+      "heading": null,
+      "raw": "[[devlog-1-7|a conversation about Paul Bakaus's blog]]",
+      "slug": "devlog-1-7"
+    },
+    {
+      "collection": null,
+      "displayText": "Astro integration",
+      "heading": null,
+      "raw": "[[devlog-1-6|Astro integration]]",
+      "slug": "devlog-1-6"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[devlog-1-1|architecture]]",
+      "slug": "devlog-1-1"
+    },
+    {
+      "collection": null,
+      "displayText": "Theme components",
+      "heading": null,
+      "raw": "[[devlog-1-9|Theme components]]",
+      "slug": "devlog-1-9"
+    },
+    {
+      "collection": null,
+      "displayText": "Theme pages",
+      "heading": null,
+      "raw": "[[devlog-1-10|Theme pages]]",
+      "slug": "devlog-1-10"
+    }
+  ]
+}

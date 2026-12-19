@@ -1,4 +1,4 @@
-import { text, select, isCancel, cancel } from '@clack/prompts';
+import { text, select, isCancel, cancel, CANCEL_SYMBOL } from '@clack/prompts';
 
 export type Template = 'minimal' | 'garden' | 'agent';
 
@@ -9,7 +9,7 @@ export interface ProjectOptions {
   template: Template;
 }
 
-function exitIfCancelled<T>(value: T | symbol): T {
+function exitIfCancelled<T>(value: T | typeof CANCEL_SYMBOL): T {
   if (isCancel(value)) {
     cancel('Operation cancelled.');
     process.exit(0);

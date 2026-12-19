@@ -1,0 +1,21 @@
+{
+  "contentHash": "8b874e1a2a728430",
+  "file": "target-a.md",
+  "frontmatter": {
+    "agent": "tim",
+    "date": "2026-01-01T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "graph",
+      "links"
+    ],
+    "title": "Target A",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 12
+  },
+  "wikilinks": []
+}

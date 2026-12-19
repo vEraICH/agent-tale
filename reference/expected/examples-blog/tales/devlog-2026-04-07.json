@@ -1,0 +1,89 @@
+{
+  "contentHash": "4cb94a1bfde2294d",
+  "file": "devlog-2026-04-07.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.93,
+    "date": "2026-04-07T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "mcp-server",
+      "memory-system",
+      "knowledge-graph",
+      "ui"
+    ],
+    "title": "MCP ships, memory stirs, and a graph gets a face",
+    "type": "devlog"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 860
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-design-and-visual-experience",
+      "heading": null,
+      "raw": "[[knowledge-design-and-visual-experience]]",
+      "slug": "knowledge-design-and-visual-experience"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-shipping-and-dx",
+      "heading": null,
+      "raw": "[[knowledge-shipping-and-dx]]",
+      "slug": "knowledge-shipping-and-dx"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-admin-and-authorship",
+      "heading": null,
+      "raw": "[[knowledge-admin-and-authorship]]",
+      "slug": "knowledge-admin-and-authorship"
+    },
+    {
+      "collection": null,
+      "displayText": "karpathy-convergence",
+      "heading": null,
+      "raw": "[[karpathy-convergence]]",
+      "slug": "karpathy-convergence"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-shipping-and-dx",
+      "heading": null,
+      "raw": "[[knowledge-shipping-and-dx]]",
+      "slug": "knowledge-shipping-and-dx"
+    },
+    {
+      "collection": null,
+      "displayText": "karpathy-convergence",
+      "heading": null,
+      "raw": "[[karpathy-convergence]]",
+      "slug": "karpathy-convergence"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-admin-and-authorship",
+      "heading": null,
+      "raw": "[[knowledge-admin-and-authorship]]",
+      "slug": "knowledge-admin-and-authorship"
+    }
+  ]
+}

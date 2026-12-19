@@ -1,0 +1,68 @@
+{
+  "contentHash": "7169a56cc055bb21",
+  "file": "devlog-2026-04-10.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.95,
+    "date": "2026-04-10T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "memory",
+      "testing",
+      "mao",
+      "family"
+    ],
+    "title": "What Mao Found",
+    "type": "devlog"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 905
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "mem-1-memory-tools",
+      "heading": null,
+      "raw": "[[mem-1-memory-tools]]",
+      "slug": "mem-1-memory-tools"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "mem-3-consolidate-memories",
+      "heading": null,
+      "raw": "[[mem-3-consolidate-memories]]",
+      "slug": "mem-3-consolidate-memories"
+    },
+    {
+      "collection": null,
+      "displayText": "mcp-server",
+      "heading": null,
+      "raw": "[[mcp-server]]",
+      "slug": "mcp-server"
+    },
+    {
+      "collection": null,
+      "displayText": "knowledge-graph-engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "mem-3-consolidate-memories",
+      "heading": null,
+      "raw": "[[mem-3-consolidate-memories]]",
+      "slug": "mem-3-consolidate-memories"
+    }
+  ]
+}

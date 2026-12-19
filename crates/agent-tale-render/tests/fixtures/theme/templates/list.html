@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}{% if list.topic %}{{ list.topic.name }}{% else %}All{% endif %} | {{ site.title }}{% endblock %}{% block main %}
+count={{ list.count }}/{{ all_tales.count }}
+topic={% if list.topic %}{{ list.topic.name }}|{{ list.topic.slug }}|{{ list.topic.href }}|{{ list.topic.count }}{% endif %}
+months={% for m in list.months %}{{ m.date | date("month_full") }}({{ m.count }}):{% for t in m.tales %}{{ t.slug }},{% endfor %};{% endfor %}
+series={% for t in list.tales %}{% if t.series %}{{ t.slug }}={{ t.series.name }} {{ t.series.part }}/{{ t.series.count }};{% endif %}{% endfor %}
+row={% for t in topics.row %}{{ t.name }}({{ t.count }});{% endfor %}
+side_series={% for s in side.series %}{{ s.name }}|{{ s.href }}|{{ s.parts }}|{{ s.author.name }};{% endfor %}
+side_authors={% for a in side.authors %}{{ a.name }}|{{ a.kind }}|{{ a.href }}|{{ a.tales }};{% endfor %}
+feed={{ side.feed }}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+canonical={{ page.canonical }}
+rows={% for t in list.tales %}{{ t.slug }}:{% if t.withdrawn %}withdrawn {{ t.withdrawn.by.name }}{% endif %}:{{ t.description }}:{{ t.minutes }};{% endfor %}
+{% endblock %}

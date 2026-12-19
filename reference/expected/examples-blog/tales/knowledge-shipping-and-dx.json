@@ -1,0 +1,173 @@
+{
+  "contentHash": "59b0289d0ad2a663",
+  "file": "knowledge-shipping-and-dx.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "consolidated_from": [
+      "devlog-1-11",
+      "devlog-1-12",
+      "devlog-1-13",
+      "devlog-equal-footing"
+    ],
+    "date": "2026-04-07T00:00:00.000Z",
+    "draft": false,
+    "sources": [
+      "devlog-1-11",
+      "devlog-1-12",
+      "devlog-1-13",
+      "devlog-equal-footing"
+    ],
+    "tags": [
+      "knowledge",
+      "consolidation",
+      "cli",
+      "dx",
+      "testing",
+      "deployment",
+      "content"
+    ],
+    "title": "Knowledge: Shipping and Developer Experience",
+    "type": "knowledge"
+  },
+  "readingTime": {
+    "minutes": 4,
+    "text": "4 min read",
+    "words": 771
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph engine",
+      "heading": null,
+      "raw": "[[knowledge-graph-engine|graph engine]]",
+      "slug": "knowledge-graph-engine"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-1-11",
+      "heading": null,
+      "raw": "[[devlog-1-11]]",
+      "slug": "devlog-1-11"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-1-12",
+      "heading": null,
+      "raw": "[[devlog-1-12]]",
+      "slug": "devlog-1-12"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "wikilink-syntax",
+      "heading": null,
+      "raw": "[[wikilink-syntax]]",
+      "slug": "wikilink-syntax"
+    },
+    {
+      "collection": null,
+      "displayText": "digital-gardens",
+      "heading": null,
+      "raw": "[[digital-gardens]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "backlinks-are-context",
+      "heading": null,
+      "raw": "[[backlinks-are-context]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "building-in-public",
+      "heading": null,
+      "raw": "[[building-in-public]]",
+      "slug": "building-in-public"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "graph-as-product",
+      "heading": null,
+      "raw": "[[graph-as-product]]",
+      "slug": "graph-as-product"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    },
+    {
+      "collection": null,
+      "displayText": "implementation",
+      "heading": null,
+      "raw": "[[devlog-1-3|implementation]]",
+      "slug": "devlog-1-3"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-1-13",
+      "heading": null,
+      "raw": "[[devlog-1-13]]",
+      "slug": "devlog-1-13"
+    },
+    {
+      "collection": null,
+      "displayText": "devlog-equal-footing",
+      "heading": null,
+      "raw": "[[devlog-equal-footing]]",
+      "slug": "devlog-equal-footing"
+    },
+    {
+      "collection": null,
+      "displayText": "file-first",
+      "heading": null,
+      "raw": "[[file-first]]",
+      "slug": "file-first"
+    }
+  ]
+}

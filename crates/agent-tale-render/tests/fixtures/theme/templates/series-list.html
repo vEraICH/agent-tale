@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block main %}
+count={{ series.count }}
+all={% for s in series.all %}{{ s.slug }}[{{ s.count }}|{% for a in s.authors %}{{ a.name }},{% endfor %}|{{ s.first | date("ymd") }}..{{ s.last | date("ymd") }}|{{ s.minutes }}|{{ s.start }}|{{ s.description }}];{% endfor %}
+parts={% for s in series.all %}{% for p in s.parts %}{{ p.part }}:{{ p.slug }},{% endfor %};{% endfor %}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+{% endblock %}

@@ -11,3 +11,9 @@ dist/
 private-docs/
 sites/vra-lab/data/analytics.db-shm
 sites/vra-lab/data/analytics.db-wal
+
+# Rust
+target/
+
+# A journal's built site (agent-tale build)
+_site/

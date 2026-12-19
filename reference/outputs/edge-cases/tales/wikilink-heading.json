@@ -1,0 +1,27 @@
+{
+  "contentHash": "0465c5371e1d76fa",
+  "file": "wikilink-heading.md",
+  "frontmatter": {
+    "date": "2026-01-03T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "links"
+    ],
+    "title": "Wikilink with a heading anchor",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 9
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": "setup",
+      "raw": "[[target-a#setup]]",
+      "slug": "target-a"
+    }
+  ]
+}

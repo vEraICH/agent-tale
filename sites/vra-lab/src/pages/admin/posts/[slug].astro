@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import { readPost } from '../../../lib/content-fs.js';
+import { isAdminConfigured } from '../../../lib/admin-auth.js';
 import { nodes } from 'agent-tale:graph';
 import PostEditor from '../../../components/admin/PostEditor.tsx';
 
@@ -25,7 +26,7 @@ const graphNode = nodes.find(n => n.slug === slug);
 const inDegree = graphNode?.inDegree ?? 0;
 const outDegree = graphNode?.outDegree ?? 0;
 const nodeRefs = nodes.map(n => ({ slug: n.slug, title: n.title }));
-const adminConfigured = Boolean(import.meta.env.ADMIN_SECRET);
+const adminConfigured = isAdminConfigured();
 ---
 
 <!doctype html>

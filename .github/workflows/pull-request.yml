@@ -1,0 +1,106 @@
+# Checks every pull request: install, build, test, audit.
+# Limits decided by Vashira (D11): pull requests only, standard Linux runner, free on a public repo.
+# Supply-chain rule 8 (docs/agent/supply-chain.md): every action pinned to a full commit SHA, no secrets.
+
+name: Pull request checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node from .node-version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Set up pnpm from packageManager
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo run build
+
+      - name: Test
+        run: pnpm turbo run test
+
+      # Report only, for now: the current dependencies carry known advisories that the Stage 2
+      # upgrades remove. Full report in this step's log; counts and the critical/high list go to
+      # the job summary, and the counts to a warning on the run.
+      - name: Audit (report only)
+        run: |
+          pnpm audit || true
+          pnpm audit --json > audit.json 2>/dev/null || true
+          node - <<'EOF'
+          const fs = require('node:fs');
+          let report;
+          try { report = JSON.parse(fs.readFileSync('audit.json', 'utf8')); } catch { report = null; }
+          const out = ['### pnpm audit (report only)', ''];
+          if (!report || !report.metadata) {
+            out.push('No JSON report: see the step log.');
+            console.log('::warning title=pnpm audit::no JSON report, see the step log');
+          } else {
+            const c = report.metadata.vulnerabilities;
+            const counts = `${c.critical} critical, ${c.high} high, ${c.moderate} moderate, ${c.low} low`;
+            console.log(`::warning title=pnpm audit::${counts}`);
+            out.push(counts, '', '| Severity | Package | Installed | Fixed in | Advisory |', '|---|---|---|---|---|');
+            const rank = { critical: 0, high: 1 };
+            Object.values(report.advisories ?? {})
+              .filter((a) => a.severity in rank)
+              .sort((a, b) => rank[a.severity] - rank[b.severity] || a.module_name.localeCompare(b.module_name))
+              .forEach((a) => {
+                const installed = [...new Set((a.findings ?? []).map((f) => f.version))].join(', ');
+                out.push(`| ${a.severity} | ${a.module_name} | ${installed} | ${a.patched_versions} | [${a.title.replaceAll('|', '/')}](${a.url}) |`);
+              });
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join('\n') + '\n');
+          EOF
+
+  # The Rust core (rust-02). rustup comes with the runner; the toolchain is the one in
+  # rust-toolchain.toml. No cache for now: the job's time decides whether we add one.
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked

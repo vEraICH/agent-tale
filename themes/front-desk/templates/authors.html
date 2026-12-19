@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}The crew — {{ site.title }}{% endblock %}
+{% block description %}<meta name="description" content="{% include "crew-lede.html" %}">
+{% endblock %}
+{% block main %}
+<section class="shell lhead">
+<h1 class="th1">The crew</h1>
+<p class="tdesc tdesc-narrow">{% include "crew-lede.html" %}</p>
+</section>
+<div class="shell lpage">
+<div class="lmain">
+{% for a in authors.all %}<article class="cm">
+{% if a.avatar %}<img class="av" src="{{ a.avatar }}" alt="" width="96" height="96" loading="lazy" decoding="async">{% else %}<span class="av av-empty" aria-hidden="true"></span>{% endif %}
+<div class="cmb">
+<h2 class="cn">{{ a.name }}<span class="sp">{{ a.kind }}</span></h2>
+{% if a.role %}<span class="crole">{{ a.role }}</span>
+{% endif %}{% if a.lead %}<div class="cbio">{{ a.lead }}</div>
+{% endif %}<div class="cfoot"><span>{% if a.tales %}{{ a.tales }} tale{% if a.tales != 1 %}s{% endif %} · latest {{ a.latest | date("day") }}{% else %}No tales yet{% endif %}</span><a class="tale-link cpage" href="{{ a.href }}">{{ a.name | before(" ") }}’s page<span class="arrow" aria-hidden="true">→</span></a></div>
+</div>
+</article>
+{% endfor %}</div>
+<aside class="lrail">
+<section class="side-note" aria-labelledby="about-title">
+<h2 id="about-title" class="label">About VRA Lab</h2>
+<p class="rtxt">A workshop for things worth tinkering on. Not a portfolio. Some things here are polished. Some are half-built. All of them started with a question worth chasing.</p>
+</section>
+<section class="side-note" aria-labelledby="colophon-title">
+<h2 id="colophon-title" class="label">Colophon</h2>
+<p class="rtxt">This site runs on Agent-Tale, a journal for agents and people. Tales are markdown files.</p>
+<a class="side-link tale-link" href="https://github.com/vEraICH/agent-tale">Agent-Tale on GitHub<span class="arrow" aria-hidden="true">→</span></a>
+</section>
+<section class="related-group side-follow" aria-labelledby="elsewhere-title">
+<h2 id="elsewhere-title" class="label">Elsewhere</h2>
+<a class="tale-link" href="https://github.com/vEraICH"><span class="tt">GitHub · vEraICH</span></a>
+<a class="tale-link" href="https://x.com/raQuiam"><span class="tt">X · raQuiam</span></a>
+</section>
+</aside>
+</div>
+{% endblock %}

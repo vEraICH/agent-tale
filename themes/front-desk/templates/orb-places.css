@@ -1,0 +1,6 @@
+{#- Each tale's place and own angle, the ends of the beads, and one hover-focus rule per tale,
+    for a graph given as `g` (ids and numbers only). Included by the generated stylesheets. -#}
+{% for n in g.nodes %}{% set x = (50 + 50 * n.x) | round(2) %}{% set y = (50 + 50 * n.y) | round(2) %}.p-{{ n.id }}{left:{{ x }}%;top:{{ y }}%;--ph:{{ n.angle }}deg}.f-{{ n.id }}{--x1:{{ x }}%;--y1:{{ y }}%}.t-{{ n.id }}{--x2:{{ x }}%;--y2:{{ y }}%}
+{% endfor %}@media (hover:hover) and (prefers-reduced-motion:no-preference){
+{% for n in g.nodes %}.orb-map:has(.n-{{ n.id }}:hover) :is(.e-{{ n.id }},.w-{{ n.id }}){opacity:1;stroke:var(--accent);stroke-width:var(--orb-on,3)}
+{% endfor %}}

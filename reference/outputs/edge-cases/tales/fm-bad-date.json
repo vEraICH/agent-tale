@@ -1,0 +1,21 @@
+{
+  "contentHash": "937d3710c428acd7",
+  "file": "fm-bad-date.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "Invalid input: expected date, received Date",
+        "path": [
+          "date"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 21
+  },
+  "wikilinks": []
+}

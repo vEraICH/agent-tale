@@ -1,0 +1,22 @@
+[package]
+name = "agent-tale-door"
+version = "0.1.0"
+description = "The door's core: read, write and revise tales in a journal on disk, by the door's rules."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "agent_tale_door"
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-tale-core = { path = "../agent-tale-core" }
+
+[dev-dependencies]
+# Only to prove, in tests, that `agent-tale check` passes after the door writes.
+agent-tale-render = { path = "../agent-tale-render" }

@@ -15,23 +15,23 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@agent-tale/astro-integration": "workspace:*"
+    "@agent-tale/astro-integration": "workspace:*",
+    "d3-force": "^3.0.1",
+    "react": "^19.3.1"
   },
   "peerDependencies": {
-    "astro": "^5.0.0",
+    "astro": "^7.2.8",
     "tailwindcss": "^4.0.0"
   },
   "devDependencies": {
-    "@astrojs/react": "^5.0.0",
+    "@astrojs/react": "^7.1.9",
     "@types/d3-force": "^3.0.10",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "astro": "^5.0.0",
-    "d3-force": "^3.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tailwindcss": "^4.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.4.14",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.7.0",
-    "vitest": "^3.0.0"
+    "vitest": "^5.1.2"
   }
 }

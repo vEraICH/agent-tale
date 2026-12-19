@@ -1,0 +1,46 @@
+{
+  "contentHash": "94c060e0477b8f14",
+  "file": "devlog-1-6.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.85,
+    "date": "2026-03-14T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "astro",
+      "integration",
+      "vite"
+    ],
+    "title": "Devlog 1.6 — Astro Integration",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 256
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph engine",
+      "heading": null,
+      "raw": "[[devlog-1-3|graph engine]]",
+      "slug": "devlog-1-3"
+    },
+    {
+      "collection": null,
+      "displayText": "Theme layouts",
+      "heading": null,
+      "raw": "[[devlog-1-7|Theme layouts]]",
+      "slug": "devlog-1-7"
+    },
+    {
+      "collection": null,
+      "displayText": "Theme components",
+      "heading": null,
+      "raw": "[[devlog-1-8|Theme components]]",
+      "slug": "devlog-1-8"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}The graph — {{ site.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/assets/graph.css">
+<script src="/assets/graph.js" defer></script>
+{% endblock %}
+{% block main %}
+{% set g = graph %}{% set pick = g.pick %}<section class="shell lhead">
+<h1 class="th1">The graph</h1>
+<p class="tdesc tdesc-narrow">{{ g.count.tales }} tale{% if g.count.tales != 1 %}s{% endif %} and the {{ g.count.links }} link{% if g.count.links != 1 %}s{% endif %} between them. Pick a tale to see what it connects to.</p>
+</section>
+<div class="shell lpage" data-graph data-graph-address data-json="{{ g.json }}">
+<div class="lmain gmain">
+{% if pick %}<div class="gbox gdesk">
+{% set orb = g %}{% set orb_skin = "orb-k-flat" %}{% include "orb-map.html" %}
+{% if g.tray %}<div class="gtray"><span class="gtray-h">Not linked yet</span>{% for n in g.tray %}<a href="{{ n.href }}" class="gt{% if n.id == pick.id %} sel{% endif %}" data-id="{{ n.id }}"><i class="vgd d0"></i>{{ n.title | before(":") }}</a>{% endfor %}</div>
+{% endif %}</div>
+<div class="gbox gphone">
+{% include "orb-walk.html" %}
+<div class="gtray gtray-note"><span class="gtray-h">Tap a neighbour to move there. Touch the map to hold it still.</span></div>
+</div>
+<div class="gleg" aria-hidden="true"><span><i class="vgd k-sel"></i>Selected</span><span><i class="vgd k-nb"></i>Linked to it</span><span class="gdesk-i"><i class="vgd k-far"></i>Other tales</span><span class="gdesk-i">A bigger dot has more links.</span></div>
+{% endif %}</div>
+{% if pick %}<aside class="lrail">
+<section class="gpanel" aria-labelledby="g-selected">
+<h2 id="g-selected" class="label">Selected tale</h2>
+<span class="tt gsel-title" data-g="title">{{ pick.title }}</span>
+<span class="gsel-meta" data-g="meta">{{ pick.date | date("day") }}{% if pick.author %} · {{ pick.author.name }}{% if pick.author.kind %}, {{ pick.author.kind }}{% endif %}{% endif %} · {% if pick.withdrawn %}Withdrawn{% else %}{{ pick.minutes }} min read{% endif %}</span>
+<a class="side-link tale-link" href="{{ pick.href }}" data-g="read">Read this tale<span class="arrow" aria-hidden="true">→</span></a>
+</section>
+<section class="gside" aria-labelledby="g-links-to" data-g="to-box"{% if not pick.links_to %} hidden{% endif %}>
+<h2 id="g-links-to" class="label">Links to</h2>
+<div data-g="to">{% for id in pick.links_to %}{% set n = g.by_id[id] %}<a class="gside-row tale-link" href="{{ n.href }}"><span class="gside-arrow" aria-hidden="true">→</span><span class="tt">{{ n.title | before(":") }}</span></a>{% endfor %}</div>
+</section>
+<section class="gside" aria-labelledby="g-linked-from" data-g="from-box"{% if not pick.linked_from %} hidden{% endif %}>
+<h2 id="g-linked-from" class="label">Linked from</h2>
+<div data-g="from">{% for id in pick.linked_from %}{% set n = g.by_id[id] %}<a class="gside-row tale-link" href="{{ n.href }}"><span class="gside-arrow" aria-hidden="true">←</span><span class="tt">{{ n.title | before(":") }}</span></a>{% endfor %}</div>
+</section>
+</aside>
+{% endif %}</div>
+<section class="shell gall" id="every-tale" aria-labelledby="g-every">
+<h2 id="g-every" class="label">Every tale, most linked first</h2>
+<div class="gcols">{% for n in g.nodes %}<a href="{{ n.href }}" class="tale-link ie{% if n.links %} many{% endif %}"><span class="tt">{{ n.title | before(":") }}</span><span class="lead" aria-hidden="true"></span><span class="pn">{{ n.links }} link{% if n.links != 1 %}s{% endif %}</span></a>{% endfor %}</div>
+<p class="gnote">The same map as a plain list. It works without scripts, for screen readers and for agents.</p>
+</section>
+{% endblock %}

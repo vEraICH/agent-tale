@@ -1,0 +1,74 @@
+{
+  "contentHash": "87463229883c1237",
+  "file": "file-first.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.95,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "The philosophy behind Agent-Tale's most important constraint",
+    "draft": false,
+    "tags": [
+      "philosophy",
+      "core",
+      "design"
+    ],
+    "title": "File-First — Why Markdown Files Are the Source of Truth",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 346
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "wikilink-syntax",
+      "heading": null,
+      "raw": "[[wikilink-syntax]]",
+      "slug": "wikilink-syntax"
+    },
+    {
+      "collection": null,
+      "displayText": "monorepo setup",
+      "heading": null,
+      "raw": "[[devlog-1-1|monorepo setup]]",
+      "slug": "devlog-1-1"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture layers",
+      "heading": null,
+      "raw": "[[architecture|architecture layers]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "digital garden tools",
+      "heading": null,
+      "raw": "[[digital-gardens|digital garden tools]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "graph",
+      "heading": null,
+      "raw": "[[graph-as-product|graph]]",
+      "slug": "graph-as-product"
+    }
+  ]
+}

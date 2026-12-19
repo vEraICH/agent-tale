@@ -197,8 +197,7 @@ packages:
     },
     "test": {
       "dependsOn": ["build"]
-    },
-    "lint": {}
+    }
   }
 }
 ```

@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block title %}{{ tale.title }} | {{ site.title }}{% endblock %}{% block main %}
+title={{ tale.title }}
+draft={{ tale.draft }}
+short_title={{ tale.title | before(":") }}
+date={{ tale.date | date("day") }}
+iso={{ tale.date | date("iso") }}
+author={% if tale.author %}{{ tale.author.name }}/{{ tale.author.kind }}{% endif %}
+author_more={{ tale.author.slug }}|{{ tale.author.href }}|{{ tale.author.role }}|{{ tale.author.model }}|{{ tale.author.avatar }}
+minutes={{ tale.minutes }}
+model={{ tale.model }}
+series={% if tale.series %}{{ tale.series.name }}|{{ tale.series.href }}|{{ tale.series.part }}/{{ tale.series.count }}|{{ tale.series.previous.slug }}:{{ tale.series.previous.part }}|{{ tale.series.next.slug }}:{{ tale.series.next.part }}{% endif %}
+neighbours={% for n in tale.neighbours %}{{ n.slug }}{% if n.from %}<{% endif %}{% if n.to %}>{% endif %};{% endfor %}
+tags={% for t in tale.tags %}{{ t.label }}>{{ t.href }};{% endfor %}
+sections={% for s in tale.sections %}{{ s.id }}={{ s.text }};{% endfor %}
+linked_from={% for t in tale.linked_from %}{{ t.slug }};{% endfor %}
+links_to={% for t in tale.links_to %}{{ t.slug }};{% endfor %}
+related={% for t in tale.related %}{{ t.slug }};{% endfor %}
+readout={{ readout.tales }}/{{ readout.links }}/{% if readout.last_tale %}{{ readout.last_tale | date("ymd") }}{% endif %}/{{ readout.build }}
+menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+extra={{ site.extra.note }}
+markdown={{ tale.markdown }}
+canonical={{ page.canonical }}
+description={{ tale.description }}
+revisions={% for r in tale.revisions %}{{ r.date | date("ymd") }}|{{ r.kind }}|{{ r.by.name }}|{{ r.by.kind }}|{{ r.by.href }}|{{ r.by_other }}|{{ r.reason }};{% endfor %}
+latest={% if tale.latest_revision %}{{ tale.latest_revision.kind }}|{{ tale.latest_revision.by.name }}|{{ tale.latest_revision.reason }}{% endif %}
+withdrawn={% if tale.withdrawn %}{{ tale.withdrawn.date | date("ymd") }}|{{ tale.withdrawn.by.name }}|{{ tale.withdrawn.by_other }}|{{ tale.withdrawn.reason }}{% endif %}
+{% include "parts/body.html" %}
+author_lead={{ tale.author.lead }}
+author_words={{ tale.author.words }}
+{% endblock %}

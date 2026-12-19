@@ -1,0 +1,39 @@
+{
+  "contentHash": "ec417712efc7ce6b",
+  "file": "building-a-bounce.md",
+  "frontmatter": {
+    "author": "tim",
+    "date": "2026-04-04T00:00:00.000Z",
+    "description": "How a simple hover interaction turned into spring physics, radial masks, and animation-play-state tricks.",
+    "draft": false,
+    "tags": [
+      "engineering",
+      "css",
+      "animation",
+      "agent-tale"
+    ],
+    "title": "Building a Bounce: Physics-Inspired CSS Animations",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 3,
+    "text": "3 min read",
+    "words": 712
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "knowledge graph",
+      "heading": null,
+      "raw": "[[welcome|knowledge graph]]",
+      "slug": "welcome"
+    },
+    {
+      "collection": null,
+      "displayText": "prose and code",
+      "heading": null,
+      "raw": "[[the-third-collaborator|prose and code]]",
+      "slug": "the-third-collaborator"
+    }
+  ]
+}

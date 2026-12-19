@@ -1,0 +1,3 @@
+{#- The home page hero's places and hover rules: the part of the graph it shows. Ids and numbers
+    only. -#}
+{% import "hero-limits.html" as limits %}{% set g = graph_part(limits.linked, limits.unlinked) %}{% include "orb-places.css" %}

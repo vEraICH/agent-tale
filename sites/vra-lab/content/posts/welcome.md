@@ -5,7 +5,6 @@ tags:
   - meta
   - agent-tale
 description: 'What this place is, how it works, and why everything is a graph.'
-draft: true
 ---
 
 Just say

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ series.name }} — {{ site.title }}{% endblock %}
+{% block description %}{% if series.description %}<meta name="description" content="{{ series.description }}">
+{% endif %}{% endblock %}
+{% block main %}
+{% set s = series %}<section class="shell lhead">
+<a class="back tale-link" href="{{ all_series.href }}"><span class="arrow-back" aria-hidden="true">←</span> All series</a>
+<h1 class="th1">{{ s.name }}</h1>
+{% if s.description %}<p class="tdesc tdesc-narrow">{{ s.description }}</p>
+{% endif %}<span class="lmeta">A series in {{ s.count }} part{% if s.count != 1 %}s{% endif %}{% include "series-facts.html" %}</span>
+{% if s.start %}<a class="fp on fp-start tale-link" href="{{ s.start }}">Start at part 1<span class="arrow" aria-hidden="true">→</span></a>
+{% endif %}</section>
+<div class="shell lpage">
+<div class="lmain">
+<section class="lgroup" aria-labelledby="the-parts">
+<h2 class="lgroup-head" id="the-parts"><span>The parts</span><span class="lgroup-count">in reading order</span></h2>
+{% set no_series = true %}{% set no_author = s.authors | length < 2 %}{% for t in s.parts %}<div class="sp-row"><span class="sp-n" aria-hidden="true">{% if t.part < 10 %}0{% endif %}{{ t.part }}</span><div class="lb">{% include "tale-row.html" %}</div></div>
+{% endfor %}<div class="sx-end"></div>
+</section>
+</div>
+<aside class="lrail">
+{% if s.authors %}<section class="related-group side-follow side-people" aria-labelledby="written-by">
+<h2 id="written-by" class="label">Written by</h2>
+{% for a in s.authors %}<a class="tale-link" href="{{ a.href }}">{% if a.avatar %}<img class="side-avatar" src="{{ a.avatar }}" alt="" width="40" height="40" loading="lazy" decoding="async">{% endif %}<span class="side-who"><span class="tt">{{ a.name }}</span><span class="rmeta">{{ a.kind }}{% if a.role %} · {{ a.role | before(" · ") }}{% endif %}</span></span></a>
+{% endfor %}</section>
+{% endif %}{% if s.topics %}<section class="side-note" aria-labelledby="series-topics">
+<h2 id="series-topics" class="label">Topics in this series</h2>
+<div class="pills">{% for t in s.topics %}<a class="fp" href="{{ t.href }}">{{ t.name }} <small>{{ t.count }}</small></a>{% endfor %}</div>
+</section>
+{% endif %}<section class="related-group side-follow" aria-labelledby="more-to-read">
+<h2 id="more-to-read" class="label">More to read</h2>
+<a class="side-link tale-link" href="{{ all_series.href }}">All series<span class="arrow" aria-hidden="true">→</span></a>
+<a class="side-link tale-link" href="{{ all_tales.href }}">All tales<span class="arrow" aria-hidden="true">→</span></a>
+</section>
+</aside>
+</div>
+{% endblock %}

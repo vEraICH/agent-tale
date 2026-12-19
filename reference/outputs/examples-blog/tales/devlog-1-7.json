@@ -1,0 +1,40 @@
+{
+  "contentHash": "0856dd3c99852fc4",
+  "file": "devlog-1-7.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "date": "2026-03-14T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "dialogue",
+      "styling",
+      "design",
+      "meta"
+    ],
+    "title": "Devlog 1.7 — Dialogue: The Styling Question",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 278
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "Agent-Tale",
+      "heading": null,
+      "raw": "[[architecture|Agent-Tale]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "Theme layouts",
+      "heading": null,
+      "raw": "[[devlog-1-8|Theme layouts]]",
+      "slug": "devlog-1-8"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="{{ site.language }}"><title>{% block title %}{{ site.title }}{% endblock %}</title>
+head={{ page.canonical }}|{{ page.feed }}|{{ page.markdown }}|{{ page.share.kind }}|{{ page.share.title }}|{{ page.share.url }}|{{ page.share.author }}
+modified={{ page.share.modified_time }}|{{ page.share.published_time }}|{{ page.description }}
+image={{ page.share.image }}|{{ page.share.image_alt }}|{{ page.share.card }}
+<body>{% block main %}{% endblock %}</body></html>

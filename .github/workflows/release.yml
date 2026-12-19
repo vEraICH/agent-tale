@@ -1,0 +1,135 @@
+# Makes a release of the two programs, by hand only (D31).
+# The one exception to Vashira's CI rule, "pull requests only" (pull-request.yml's header), which
+# she approved on 19 Dec 2026: a journal's private repo downloads a released program instead of
+# compiling it on every publish, which spares its Actions minutes. It runs only when she starts it
+# from the Actions tab, from main, and on nothing else. It makes a draft release; she reads it and
+# publishes it herself (docs/releasing.md).
+# Supply-chain rule 8 (docs/agent/supply-chain.md): every action pinned to a full commit SHA, no
+# secrets but the job's own token. Nothing that compiles code holds a token that can write: `build`
+# can only read; `publish` writes the release and compiles and checks out nothing.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version, such as 0.1.0: the one in the crates' Cargo.toml"
+        required: true
+        type: string
+
+# Nothing unless a job asks for it.
+permissions: {}
+
+# One release at a time; a second waits, and is then refused if the first made its release.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      # The input reaches the scripts through the environment only, never their text.
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Refuse any ref but main, before anything is checked out
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error title=Release refused::a release is made from main only; this run is from '$GITHUB_REF'"
+            exit 1
+          fi
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Refuse a bad version, one the crates do not have, or one already tagged
+        run: tools/release/check.sh "https://github.com/$GITHUB_REPOSITORY"
+
+      - name: Install the toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+          test "$(rustc -vV | sed -n 's/^host: //p')" = x86_64-unknown-linux-gnu
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build the two programs
+        run: cargo build --release --locked -p agent-tale -p agent-tale-mcp
+
+      - name: Pack
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: tools/release/pack.sh "$VERSION" target/release x86_64-unknown-linux-gnu dist
+
+      - name: Hand the files to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Take the files from the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
+      - name: Check them against their checksum
+        working-directory: dist
+        run: |
+          ls -l
+          sha256sum -c SHA256SUMS
+
+      # The build job could not see draft releases; this token can. Any error stops the run.
+      - name: Refuse a version already tagged or released, drafts included
+        run: |
+          set -euo pipefail
+          tags=$(git ls-remote --tags "https://github.com/$GH_REPO" "refs/tags/v$VERSION")
+          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if [ -n "$tags" ] || printf '%s\n' "$releases" | grep -Fxq "v$VERSION"; then
+            echo "::error title=Release refused::v$VERSION is already tagged or released"
+            exit 1
+          fi
+
+      - name: Attest where the archive was built
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+
+      - name: Create the release, as a draft, its tag on the commit that was built
+        run: |
+          set -euo pipefail
+          notes="Agent-Tale $VERSION, built from $GITHUB_SHA.
+
+          Check a download:
+              sha256sum -c SHA256SUMS
+              gh attestation verify agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz --repo $GH_REPO"
+          gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Agent-Tale $VERSION" \
+            --notes "$notes"

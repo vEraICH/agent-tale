@@ -2,3 +2,28 @@ packages:
   - 'packages/*'
   - 'examples/*'
   - 'sites/*'
+
+# Supply-chain safeguards — see docs/agent/supply-chain.md before changing anything below.
+
+# Rule 1: wait 7 days. No version younger than this is installed (minutes).
+# Set explicitly, so minimumReleaseAgeStrict defaults to true: resolution fails rather than
+# falling back to a younger version.
+minimumReleaseAge: 10080
+
+# Rule 2: dependencies don't run scripts. Only these may run install or build scripts;
+# any other package with a script fails the install (strictDepBuilds is on by default).
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+# Refuse a version published with weaker trust evidence than an earlier one.
+# pnpm 11 also checks every entry already in pnpm-lock.yaml.
+trustPolicy: no-downgrade
+
+# Exact versions only, each approved by Vashira with the reason in its pull request.
+# Remove an entry once nothing depends on that version any more.
+trustPolicyExclude:
+  - semver@6.3.1         # 6.x backport, no provenance, after 7.5.x had it. Via @babel/core.
+
+# Rule 7: registry only. No git or tarball sources for transitive dependencies.
+blockExoticSubdeps: true

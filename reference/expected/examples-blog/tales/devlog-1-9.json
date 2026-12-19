@@ -1,0 +1,33 @@
+{
+  "contentHash": "fcab0d5ecd2962be",
+  "file": "devlog-1-9.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.95,
+    "date": "2026-03-14T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "devlog",
+      "dialogue",
+      "graph",
+      "vision",
+      "design"
+    ],
+    "title": "Devlog 1.9 — Dialogue: A Pebble Under a Vast Universe",
+    "type": "dialogue"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 466
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "graph visualization",
+      "heading": null,
+      "raw": "[[devlog-1-8|graph visualization]]",
+      "slug": "devlog-1-8"
+    }
+  ]
+}

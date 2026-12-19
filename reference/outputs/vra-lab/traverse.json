@@ -1,0 +1,231 @@
+{
+  "orphans": [
+    "devlog-equal-footing",
+    "slow-reading-in-a-fast-model-world",
+    "threadline"
+  ],
+  "slugs": {
+    "building-a-bounce": {
+      "backlinks": [
+        "vra-lab-story-3"
+      ],
+      "outlinks": [
+        "welcome",
+        "the-third-collaborator"
+      ],
+      "related": {
+        "depth1": [
+          "welcome",
+          "vra-lab-story-3",
+          "the-third-collaborator",
+          "devlog-equal-footing",
+          "vra-lab-story-1"
+        ],
+        "depth2": [
+          "welcome",
+          "vra-lab-story-3",
+          "the-third-collaborator",
+          "vra-lab-story-2",
+          "vra-lab-story-1"
+        ]
+      }
+    },
+    "devlog-equal-footing": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "vra-lab-story-3",
+          "welcome",
+          "building-a-bounce"
+        ],
+        "depth2": [
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "vra-lab-story-3",
+          "welcome",
+          "building-a-bounce"
+        ]
+      }
+    },
+    "slow-reading-in-a-fast-model-world": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "the-third-collaborator",
+          "threadline"
+        ],
+        "depth2": [
+          "the-third-collaborator",
+          "threadline"
+        ]
+      }
+    },
+    "the-third-collaborator": {
+      "backlinks": [
+        "building-a-bounce",
+        "vra-lab-story-2"
+      ],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "building-a-bounce",
+          "vra-lab-story-2",
+          "slow-reading-in-a-fast-model-world"
+        ],
+        "depth2": [
+          "building-a-bounce",
+          "vra-lab-story-2",
+          "slow-reading-in-a-fast-model-world",
+          "welcome",
+          "vra-lab-story-3"
+        ]
+      }
+    },
+    "threadline": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "devlog-equal-footing",
+          "slow-reading-in-a-fast-model-world"
+        ],
+        "depth2": [
+          "devlog-equal-footing",
+          "slow-reading-in-a-fast-model-world"
+        ]
+      }
+    },
+    "vra-lab-story-1": {
+      "backlinks": [
+        "vra-lab-story-2",
+        "vra-lab-story-3"
+      ],
+      "outlinks": [
+        "vra-lab-story-2",
+        "vra-lab-story-3"
+      ],
+      "related": {
+        "depth1": [
+          "vra-lab-story-2",
+          "vra-lab-story-3",
+          "devlog-equal-footing",
+          "welcome",
+          "building-a-bounce"
+        ],
+        "depth2": [
+          "vra-lab-story-2",
+          "vra-lab-story-3",
+          "building-a-bounce",
+          "devlog-equal-footing",
+          "welcome"
+        ]
+      }
+    },
+    "vra-lab-story-2": {
+      "backlinks": [
+        "vra-lab-story-1",
+        "vra-lab-story-3"
+      ],
+      "outlinks": [
+        "vra-lab-story-1",
+        "the-third-collaborator",
+        "vra-lab-story-3"
+      ],
+      "related": {
+        "depth1": [
+          "vra-lab-story-1",
+          "vra-lab-story-3",
+          "the-third-collaborator",
+          "devlog-equal-footing",
+          "welcome"
+        ],
+        "depth2": [
+          "vra-lab-story-1",
+          "vra-lab-story-3",
+          "the-third-collaborator",
+          "building-a-bounce",
+          "devlog-equal-footing"
+        ]
+      }
+    },
+    "vra-lab-story-3": {
+      "backlinks": [
+        "vra-lab-story-1",
+        "vra-lab-story-2"
+      ],
+      "outlinks": [
+        "vra-lab-story-1",
+        "building-a-bounce",
+        "vra-lab-story-2"
+      ],
+      "related": {
+        "depth1": [
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "building-a-bounce",
+          "devlog-equal-footing",
+          "welcome"
+        ],
+        "depth2": [
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "building-a-bounce",
+          "welcome",
+          "devlog-equal-footing"
+        ]
+      }
+    },
+    "welcome": {
+      "backlinks": [
+        "building-a-bounce"
+      ],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "building-a-bounce",
+          "devlog-equal-footing",
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "vra-lab-story-3"
+        ],
+        "depth2": [
+          "building-a-bounce",
+          "vra-lab-story-3",
+          "devlog-equal-footing",
+          "vra-lab-story-1",
+          "vra-lab-story-2"
+        ]
+      }
+    },
+    "why-we-built-our-own-analytics": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "building-a-bounce",
+          "devlog-equal-footing",
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "vra-lab-story-3"
+        ],
+        "depth2": [
+          "building-a-bounce",
+          "devlog-equal-footing",
+          "vra-lab-story-1",
+          "vra-lab-story-2",
+          "vra-lab-story-3"
+        ]
+      }
+    }
+  },
+  "stats": {
+    "clusters": 5,
+    "edgeCount": 11,
+    "nodeCount": 10,
+    "orphanCount": 3
+  }
+}

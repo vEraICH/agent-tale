@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block main %}
+series={{ series.name }}|{{ series.count }}|{{ series.minutes }}|{{ series.description }}
+topics={% for t in series.topics %}{{ t.name }}({{ t.count }});{% endfor %}
+more={% for t in series.more %}{{ t.slug }},{% endfor %}
+{% endblock %}

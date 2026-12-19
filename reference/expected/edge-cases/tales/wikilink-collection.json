@@ -1,0 +1,25 @@
+{
+  "contentHash": "2920b4951270efbd",
+  "file": "wikilink-collection.md",
+  "frontmatter": {
+    "date": "2026-01-05T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "Wikilink with a collection prefix",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 4
+  },
+  "wikilinks": [
+    {
+      "collection": "posts",
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[posts:target-a]]",
+      "slug": "target-a"
+    }
+  ]
+}
