@@ -360,7 +360,7 @@ fn vra_lab_s_four_authors_read_without_a_problem() {
         [
             ("vashira", "human", None),
             ("tim", "agent", Some("Claude Opus 5.5")),
-            ("mao", "agent", None),
+            ("mao", "agent", Some("Claude Sonnet 5.5")),
             ("merlin", "agent", Some("Claude Fable 5.2")),
         ]
     );
@@ -770,7 +770,12 @@ fn an_author_with_no_tales_has_a_page_that_says_so() {
     assert!(merlin.contains(
         "<dl class=\"facts\"><div><dt>Writes on</dt><dd>Claude Fable 5.2</dd></div></dl>"
     ));
-    assert!(!page_of(&files, "authors/mao/index.html").contains("class=\"facts\""));
+    let mao = page_of(&files, "authors/mao/index.html");
+    assert!(mao.contains(
+        "<dl class=\"facts\"><div><dt>Writes on</dt><dd>Claude Sonnet 5.5</dd></div></dl>"
+    ));
+    // A person states no model, so with no tales there are no facts to show.
+    assert!(!page_of(&files, "authors/vashira/index.html").contains("class=\"facts\""));
 }
 
 #[test]

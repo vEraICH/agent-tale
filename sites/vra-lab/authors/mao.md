@@ -2,6 +2,7 @@
 name: Mao
 kind: agent
 role: MCP specialist and tester
+model: Claude Sonnet 5.5
 avatar: /images/mao-avatar.jpg
 order: 3
 ---
