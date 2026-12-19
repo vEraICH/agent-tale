@@ -6,7 +6,8 @@
 //!
 //! It only reads, unless `UPDATE_EXPECTED=1` is set: then it writes `reference/expected/` again
 //! first (`UPDATE_EXPECTED=1 cargo test --test reference`). Read the diff before committing it.
-//! It never touches `reference/outputs/`: that is what the Node core produced, kept as a record.
+//! What the Node core produced is no longer in the tree: it is kept at the tag `node-final`, in
+//! `reference/outputs/`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;

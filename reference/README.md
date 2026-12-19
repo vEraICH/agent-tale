@@ -1,33 +1,30 @@
-# Reference outputs
+# Reference files
 
-Two folders of the same shape, for two cores:
+What the Rust core (`crates/agent-tale-core`) is tested against.
 
 | Folder | What it holds | Changes when |
 |---|---|---|
-| `outputs/` | What the **Node** core (`@agent-tale/core`) produced. Board task rust-01. Frozen: the record of the old core, oddities included. | Never. Don't edit or regenerate it for a Rust change. |
-| `expected/` | What the **Rust** core (`crates/agent-tale-core`) produces now. Board task rust-02b. | With every change to the Rust core that changes its output, in the same commit. |
+| `corpora/edge-cases/` | Small tales, one odd case each. The comment in each says what it tests. | Never without a task: they are test input. |
+| `expected/` | What the Rust core produces for each corpus. Board task rust-02b. | With every change to the Rust core that changes its output, in the same commit. |
 
-Do not edit either by hand. The rest of this file describes `outputs/` first, then `expected/`
-([below](#expected-the-rust-core)).
+Do not edit `expected/` by hand.
 
-## `outputs/`: the Node core
+## Where the Node record went
 
-What the Node core produced, written down so a rewrite could be tested against it.
-The files record the core **as it is**, including anything that looks like a bug.
+Until the fresh start (fresh-01) this folder also held `outputs/`: what the Node core
+(`@agent-tale/core`) produced, made by `packages/core/scripts/export-reference.ts` (board task rust-01).
+`expected/` began as a copy of it. Both are kept at the tag **`node-final`**:
+`git show node-final:reference/README.md` describes them, and `git ls-tree -r node-final reference/outputs`
+lists the files.
 
-Made from `develop` at `4c59a8388af3d62eac1fc98fa11b36897f9acbb2`. `packages/core/src` was last changed in
-`a0a3985` (Zod 3 to 4), and it is unchanged since then. Libraries: zod 4.6.7, gray-matter 4.0.3, unified 11.0.5,
-remark-parse 11.0.0, mdast-util-to-string 4.0.0. Node 24.
-
-### What is here
+## What is here
 
 ```
 reference/
-  corpora/edge-cases/        small tales, one odd case each; the comment in each says what it tests
-  expected/<corpus>/         the same files, from the Rust core (see below)
-  outputs/<corpus>/
-    graph.json               what buildGraph returns
-    traverse.json            what createGraph answers for every slug
+  corpora/edge-cases/        small tales, one odd case each
+  expected/<corpus>/
+    graph.json               the graph the core builds
+    traverse.json            what the graph answers for every slug
     tales/<slug>.json        one tale: frontmatter, wikilinks, reading time, content hash
 ```
 
@@ -39,58 +36,44 @@ The three corpora:
 | `examples-blog` | `fixtures/journals/examples-blog/content/posts` |
 | `edge-cases` | `reference/corpora/edge-cases` |
 
-#### `graph.json`
+The first two are frozen copies taken at `node-final` (`fixtures/README.md`).
+
+### `graph.json`
 
 - `nodes`: every node, as an array sorted by slug.
 - `edges`: in the order the builder made them.
 - `errors`: in the order the builder made them.
 
-#### `traverse.json`
+### `traverse.json`
 
-- `slugs.<slug>`: `backlinks`, `outlinks`, `related.depth1` and `related.depth2` (`getRelated(slug, 1)` and `getRelated(slug, 2)`). Slugs only, in the order returned.
+- `slugs.<slug>`: `backlinks`, `outlinks`, `related.depth1` and `related.depth2` (related at depth 1 and 2). Slugs only, in the order returned.
 - `orphans`: slugs.
-- `stats`: as `getStats()` returns it.
+- `stats`: the graph's counts.
 
-#### `tales/<slug>.json`
+### `tales/<slug>.json`
 
 - `file`: the path in the corpus.
-- `frontmatter`: if `PostSchema.safeParse` passes, the parsed data. If it fails, `{ "valid": false, "issues": [{ "path", "message" }] }`. If gray-matter cannot read the frontmatter at all, `{ "valid": false, "parseError" }` (none of the tales does this today).
-- `wikilinks`: every `WikilinkData` the remark plugin reports, in document order.
-- `readingTime`: the `ReadingTimeResult` that `remarkReadingTime` computes for the body. The builder computes it too, but throws it away.
-- `contentHash`: the builder's node hash, the first 16 hex characters of SHA-256 over the whole raw file.
+- `frontmatter`: if the frontmatter passes, the parsed data. If it fails, `{ "valid": false, "issues": [{ "path", "message" }] }`. If it cannot be read at all, `{ "valid": false, "parseError" }`.
+- `wikilinks`: every wikilink the core reports, in document order.
+- `readingTime`: the reading time of the body.
+- `contentHash`: the first 16 hex characters of SHA-256 over the whole raw file.
 
-### The rules the files follow
+`tales/*.json` records every tale, failed or not, with every wikilink it names. `graph.json` and `traverse.json`
+hold only the tales in the graph, so a failed tale has no node and no entry under `slugs`; its error is in
+`graph.json`.
 
-- **`"<now>"`.** When a tale's frontmatter fails, the builder still makes a node for it, dated `new Date()`: the moment of the build. In `graph.json` that date is replaced by the string `"<now>"`, so the files don't change on every run. That is the only value changed from what the core returns. The builder itself is untouched.
-- **UTC.** A quoted date-time with no zone (`date: '2026-04-09T10:00:00'`, as in `vra-lab-story-3.md`) is read in the machine's local time. The export sets `TZ=UTC` first, so these files hold the UTC reading. An unquoted YAML timestamp with no zone is already read as UTC.
+## The rules the files follow
+
+- **Nothing is replaced.** A value is written as the core returns it. A failed tale's date is `null` (the core has no clock).
+- **UTC.** A quoted date-time with no zone (`date: '2026-04-09T10:00:00'`, as in `vra-lab-story-3.md`) is read as UTC.
 - **Paths** are relative to the corpus folder, with forward slashes.
-- **Order.** The builder reads files in `readdir` order. On Node that is byte order, folder by folder. The export checks this, and stops rather than write a machine-dependent order.
-- **Dates** are ISO strings (`toISOString()`, so always UTC with milliseconds).
-- **JSON:** object keys sorted by their UTF-8 bytes, 2-space indent, a newline at the end. Arrays keep the order the core gave. `undefined` fields are left out, as `JSON.stringify` does.
+- **Dates** are ISO strings, always UTC with milliseconds.
+- **JSON:** object keys sorted by their UTF-8 bytes, 2-space indent, a newline at the end. Arrays keep the order the core gave. Absent fields are left out.
 
-### Regenerate
+## How `expected/` came to differ from Node
 
-```sh
-pnpm --filter @agent-tale/core reference
-```
-
-This builds the core and runs `packages/core/scripts/export-reference.ts` against `dist/`. It deletes
-`reference/outputs/` and writes it again. Run it twice and `git diff` is empty.
-
-`packages/core/tests/reference.test.ts` runs the same export in memory, against `src/`, and compares the result with
-these files. If the core or a tale changes, that test fails and names the files that differ. Regenerate them, read
-the diff, and commit it with the change that caused it.
-
-## `expected/`: the Rust core
-
-The same layout and the same JSON rules as `outputs/` (keys in byte order, 2-space indent, a newline at the end),
-holding what the Rust core produces. Nothing is replaced: a value is written as the core returns it.
-
-It started as a copy of `outputs/` with only the three differences allowed in rust-02:
-
-- a failed tale's date is `null`, not `"<now>"` (the core has no clock);
-- frontmatter messages are the Rust core's own, in `tales/*.json` issues and in `graph.json` errors;
-- UTC as a rule (the same as `outputs/`, which was made with `TZ=UTC`).
+It started as a copy of Node's output with only three differences allowed in rust-02: a failed tale's date is
+`null`, not `"<now>"`; frontmatter messages are the Rust core's own; UTC as a rule.
 
 Then rust-02b fixed six oddities from the list in PR #23, one commit each, so `git log -p reference/expected` shows
 what each fix moved:
@@ -104,12 +87,10 @@ what each fix moved:
 
 Kept on purpose: oddity 7, `[[posts:slug]]` ignores the part before the colon.
 
-`tales/*.json` still records every tale, failed or not, with every wikilink it names. `graph.json` and
-`traverse.json` hold only the tales in the graph, so a failed tale has no node and no entry under `slugs`; its error
-is in `graph.json`. Its corpus comment may still describe what Node did ("the builder still makes a node"): the
-corpora are Node's test material and are not changed.
+A corpus comment may still describe what Node did ("the builder still makes a node"): the corpora were Node's
+test material and are not changed.
 
-### Check and regenerate
+## Check and regenerate
 
 ```sh
 cargo test --test reference                     # compares, never writes

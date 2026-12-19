@@ -1,8 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "types": ["@agent-tale/astro-integration/virtual-modules"]
-  },
-  "include": ["src"]
-}
