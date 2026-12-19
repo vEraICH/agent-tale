@@ -65,6 +65,10 @@ don't apply.
 Elsewhere:
 
 - CI (rl-07): `pnpm install --frozen-lockfile`, build, test, `pnpm audit`.
+- Releases (rust-08a, D31): `.github/workflows/release.yml` runs by hand only, from `main`. It is under
+  the same rules as the pull-request workflow: every action pinned to a full commit SHA (rule 8) at a
+  version at least 7 days old when pinned (rule 1), all from `actions/`, and no secrets but the job's own
+  token. The job that compiles can only read; the job that can write compiles nothing.
 - GitHub (rl-08, rl-09): Dependabot alerts and security updates on; `main` protected, CI required.
 - Railway builds with `pnpm install --ignore-scripts` today; keep that or the allowlist, never neither.
 

@@ -13,3 +13,7 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Smaller downloads (rust-08a): no symbols in the released programs.
+[profile.release]
+strip = true

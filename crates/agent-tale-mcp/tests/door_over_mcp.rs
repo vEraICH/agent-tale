@@ -440,6 +440,33 @@ fn standard_output_is_only_protocol_across_a_whole_session() {
     assert_eq!(code, 0, "{err}");
 }
 
+/// `--version` needs no journal, here or named. It answers on standard error, like everything a
+/// person reads from this program (no `println!` may exist in it: see below), with the same text
+/// and exit code as `agent-tale --version`.
+#[test]
+fn the_version_needs_no_journal() {
+    let empty = Temp::new("version");
+    for args in [
+        vec!["--version"],
+        vec!["-V"],
+        vec!["/no/such/journal", "--version"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_agent-tale-mcp"))
+            .args(&args)
+            .current_dir(&empty.0)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stderr),
+            format!("agent-tale-mcp {}\n", env!("CARGO_PKG_VERSION")),
+            "{args:?}"
+        );
+        assert!(out.stdout.is_empty(), "{args:?}");
+    }
+}
+
 #[test]
 fn help_version_and_problems_go_to_standard_error() {
     let j = journal("stderr");

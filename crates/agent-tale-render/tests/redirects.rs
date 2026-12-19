@@ -236,6 +236,11 @@ fn a_redirect_never_replaces_a_page_the_build_writes() {
         ("/rss.xml/old", "/rss.xml"),
         ("/404.html", "/404.html"),
         ("/assets/site.css", "/assets/site.css"),
+        // Capitals: a file system that ignores case would write these over the real pages.
+        ("/Tales/Welcome", "/tales/welcome/"),
+        ("/TALES/welcome/", "/tales/welcome/"),
+        ("/RSS.xml", "/rss.xml"),
+        ("/Tales", "/tales/"),
     ] {
         let j = journal(
             "page",
@@ -262,6 +267,16 @@ fn a_redirect_never_replaces_a_journal_s_own_file() {
         [
             "agent-tale.yaml: redirects.0.from: /robots-extra.txt collides with public/robots-extra.txt, the journal's own file; a redirect never replaces real content",
             "agent-tale.yaml: redirects.1.from: /robots-extra.txt/x collides with public/robots-extra.txt, the journal's own file; a redirect never replaces real content",
+        ]
+    );
+    let j = journal(
+        "public-case",
+        "redirects:\n  - {from: /Robots-Extra.TXT, to: /}\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "agent-tale.yaml: redirects.0.from: /Robots-Extra.TXT collides with public/robots-extra.txt, the journal's own file; a redirect never replaces real content"
         ]
     );
     // A journal's own file in a folder a redirect would be written over.
@@ -296,6 +311,17 @@ fn two_redirects_never_write_one_page() {
         [
             "agent-tale.yaml: redirects.1.from: /a/index.html collides with redirects.0 (/a): one's page would be written at or inside the other's",
             "agent-tale.yaml: redirects.3.from: /old.html/x collides with redirects.2 (/old.html): one's page would be written at or inside the other's",
+        ]
+    );
+    let j = journal(
+        "overlap-case",
+        "redirects:\n  - {from: /Old.html, to: /}\n  - {from: /old.HTML/x, to: /}\n  - {from: /a, to: /}\n  - {from: /A/Index.html, to: /}\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "agent-tale.yaml: redirects.1.from: /old.HTML/x collides with redirects.0 (/Old.html): one's page would be written at or inside the other's",
+            "agent-tale.yaml: redirects.3.from: /A/Index.html collides with redirects.2 (/a): one's page would be written at or inside the other's",
         ]
     );
 }
@@ -339,6 +365,9 @@ fn hostile_addresses_stop_the_build_at_the_settings() {
         ("/a\\\\..\\\\..\\\\b", "/"),
         ("/.agent-tale-site", "/"),
         ("javascript:alert(1)", "/"),
+        ("/ol\u{202E}d", "/"),
+        ("/a", "/tales/\u{200B}x/"),
+        ("/old", "/old/"),
     ] {
         let j = journal(
             "hostile",
