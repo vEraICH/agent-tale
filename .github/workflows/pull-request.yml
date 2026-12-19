@@ -1,12 +1,16 @@
-# Checks every pull request: format, lint, test the Rust engine.
+# Checks every pull request, in two jobs.
 # Limits decided by Vashira (D11): pull requests only, standard Linux runner, free on a public repo.
 # Supply-chain rule 8 (docs/agent/supply-chain.md): every action pinned to a full commit SHA, no secrets.
 #
-# The job is named `check` because the ruleset on `main` requires a status of that name. Rename it
-# only together with that ruleset, or nothing can be merged into `main`.
+# check: format, lint and test the Rust engine. It is named `check` because the ruleset on `main`
+# requires a status of that name. Rename it only together with that ruleset, or nothing can be
+# merged into `main`. rustup comes with the runner; the toolchain is the one in rust-toolchain.toml.
+# No cache for now: the job's time decides whether we add one.
 #
-# rustup comes with the runner; the toolchain is the one in rust-toolchain.toml. No cache for now:
-# the job's time decides whether we add one.
+# dependencies: fails if the pull request adds or changes a crate with a known flaw, of any
+# severity (sec-01, D34). It compares the lockfile of the two branches through GitHub's dependency
+# graph; nothing is installed. Crates we already use are watched by Dependabot alerts, outside CI.
+# It only reads, and writes no comment: its result is in the job's summary.
 
 name: Pull request checks
 
@@ -46,3 +50,23 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Review the dependencies this pull request changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # Any known flaw fails: every dependency here is approved one by one.
+          fail-on-severity: low
+          # Every scope, not only the default (runtime), so a crate used only by tests counts too.
+          fail-on-scopes: runtime, development, unknown
+          comment-summary-in-pr: never

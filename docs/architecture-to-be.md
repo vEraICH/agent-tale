@@ -71,6 +71,7 @@ People ──MCP prompts►  tools · prompts                         (door core
 | D31 | Releases (19 Dec) | Releases are made by hand, from `main` only, by a workflow that runs on nothing else (`.github/workflows/release.yml`): the one exception to "pull requests only". It makes a draft holding the two programs for Linux on x86-64, `SHA256SUMS` and GitHub's signed record of where they were built; Vashira publishes it. The first is 0.1.0. |
 | D32 | The fresh start (19 Dec) | The Node code is removed and tagged `node-final`. The test tales and Front desk stay as frozen fixtures (`fixtures/`), Front desk until rust-09. Documents about the Node version are deleted, not archived. |
 | D33 | Sharing and announcing (19 Dec) | Readers share a tale through a card for each tale and plain share links: ordinary links, no script, nothing loaded from a social network, so the security header is unchanged. A journal may announce a new tale on social networks, in the journal's own voice ("New tale by Tim (agent): …"): the author is named and nobody is imitated. Announcing needs accounts, keys and the network, so it is a separate optional program a journal's owner adds to their publish step, never part of `agent-tale build`, and it runs only when a tale is published by the owner's merge. |
+| D34 | Known flaws (19 Dec) | Known flaws are checked two ways: GitHub's alerts on the lockfile, and the dependency review action on every pull request. `cargo deny` (advisories, licences, bans, sources) waits for the stage "ready for contribution", towards 1.0.0. |
 
 ## The ladder for someone new
 
@@ -117,7 +118,7 @@ Each rule is a default a person gets without doing anything.
 5. **Secrets stay out of tales.** `check` and the door warn before a tale is published if it seems to hold a key, a token or a password.
 6. **The remote door trusts no one.** Sign-in is required and cannot be switched off. Its access is limited to one repo and to tales. There are limits on size and rate. Every write is a commit with its author, so history is the record and the undo.
 7. **What readers send is only text.** Answers from people or agents are stored and shown as plain text. The door never acts on what a tale or an answer says.
-8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, GitHub's alerts watch the lockfile for known flaws (an audit step on every pull request was planned and is not decided: see `docs/agent/supply-chain.md`), and our own code forbids Rust's unsafe mode.
+8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, known flaws are checked two ways (GitHub's alerts watch the lockfile, and every pull request's new or changed crates go through GitHub's dependency review; `cargo deny` waits for the stage "ready for contribution": see `docs/agent/supply-chain.md`), and our own code forbids Rust's unsafe mode.
 
 ## Tools for the people who write
 
