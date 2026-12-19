@@ -416,6 +416,37 @@ fn help_and_version() {
     );
 }
 
+/// `--version` needs no journal: not in the current folder, and not one named after it.
+#[test]
+fn the_version_needs_no_journal() {
+    let empty = std::env::temp_dir().join(format!("agent-tale-version-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&empty);
+    fs::create_dir_all(&empty).unwrap_or_else(|e| panic!("{e}"));
+    for args in [
+        vec!["--version"],
+        vec!["-V"],
+        vec!["--version", "/no/such/journal"],
+    ] {
+        let out = Command::new(BIN)
+            .args(&args)
+            .current_dir(&empty)
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(out.status.code(), Some(0), "{args:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            format!("agent-tale {}\n", env!("CARGO_PKG_VERSION")),
+            "{args:?}"
+        );
+        assert!(out.stderr.is_empty(), "{args:?}");
+    }
+    assert!(
+        fs::read_dir(&empty).is_ok_and(|mut d| d.next().is_none()),
+        "it wrote nothing"
+    );
+    let _ = fs::remove_dir_all(&empty);
+}
+
 // ─── Settings and paths ───
 
 #[test]
