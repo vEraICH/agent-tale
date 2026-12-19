@@ -77,7 +77,7 @@ A scope is optional: `feat(door): …`. Name the task in brackets when there is 
   and after, and what could not be done.
 - `Cargo.lock` unchanged unless the task adds a dependency.
 - Vashira merges. `develop` goes into `main` by a pull request, with a merge commit, not a squash.
-- `main` is protected: a pull request and the `check` status are required, and nobody bypasses it.
+- `main` is protected: a pull request and two statuses, `check` and `dependencies`, are required, and nobody bypasses it.
 
 ## Dependencies
 

@@ -45,16 +45,24 @@ and keep it visible when it is attempted.
 
 **Workflows:**
 
-- `pull-request.yml`: one job, `check`, on pull requests only. Read-only token, no secrets, no cache.
+- `pull-request.yml`: two jobs, `check` (format, lint, test) and `dependencies` (see "Known flaws"), on pull
+  requests only. Read-only token, no secrets, no cache.
 - `release.yml`: by hand only, from `main` (D31). The job that compiles can only read; the job that can write a
   release compiles nothing. It publishes a checksum and GitHub's signed record of where the files were built.
 
 **A journal that uses the engine** downloads a release and checks it against a SHA-256 pinned in its own repo, and
 against GitHub's attestation, before running it. It does not compile the engine. VRA Lab does this.
 
-**Known flaws:** GitHub's Dependabot alerts were turned on for this repo in December 2026 (they read `Cargo.lock`).
-There is no audit step in CI today. Adding one (`cargo audit` or `cargo deny`) means installing a tool in CI, which is a decision under rule 6
-and has not been made.
+**Known flaws** are checked two ways (D34):
+
+- **What we already use:** GitHub's Dependabot alerts, on for this repo since December 2026, read `Cargo.lock` and
+  warn when a crate in it gets a new advisory. They work outside CI.
+- **What a pull request adds:** the `dependencies` job in `pull-request.yml` runs GitHub's dependency review action.
+  It fails if the pull request adds or changes a crate with a known flaw of any severity. It installs nothing.
+  The ruleset on `main` requires it. Proven on 19 Dec: a pull request adding `smallvec 0.6.13` (GHSA-43w2-9j62-hq99)
+  failed this job while `check` passed (#58, closed unmerged).
+- **Planned:** `cargo deny` (advisories, licences, banned crates, sources) for the stage "ready for contribution",
+  towards 1.0.0 (`ready-01`). It has to be installed in CI, which is a decision under rule 6.
 
 ## Exceptions
 
