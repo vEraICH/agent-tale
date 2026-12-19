@@ -8,10 +8,10 @@ use agent_tale_core::{Graph, WikilinkData, read_tales};
 use agent_tale_render::{Options, heading_id, render};
 
 const CORPORA: [&str; 4] = [
-    "sites/vra-lab/content/posts",
-    "examples/blog/content/posts",
+    "fixtures/journals/vra-lab/content/posts",
+    "fixtures/journals/examples-blog/content/posts",
     "reference/corpora/edge-cases",
-    "examples/blog/content/memory",
+    "fixtures/journals/examples-blog/content/memory",
 ];
 
 fn repo_root() -> PathBuf {

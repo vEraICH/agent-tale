@@ -1,16 +1,12 @@
-node_modules/
+# Release archives (tools/release/pack.sh)
 dist/
-.turbo/
-*.db
-*.db-journal
-.astro/
+
+# Kept out of git
 .env
 .env.*
 !.env.example
 .claude/settings.local.json
 private-docs/
-sites/vra-lab/data/analytics.db-shm
-sites/vra-lab/data/analytics.db-wal
 
 # Rust
 target/

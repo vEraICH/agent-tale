@@ -1,8 +1,9 @@
 //! The Agent-Tale core: tales on disk, their frontmatter, wikilinks and reading time, and the
-//! graph they make. A port of `packages/core` from the Node version. It matched Node's output in
-//! `reference/outputs/` (rust-02), then fixed six of its oddities on purpose (rust-02b): see the
-//! notes in `graph.rs` and `tale.rs`. `tests/reference.rs` now checks it against its own expected
-//! files, `reference/expected/`, byte for byte.
+//! graph they make. A port of `packages/core` from the Node version. It matched Node's output
+//! (rust-02; that record is kept at the tag `node-final`, in `reference/outputs/`), then fixed
+//! six of its oddities on purpose (rust-02b): see the notes in `graph.rs` and `tale.rs`.
+//! `tests/reference.rs` now checks it against its own expected files, `reference/expected/`,
+//! byte for byte.
 //!
 //! ```no_run
 //! let graph = agent_tale_core::build_graph(std::path::Path::new("content/posts"))?;

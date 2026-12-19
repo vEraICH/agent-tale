@@ -1,5 +1,5 @@
-//! VRA Lab, built by the real program from its settings file, with Front desk given on the
-//! command line, as this repo builds it until VRA Lab has its own.
+//! VRA Lab's frozen fixture, built by the real program from its settings file, with the Front
+//! desk fixture given on the command line (see `fixtures/README.md`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,9 +13,9 @@ fn build(out: &Path) -> String {
     let _ = fs::remove_dir_all(out);
     let r = Command::new(env!("CARGO_BIN_EXE_agent-tale"))
         .arg("build")
-        .arg(repo().join("sites/vra-lab"))
+        .arg(repo().join("fixtures/journals/vra-lab"))
         .arg("--theme")
-        .arg(repo().join("themes/front-desk"))
+        .arg(repo().join("fixtures/themes/front-desk"))
         .arg("--out")
         .arg(out)
         .output()

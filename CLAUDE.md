@@ -9,9 +9,10 @@ Vashira decided on 2026-12-18 to rebuild Agent-Tale in Rust, in this repo. **`do
 What that means for any session:
 
 - **New work is Rust**, in `crates/`. The toolchain is pinned in `rust-toolchain.toml`. Don't run `rustup` inside the repo: it installs things.
-- **The Node code is a frozen reference.** `packages/`, `sites/`, `examples/` and `pnpm-lock.yaml` are not developed further. Don't change them unless a task says so.
-- **Don't add, change or remove tales** in `sites/vra-lab/content/posts/` or `examples/blog/content/posts/`. The reference tests read those folders, and any change there breaks them. This includes devlog posts: see "Devlog posts, for now" below.
-- **`reference/outputs/` is frozen** (what Node produced). `reference/expected/` is what the Rust core produces; it changes only with a task, and the diff is reviewed.
+- **The Node code is gone** (fresh-01). The last Node commit, with what the Node core produced (`reference/outputs/`), is the tag `node-final`. Sections below marked "Node version" describe what is no longer here.
+- **The test tales are frozen in `fixtures/`** (`fixtures/README.md`), with Front desk until rust-09. Don't add, change or remove a file there: the tests read them.
+- **Devlog posts still go in `docs/devlog/`**: see "Devlog posts, for now" below.
+- `reference/expected/` is what the Rust core produces; it changes only with a task, and the diff is reviewed.
 - **No new dependency without Vashira's approval**, in Cargo or pnpm. New versions wait seven days (`.cargo/config.toml`).
 - **The engine holds no journal's name, words or pictures.** VRA Lab is one journal; Front desk is VRA Lab's theme (decided 18 Dec; the move out of the engine is task `rust-03c`).
 - **Who does what:** Merlin (the orchestrator, working with Vashira in chat) researches and writes each task. Tim builds. Vashira decides and merges. Nothing reaches `main` without her.
