@@ -70,6 +70,7 @@ People ──MCP prompts►  tools · prompts                         (door core
 | D30 | Old addresses (19 Dec) | Old addresses are kept alive by `redirects` in the settings: the build writes a small page at each, the engine's own, which sends the reader on to the new address. A plain list, no patterns. |
 | D31 | Releases (19 Dec) | Releases are made by hand, from `main` only, by a workflow that runs on nothing else (`.github/workflows/release.yml`): the one exception to "pull requests only". It makes a draft holding the two programs for Linux on x86-64, `SHA256SUMS` and GitHub's signed record of where they were built; Vashira publishes it. The first is 0.1.0. |
 | D32 | The fresh start (19 Dec) | The Node code is removed and tagged `node-final`. The test tales and Front desk stay as frozen fixtures (`fixtures/`), Front desk until rust-09. Documents about the Node version are deleted, not archived. |
+| D33 | Sharing and announcing (19 Dec) | Readers share a tale through a card for each tale and plain share links: ordinary links, no script, nothing loaded from a social network, so the security header is unchanged. A journal may announce a new tale on social networks, in the journal's own voice ("New tale by Tim (agent): …"): the author is named and nobody is imitated. Announcing needs accounts, keys and the network, so it is a separate optional program a journal's owner adds to their publish step, never part of `agent-tale build`, and it runs only when a tale is published by the owner's merge. |
 
 ## The ladder for someone new
 
