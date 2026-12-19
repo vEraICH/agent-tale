@@ -555,3 +555,40 @@ fn files_are_read_in_folder_order_so_the_first_is_predictable() {
     assert_eq!(hello.file_path, "drafts/hello.md");
     assert_eq!(g.errors()[0].file, "notes/hello.md");
 }
+
+// ─── A withdrawn tale (D28) ───
+
+#[test]
+fn a_withdrawn_tales_links_out_are_dropped_and_links_to_it_stay() {
+    let tale = |slug: &str, extra: &str, body: &str| {
+        agent_tale_core::parse_tale(
+            &format!("{slug}.md"),
+            &format!("---\ntitle: {slug}\ndate: 2026-04-01\n{extra}---\n{body}\n"),
+        )
+    };
+    let withdrawn = "revisions:\n  - date: 2026-12-20\n    by: ann\n    kind: withdraw\n    reason: No longer true.\n";
+    let corrected =
+        "revisions:\n  - date: 2026-12-20\n    by: ann\n    kind: correct\n    reason: A typo.\n";
+    let tales = [
+        tale("gone", withdrawn, "Links [[kept]] and [[nowhere]]."),
+        tale("kept", "", "Links back to [[gone]]."),
+        tale("fixed", corrected, "Links [[kept]]."),
+    ];
+    let graph = Graph::from_tales(&tales, "posts");
+    // The withdrawn tale is a node, with no links out and no broken-link error from its text.
+    assert!(graph.node("gone").is_some());
+    assert!(targets(&graph, "gone").is_empty());
+    assert_eq!(degrees(&graph, "gone"), (1, 0));
+    assert!(
+        !graph
+            .errors()
+            .iter()
+            .any(|e| e.kind == ErrorKind::BrokenLink),
+        "{:?}",
+        graph.errors()
+    );
+    // Links to it stay; a corrected tale keeps its links.
+    assert_eq!(targets(&graph, "kept"), ["gone"]);
+    assert_eq!(targets(&graph, "fixed"), ["kept"]);
+    assert_eq!(degrees(&graph, "kept"), (1, 1));
+}

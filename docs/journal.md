@@ -85,6 +85,10 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 **Warnings let it go on:** a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
 
+## Revised and withdrawn tales
+
+A tale revised through the door (see [door.md](door.md)) carries its marks in its frontmatter (`revisions:`), and the built page shows them: an "Edited" line under the date with when, who and why, and a "History" section. A withdrawn tale keeps its page, with a notice of who withdrew it, when and why in place of its text. Its text is left out of everything `build` writes (the page, the markdown copy, the feed, `llms.txt`, `graph.json`), and so are the links in it. It stays in lists, marked "Withdrawn", and in the sitemap. The file keeps the text: only what is built changes.
+
 ## Safety rules you may meet
 
 - **Paths in the settings stay inside the journal.** A folder named with `..`, an absolute path, or a link that leads out is an error. `share_image` is an address in the site, never a file path. Paths you type on the command line (`--theme`, `--out`) are your own choice and may be anywhere.

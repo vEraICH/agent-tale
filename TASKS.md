@@ -35,8 +35,8 @@ decision are in `docs/architecture-to-be.md`. Until this board is rewritten for 
 | rust-04a | The `agent-tale` program: `build`, `check` and the settings file (`agent-tale.yaml`) | Tim | completed | rust-03j | `docs/journal.md`; `docs/architecture-to-be.md` (D21–D23) | PR #38. The preview example is retired; VRA Lab builds with `agent-tale build sites/vra-lab --theme themes/front-desk` |
 | rust-04b | `agent-tale dev`: a preview on your own machine | Tim | completed | rust-04a | `docs/journal.md`; `docs/architecture-to-be.md` (D24) | PR #39. Served from memory on 127.0.0.1, drafts shown, refreshed on change; no new dependency |
 | rust-05a | The door core: read, write and revise tales by the rules (`agent-tale-door`) | Tim | completed | rust-04b | `docs/architecture-to-be.md` (D25, D26) | PR #40. A library: no MCP, no clock of its own |
-| rust-05b | `agent-tale-mcp`: the local door over MCP, with tools and prompts | Tim | review | rust-05a | `docs/architecture-to-be.md` (D25, D27), `docs/door.md` | stdio only, no port; both protocol forms; `--as`, `--read-only` |
-| rust-05c | Show revisions: the Edited line and the withdrawn notice | Tim | pending | rust-05a | `docs/design/front-desk/pages.md` | |
+| rust-05b | `agent-tale-mcp`: the local door over MCP, with tools and prompts | Tim | completed | rust-05a | `docs/architecture-to-be.md` (D25, D27), `docs/door.md` | PR #41. stdio only, no port; both protocol forms; `--as`, `--read-only` |
+| rust-05c | Show revisions: the Edited line and the withdrawn notice | Tim | review | rust-05a | `docs/design/front-desk/pages.md`, `docs/architecture-to-be.md` (D28) | |
 | rust-06 | VRA Lab in its own repo, relaunched as a static site | Tim + Vashira | pending | rust-05b | — | |
 | rust-07 | The remote door, added to the same program, `agent-tale-mcp` (D25) | Tim | pending | rust-06 | — | |
 | rust-08 | Releases, the template repo, first public version | Tim | pending | rust-06 | — | |

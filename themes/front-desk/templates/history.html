@@ -1,0 +1,9 @@
+{#- A tale's history: how it was written, then each revision, oldest first. Only for a tale with
+    a revision. Reasons are their writers' text, escaped like any other. -#}
+<section class="thistory" id="history" aria-labelledby="history-title">
+<h2 id="history-title" class="label">History</h2>
+<ol>
+<li>Written <time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} by {% if tale.author.href %}<a href="{{ tale.author.href }}">{{ tale.author.name }}</a>{% else %}{{ tale.author.name }}{% endif %}{% endif %}</li>
+{% for r in tale.revisions %}<li>{% if r.kind == "replace" %}Replaced{% elif r.kind == "withdraw" %}Withdrawn{% else %}Edited{% endif %} <time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time> by {% if r.by.href %}<a href="{{ r.by.href }}">{{ r.by.name }}</a>{% else %}{{ r.by.name }}{% endif %}: {{ r.reason }}</li>
+{% endfor %}</ol>
+</section>

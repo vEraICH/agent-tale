@@ -97,6 +97,10 @@ The same rules for people and agents (decision D26):
 - **It refuses** a tale that fails the journal's checks, a body over 200 kB, a body that is a whole file, a line break in a one-line field (title, description, tag, series, model, reason), and anything that looks like a secret (it names the kind and the line, never the value).
 - **It writes only tales,** only inside the journal's tales folder, never through a link, and never over another tale. Every write is checked after writing, before it takes the tale's place.
 
+## What a reader sees
+
+After a revision, the tale's page shows an "Edited" line under its date (or "Replaced", for a replacement), with when, who and why, and a "History" section listing how it was written and each revision since. After a withdrawal, the tale keeps its address, its title and who wrote it, and shows who withdrew it, when and why, in place of its text. Its text is built nowhere: not on its page, its markdown copy, the feed or `llms.txt`, and the links in it are dropped from the graph. It is still listed, marked "Withdrawn", with no description. The door's reading tools follow the same rule. The text stays in the journal's file.
+
 ## The honest limit of `--as`
 
 On your own machine, nothing verifies who is calling. Without `--as`, the door believes the author a caller names, as long as that author has a file. `--as` is the honest control there is: it fixes the author for the whole session, in a configuration you wrote. It does not prove who is typing. Signing in comes with the remote door (board task rust-07).

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use agent_tale_core::{
-    Author, Authors, Body, Frontmatter, Graph, GraphNode, SeriesFiles, SeriesSet, Tale, Topic,
-    TopicSet,
+    Author, Authors, Body, Frontmatter, Graph, GraphNode, Revision, SeriesFiles, SeriesSet, Tale,
+    Topic, TopicSet,
 };
 use markdown::mdast::{Node, Root};
 use minijinja::Value;
@@ -78,6 +78,14 @@ pub fn topic_href(tag: &str) -> String {
 struct Published<'a> {
     tale: &'a Tale,
     fm: &'a Frontmatter,
+}
+
+impl<'a> Published<'a> {
+    /// The revision that withdrew it, if it is withdrawn (D28): its page stays, its text is
+    /// built nowhere.
+    fn withdrawn(&self) -> Option<&'a Revision> {
+        self.fm.withdrawn()
+    }
 }
 
 /// Every page for these tales, their markdown copies and the theme's assets:
@@ -214,7 +222,7 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         });
         files.push(OutputFile {
             path: format!("tales/{slug}.md"),
-            bytes: p.tale.raw.clone().into_bytes(),
+            bytes: markdown_copy(p, &ctx).into_bytes(),
         });
     }
     let page = |path: String, html: String| OutputFile {
@@ -369,7 +377,9 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
         tale.and_then(|p| p.fm.canonical.clone())
             .unwrap_or_else(|| format!("{}{path}", site.url))
     });
-    let description = tale.and_then(|p| p.fm.description.clone());
+    let description = tale
+        .filter(|p| p.withdrawn().is_none())
+        .and_then(|p| p.fm.description.clone());
     let image = site
         .share_image
         .as_ref()
@@ -392,6 +402,7 @@ fn head(ctx: &Context, path: &str, title: Option<&str>, tale: Option<&Published>
                 url => address.clone(),
                 site_name => site.title.clone(),
                 published_time => p.fm.date.to_string(),
+                modified_time => maybe(p.fm.updated.map(|d| d.to_string())),
                 author => maybe(author_shown(p.fm, ctx).map(|(name, _)| name)),
                 image => maybe(image.clone()),
                 image_alt => maybe(site.share_image_alt.clone()),
@@ -592,18 +603,109 @@ fn summary(p: &Published, ctx: &Context) -> Value {
         .body
         .as_ref()
         .map_or((0, 0), |b| (b.reading_time.minutes, b.reading_time.words));
+    // A withdrawn tale is listed, with no description and no reading time (D28).
+    let withdrawn = p.withdrawn();
+    let shown = |v: Value| {
+        if withdrawn.is_some() {
+            Value::UNDEFINED
+        } else {
+            v
+        }
+    };
     context! {
         slug => slug,
         href => tale_href(slug),
         title => p.fm.title.clone(),
-        description => maybe(p.fm.description.clone()),
+        description => shown(maybe(p.fm.description.clone())),
         date => p.fm.date.to_string(),
-        minutes => minutes,
-        words => words,
+        minutes => shown(Value::from(minutes)),
+        words => shown(Value::from(words)),
         author => author_value(p.fm, ctx),
         series => series_short(slug, ctx),
         draft => ctx.drafts.contains(slug),
+        withdrawn => maybe(withdrawn.map(|r| revision_value(r, p.fm, ctx))),
     }
+}
+
+// ─── Revisions (D26, D28) ───
+
+/// Who made a revision, as an author is shown: `name`, `kind`, `slug` and `href` when they have
+/// a file; the `name` as written when they don't.
+fn reviser_value(by: &str, ctx: &Context) -> Value {
+    match ctx.authors.find(by) {
+        Some(a) => context! {
+            name => a.name.clone(),
+            kind => a.kind.as_str(),
+            slug => a.slug.clone(),
+            href => author_href(&a.slug),
+        },
+        None => context! { name => by.to_owned() },
+    }
+}
+
+/// The name a revision is shown under: the reviser's own, from their file, or as written.
+fn reviser_name(by: &str, ctx: &Context) -> String {
+    ctx.authors
+        .find(by)
+        .map_or_else(|| by.to_owned(), |a| a.name.clone())
+}
+
+/// Whether the tale's own author made this revision: the same file, or the same name as
+/// written. The same test whether they are a person or an agent.
+fn by_its_author(by: &str, fm: &Frontmatter, ctx: &Context) -> bool {
+    let Some(author) = fm.author.as_deref().or(fm.agent.as_deref()) else {
+        return false;
+    };
+    match (ctx.authors.find(author), ctx.authors.find(by)) {
+        (Some(a), Some(b)) => a.slug == b.slug,
+        _ => author == by,
+    }
+}
+
+/// A revision as a page shows it: `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`,
+/// `by` (the reviser, see [`reviser_value`]) and `by_other` (made by someone other than the
+/// tale's author).
+fn revision_value(r: &Revision, fm: &Frontmatter, ctx: &Context) -> Value {
+    context! {
+        date => r.date.to_string(),
+        kind => r.kind.as_str(),
+        reason => r.reason.clone(),
+        by => reviser_value(&r.by, ctx),
+        by_other => !by_its_author(&r.by, fm, ctx),
+    }
+}
+
+/// The one line that stands for a withdrawn tale's text in what machines read: `This tale was
+/// withdrawn on 2026-12-20 by Vashira: No longer true.`
+fn withdrawn_notice(r: &Revision, ctx: &Context) -> String {
+    let (y, m, d) = r.date.ymd();
+    format!(
+        "This tale was withdrawn on {y:04}-{m:02}-{d:02} by {}: {}",
+        reviser_name(&r.by, ctx),
+        r.reason
+    )
+}
+
+/// `/tales/<slug>.md`: the tale's file as written; for a withdrawn tale, its frontmatter as
+/// written and the notice, not its text.
+fn markdown_copy(p: &Published, ctx: &Context) -> String {
+    let Some(r) = p.withdrawn() else {
+        return p.tale.raw.clone();
+    };
+    let raw = p.tale.raw.as_str();
+    let frontmatter = &raw[..raw.len() - agent_tale_core::body_of(raw).len()];
+    let ending = if frontmatter.ends_with("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut out = frontmatter.to_owned();
+    if !out.ends_with('\n') {
+        out.push_str(ending);
+    }
+    out.push_str(&withdrawn_notice(r, ctx));
+    out.push_str(ending);
+    out
 }
 
 /// A tale's series as a list shows it: `name`, `href`, `part`, `count`.
@@ -904,6 +1006,24 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
             .map(|q| summary(q, ctx))
             .collect()
     };
+    // "Keep reading" leaves withdrawn tales out.
+    let related: Vec<&GraphNode> = graph
+        .related(slug, 2)
+        .into_iter()
+        .filter(|n| {
+            published
+                .get(n.slug.as_str())
+                .is_some_and(|q| q.withdrawn().is_none())
+        })
+        .collect();
+    let revisions: Vec<Value> =
+        p.fm.revisions
+            .iter()
+            .map(|r| revision_value(r, p.fm, ctx))
+            .collect();
+    // A withdrawn tale: no text, no index, no neighbours, no links out.
+    let withdrawn = p.withdrawn().is_some();
+    let unless_withdrawn = |v: Value| if withdrawn { Value::UNDEFINED } else { v };
 
     let ctx = context! {
         site => site_value(site, &path),
@@ -913,13 +1033,15 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
             tags => tags,
             model => maybe(p.fm.model.clone()),
             series => series_value(slug, ctx),
-            neighbours => neighbours_value(slug, ctx),
-            body => Value::from_safe_string(rendered.html),
+            neighbours => if withdrawn { Vec::new() } else { neighbours_value(slug, ctx) },
+            body => unless_withdrawn(Value::from_safe_string(rendered.html)),
             markdown => format!("/tales/{slug}.md"),
-            sections => sections,
+            sections => if withdrawn { Vec::new() } else { sections },
             linked_from => list(graph.backlinks(slug)),
-            links_to => list(graph.outlinks(slug)),
-            related => list(graph.related(slug, 2)),
+            links_to => if withdrawn { Vec::new() } else { list(graph.outlinks(slug)) },
+            related => list(related),
+            revisions => revisions.clone(),
+            latest_revision => maybe(revisions.last().cloned()),
             ..summary(p, ctx)
         },
     };
@@ -1097,6 +1219,7 @@ fn series_full(series: &agent_tale_core::Series, ctx: &Context) -> Value {
         .map(|p| p.fm.date.to_string());
     let minutes: u64 = parts
         .iter()
+        .filter(|p| p.withdrawn().is_none())
         .filter_map(|p| p.tale.body.as_ref())
         .map(|b| b.reading_time.minutes)
         .sum();

@@ -24,7 +24,7 @@
 <section class="gpanel" aria-labelledby="g-selected">
 <h2 id="g-selected" class="label">Selected tale</h2>
 <span class="tt gsel-title" data-g="title">{{ pick.title }}</span>
-<span class="gsel-meta" data-g="meta">{{ pick.date | date("day") }}{% if pick.author %} · {{ pick.author.name }}{% if pick.author.kind %}, {{ pick.author.kind }}{% endif %}{% endif %} · {{ pick.minutes }} min read</span>
+<span class="gsel-meta" data-g="meta">{{ pick.date | date("day") }}{% if pick.author %} · {{ pick.author.name }}{% if pick.author.kind %}, {{ pick.author.kind }}{% endif %}{% endif %} · {% if pick.withdrawn %}Withdrawn{% else %}{{ pick.minutes }} min read{% endif %}</span>
 <a class="side-link tale-link" href="{{ pick.href }}" data-g="read">Read this tale<span class="arrow" aria-hidden="true">→</span></a>
 </section>
 <section class="gside" aria-labelledby="g-links-to" data-g="to-box"{% if not pick.links_to %} hidden{% endif %}>

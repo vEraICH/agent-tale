@@ -877,6 +877,78 @@ img {
 .tseries a:hover {
   text-decoration: underline;
 }
+
+/* The edited line, under the meta line, when the tale has been revised. A reason can be 300
+   characters: it wraps, never pushes the page sideways. */
+.tedit {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+}
+.tedit-who {
+  font-weight: 700;
+  color: var(--text);
+}
+a.tedit-who:hover {
+  text-decoration: underline;
+}
+.tedit-history {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tedit-history:hover {
+  text-decoration: underline;
+}
+
+/* A withdrawn tale: a short notice where its text was. */
+.twithdrawn {
+  margin: 0;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.twithdrawn a {
+  color: var(--ink);
+  font-weight: 700;
+}
+.twithdrawn a:hover {
+  text-decoration: underline;
+}
+
+/* The history: how the tale was written, then each revision, oldest first. */
+.thistory {
+  display: flex;
+  flex-direction: column;
+}
+.thistory .label {
+  margin-bottom: 8px;
+}
+.thistory ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thistory li {
+  padding: 10px 0;
+  border-top: 2px dashed var(--rule-dashed);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+}
+.thistory a {
+  font-weight: 700;
+  color: var(--text);
+}
+.thistory a:hover {
+  text-decoration: underline;
+}
 .series-nav {
   display: grid;
   grid-template-columns: 1fr 1fr;

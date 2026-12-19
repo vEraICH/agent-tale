@@ -177,7 +177,8 @@ fn summary(
         title: fm.title.clone(),
         date: fm.date,
         author: shown(fm, contents),
-        description: fm.description.clone(),
+        // A withdrawn tale is listed, with no description (D28).
+        description: fm.description.clone().filter(|_| fm.withdrawn().is_none()),
         topics: fm.tags.clone(),
         links: neighbours(contents, &t.slug, shown_set),
         draft: fm.draft,
@@ -285,19 +286,28 @@ pub(crate) fn links(contents: &Contents, slug: &str) -> Result<Links, Refusal> {
 }
 
 /// Each word of the query scores a tale: 3 in its title, else 2 in its description or a tag,
-/// else 1 in its body. Best first, then newest, then by slug. Withdrawn tales are not searched.
+/// else 1 in its body. Best first, then newest, then by slug. A withdrawn tale is found by its
+/// title and tags only: its description and its text are not searched, nor returned (D28).
 pub(crate) fn search(contents: &Contents, query: &str, limit: usize) -> Vec<SearchHit> {
     let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     let tales = visible(contents, false);
     let shown_set: BTreeSet<&str> = tales.iter().map(|(t, _)| t.slug.as_str()).collect();
     let mut hits: Vec<SearchHit> = tales
         .iter()
-        .filter(|(_, fm)| fm.withdrawn().is_none())
         .filter_map(|(t, fm)| {
+            let withdrawn = fm.withdrawn().is_some();
             let title = fm.title.to_lowercase();
-            let description = fm.description.as_deref().unwrap_or_default().to_lowercase();
+            let description = if withdrawn {
+                String::new()
+            } else {
+                fm.description.as_deref().unwrap_or_default().to_lowercase()
+            };
             let tags: Vec<String> = fm.tags.iter().map(|t| t.to_lowercase()).collect();
-            let body = body_of(&t.raw).to_lowercase();
+            let body = if withdrawn {
+                String::new()
+            } else {
+                body_of(&t.raw).to_lowercase()
+            };
             let score: u32 = terms
                 .iter()
                 .map(|term| {

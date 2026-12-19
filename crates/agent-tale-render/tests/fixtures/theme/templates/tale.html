@@ -20,6 +20,10 @@ menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endf
 extra={{ site.extra.note }}
 markdown={{ tale.markdown }}
 canonical={{ page.canonical }}
+description={{ tale.description }}
+revisions={% for r in tale.revisions %}{{ r.date | date("ymd") }}|{{ r.kind }}|{{ r.by.name }}|{{ r.by.kind }}|{{ r.by.href }}|{{ r.by_other }}|{{ r.reason }};{% endfor %}
+latest={% if tale.latest_revision %}{{ tale.latest_revision.kind }}|{{ tale.latest_revision.by.name }}|{{ tale.latest_revision.reason }}{% endif %}
+withdrawn={% if tale.withdrawn %}{{ tale.withdrawn.date | date("ymd") }}|{{ tale.withdrawn.by.name }}|{{ tale.withdrawn.by_other }}|{{ tale.withdrawn.reason }}{% endif %}
 {% include "parts/body.html" %}
 author_lead={{ tale.author.lead }}
 author_words={{ tale.author.words }}
