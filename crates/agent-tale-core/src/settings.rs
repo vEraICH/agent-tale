@@ -36,7 +36,48 @@ pub struct Settings {
     pub folders: Folders,
     /// A theme's own values, by name.
     pub extra: BTreeMap<String, String>,
+    /// Old addresses, each with where it went: the build writes a small page at each.
+    pub redirects: Vec<Redirect>,
 }
+
+/// An old address kept alive (D30): a reader who comes to `from` is sent on to `to`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redirect {
+    /// An address inside the site: `/posts/welcome`.
+    pub from: String,
+    /// An address inside the site (`/tales/welcome/`, a fragment allowed) or a full `https://`
+    /// address.
+    pub to: String,
+}
+
+impl Redirect {
+    /// Where its page is written, inside the site: `posts/welcome/index.html` for
+    /// `/posts/welcome` (static hosts serve it for that address with or without a final `/`),
+    /// and a `from` that ends in an extension as it is: `old/feed.xml`.
+    pub fn file(&self) -> String {
+        let path = self.from.trim_start_matches('/');
+        if extension(&self.from).is_some() {
+            path.to_owned()
+        } else {
+            format!("{}/index.html", path.trim_end_matches('/'))
+        }
+    }
+}
+
+/// The extension a site address ends in, if it ends in one: `xml` for `/old/feed.xml`. One to
+/// five letters and digits, at least one a letter, after the last part's last dot; so
+/// `/posts/v1.2` and `/posts/x/` have none.
+fn extension(address: &str) -> Option<&str> {
+    let last = address.rsplit('/').next()?;
+    let (_, ext) = last.rsplit_once('.')?;
+    let fine = (1..=5).contains(&ext.len())
+        && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        && ext.chars().any(|c| c.is_ascii_alphabetic());
+    fine.then_some(ext)
+}
+
+/// At most this many redirects.
+pub const REDIRECTS_LIMIT: usize = 1_000;
 
 /// A link: what it says, and where it goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +126,7 @@ pub struct SettingsRead {
     pub warnings: Vec<Issue>,
 }
 
-const KEYS: [&str; 12] = [
+const KEYS: [&str; 13] = [
     "title",
     "address",
     "description",
@@ -98,6 +139,7 @@ const KEYS: [&str; 12] = [
     "licence",
     "folders",
     "extra",
+    "redirects",
 ];
 const FOLDER_KEYS: [&str; 6] = ["tales", "authors", "series", "public", "theme", "out"];
 
@@ -182,6 +224,7 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
     let licence = get("licence").map(|v| r.text(&["licence"], v, 300));
     let folders = get("folders").map_or_else(Folders::default, |v| r.folders(v));
     let extra = get("extra").map_or_else(BTreeMap::new, |v| r.extra(v));
+    let redirects = get("redirects").map_or_else(Vec::new, |v| r.redirects(v));
 
     let settings = Settings {
         title,
@@ -196,6 +239,7 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
         licence,
         folders,
         extra,
+        redirects,
     };
     r.finish(Some(settings))
 }
@@ -210,6 +254,50 @@ fn is_site_address(text: &str) -> bool {
         && !text.split(['/', '?', '#']).any(|part| part == "..")
 }
 
+/// Why `text` is not an address inside the site for a redirect, if it is not: it starts with `/`,
+/// and has no `//`, no part that starts with a dot (`..`, `.`, a hidden file), no query, no
+/// scheme, no `\\`, no `%`, no white space, no control character and none of `"` `'` `<` `>`
+/// `` ` ``. A fragment is allowed when `fragment` is.
+fn site_address_problem(text: &str, fragment: bool) -> Option<&'static str> {
+    let (path, after) = match text.split_once('#') {
+        Some((path, after)) => (path, Some(after)),
+        None => (text, None),
+    };
+    let unsafe_char = |c: char| {
+        c.is_control()
+            || c.is_whitespace()
+            || matches!(c, '\\' | '%' | '"' | '\'' | '<' | '>' | '`')
+    };
+    if !text.starts_with('/') {
+        return Some("must start with /");
+    }
+    if text.starts_with("//") {
+        return Some("must not start with //, which browsers read as another site");
+    }
+    if after.is_some() && !fragment {
+        return Some("must not have a fragment (#…)");
+    }
+    if text.contains('?') {
+        return Some("must not have a query (?…)");
+    }
+    if text.chars().any(unsafe_char) {
+        return Some(
+            "must not hold white space, a control character, %, \\, or any of \" ' < > `: write the address's characters as they are",
+        );
+    }
+    let trimmed = path.strip_suffix('/').unwrap_or(path);
+    if trimmed.contains("//") {
+        return Some("must not have an empty part (//)");
+    }
+    if trimmed.split('/').skip(1).any(|part| part.starts_with('.')) {
+        return Some("must not have a part that starts with a dot, such as .. or .hidden");
+    }
+    if after.is_some_and(|f| f.contains('#')) {
+        return Some("must have at most one #");
+    }
+    None
+}
+
 /// A folder's path: relative, plain names only, `/` between them.
 fn is_plain_relative(text: &str) -> bool {
     !text.is_empty()
@@ -220,6 +308,38 @@ fn is_plain_relative(text: &str) -> bool {
             .trim_end_matches('/')
             .split('/')
             .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+/// Why `to` is not where a redirect may go, if it is not: an address inside the site, or a full
+/// `https://` address.
+fn target_problem(to: &str) -> Option<String> {
+    const SHAPE: &str = "must be an address inside the site (such as /tales/welcome/) or a full https:// address (such as https://example.com/)";
+    if to.starts_with('/') {
+        return site_address_problem(to, true)
+            .map(|p| format!("{p} (an address inside the site, such as /tales/welcome/)"));
+    }
+    let lower = to.to_ascii_lowercase();
+    if lower.starts_with("http://") {
+        return Some(
+            "must use https://, not http://: a reader sent to http:// leaves this site for a page anyone on the way can read or change".to_owned(),
+        );
+    }
+    if !lower.starts_with("https://") {
+        return Some(SHAPE.to_owned());
+    }
+    let shaped = !to.chars().any(|c| {
+        c.is_control() || c.is_whitespace() || matches!(c, '\\' | '"' | '\'' | '<' | '>' | '`')
+    });
+    let fine = shaped
+        && url::Url::parse(to).is_ok_and(|u| {
+            u.scheme() == "https"
+                && u.host().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+        });
+    (!fine).then(|| {
+        format!("{SHAPE}; this one is not a full https:// address with a host, no user name or password, and no white space or quotes")
+    })
 }
 
 #[derive(Default)]
@@ -435,6 +555,84 @@ impl Reader {
         folders
     }
 
+    fn redirects(&mut self, value: &YamlOwned) -> Vec<Redirect> {
+        let Some(items) = value.as_vec() else {
+            self.error(
+                &["redirects"],
+                "must be a list of redirects, each with `from` and `to`",
+            );
+            return Vec::new();
+        };
+        if items.len() > REDIRECTS_LIMIT {
+            self.error(
+                &["redirects"],
+                &format!(
+                    "has {} entries; at most {REDIRECTS_LIMIT} are allowed",
+                    items.len()
+                ),
+            );
+            return Vec::new();
+        }
+        let mut redirects = Vec::new();
+        // Each `from`, without a final `/`, and the entry it was first seen in.
+        let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+        for (i, item) in items.iter().enumerate() {
+            let index = i.to_string();
+            if item.as_mapping().is_none() {
+                self.error(
+                    &["redirects", &index],
+                    "must be a redirect with `from` and `to`",
+                );
+                continue;
+            }
+            self.unknown_keys(&["redirects", &index], item, &["from", "to"]);
+            let mut field = |name: &str| match item.as_mapping_get(name) {
+                Some(v) => Some(self.text(&["redirects", &index, name], v, 2048)),
+                None => {
+                    self.error(&["redirects", &index, name], "is required");
+                    None
+                }
+            };
+            let (Some(from), Some(to)) = (field("from"), field("to")) else {
+                continue;
+            };
+            let from_problem = if from == "/" {
+                Some("must not be / (the home page is the site's own)")
+            } else {
+                site_address_problem(&from, false)
+            };
+            if let Some(problem) = from_problem {
+                self.error(
+                    &["redirects", &index, "from"],
+                    &format!("{problem} (an old address inside the site, such as /posts/welcome)"),
+                );
+            } else {
+                let key = from.strip_suffix('/').unwrap_or(&from).to_owned();
+                if let Some(first) = seen.get(&key) {
+                    self.error(
+                        &["redirects", &index, "from"],
+                        &format!("{from} is already redirected by redirects.{first}"),
+                    );
+                } else {
+                    seen.insert(key, i);
+                }
+                if let Some(ext) = extension(&from)
+                    .filter(|e| !matches!(e.to_ascii_lowercase().as_str(), "html" | "htm"))
+                {
+                    self.warn(
+                        &["redirects", &index, "from"],
+                        &format!("{from} ends in .{ext}, so most hosts serve its page as that kind of file, and a browser shows it without following it; only an address ending in .html, or in no extension, works as a redirect"),
+                    );
+                }
+            }
+            if let Some(problem) = target_problem(&to) {
+                self.error(&["redirects", &index, "to"], &problem);
+            }
+            redirects.push(Redirect { from, to });
+        }
+        redirects
+    }
+
     fn extra(&mut self, value: &YamlOwned) -> BTreeMap<String, String> {
         let mut extra = BTreeMap::new();
         let Some(map) = value.as_mapping() else {
@@ -585,6 +783,232 @@ mod tests {
             );
         }
         assert!(errors("title: t\nfolders: {tales: content/posts, out: _site}\n").is_empty());
+    }
+
+    /// `text` as a double-quoted YAML scalar.
+    fn yaml_quoted(text: &str) -> String {
+        let mut out = String::from("\"");
+        for c in text.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                c if c.is_control() => out.push_str(&format!("\\u{:04X}", u32::from(c))),
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    fn redirect_errors(from: &str, to: &str) -> Vec<String> {
+        errors(&format!(
+            "title: t\nredirects:\n  - {{from: {}, to: {}}}\n",
+            yaml_quoted(from),
+            yaml_quoted(to)
+        ))
+    }
+
+    #[test]
+    fn redirects_read_in_order() {
+        let r = read(
+            "title: t\nredirects:\n  - from: /posts/welcome\n    to: /tales/welcome/\n  - from: /about\n    to: /authors/#ann\n  - from: /old/feed.xml\n    to: https://elsewhere.example/feed.xml\n",
+        );
+        // The `.xml` warning is tested below.
+        assert!(r.errors.is_empty() && r.warnings.len() == 1, "{r:?}");
+        let s = r.settings.unwrap_or_else(|| unreachable!());
+        assert_eq!(
+            s.redirects,
+            [
+                Redirect {
+                    from: "/posts/welcome".into(),
+                    to: "/tales/welcome/".into()
+                },
+                Redirect {
+                    from: "/about".into(),
+                    to: "/authors/#ann".into()
+                },
+                Redirect {
+                    from: "/old/feed.xml".into(),
+                    to: "https://elsewhere.example/feed.xml".into()
+                },
+            ]
+        );
+        assert!(
+            read("title: t\n")
+                .settings
+                .is_some_and(|s| s.redirects.is_empty())
+        );
+    }
+
+    #[test]
+    fn a_redirect_s_from_is_an_address_inside_the_site() {
+        let to = "/tales/x/";
+        let says = |from: &str| {
+            let e = redirect_errors(from, to);
+            assert_eq!(e.len(), 1, "{from:?}: {e:?}");
+            let message = e[0].clone();
+            assert!(message.starts_with("redirects.0.from: "), "{message}");
+            assert!(
+                message.ends_with("(an old address inside the site, such as /posts/welcome)"),
+                "{message}"
+            );
+            message
+        };
+        assert!(says("posts/x").contains("must start with /"));
+        assert!(says("https://old.example/posts/x").contains("must start with /"));
+        assert!(says("javascript:alert(1)").contains("must start with /"));
+        assert!(says("//evil.example/x").contains("must not start with //"));
+        assert!(says("/").contains("must not be /"));
+        assert!(says("/posts/x#top").contains("must not have a fragment"));
+        assert!(says("/posts/x?id=1").contains("must not have a query"));
+        assert!(says("/posts/../x").contains("starts with a dot"));
+        assert!(says("/posts/./x").contains("starts with a dot"));
+        assert!(says("/..").contains("starts with a dot"));
+        assert!(says("/.agent-tale-site").contains("starts with a dot"));
+        assert!(says("/posts//x").contains("empty part"));
+        for bad in [
+            "/posts\\x",
+            "/posts/a b",
+            "/posts/a\tb",
+            "/posts/a\u{7}b",
+            "/posts/a\nb",
+            "/posts/caf%C3%A9",
+            "/posts/\"x",
+            "/posts/<x>",
+            "/posts/'x",
+            "/posts/`x",
+        ] {
+            assert!(says(bad).contains("must not hold white space"), "{bad:?}");
+        }
+        // A final `/`, an extension and letters beyond ASCII are fine.
+        for fine in ["/posts/x/", "/old/feed.xml", "/posts/café", "/a"] {
+            assert!(redirect_errors(fine, to).is_empty(), "{fine:?}");
+        }
+    }
+
+    #[test]
+    fn a_redirect_goes_inside_the_site_or_to_a_full_https_address() {
+        let says = |to: &str| {
+            let e = redirect_errors("/old", to);
+            assert_eq!(e.len(), 1, "{to:?}: {e:?}");
+            assert!(e[0].starts_with("redirects.0.to: "), "{}", e[0]);
+            e[0].clone()
+        };
+        let shape = "must be an address inside the site (such as /tales/welcome/) or a full https:// address (such as https://example.com/)";
+        assert_eq!(
+            says("http://elsewhere.example/"),
+            "redirects.0.to: must use https://, not http://: a reader sent to http:// leaves this site for a page anyone on the way can read or change"
+        );
+        assert!(says("HTTP://elsewhere.example/").contains("not http://"));
+        for bad in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "ftp://elsewhere.example/",
+            "mailto:a@example.com",
+            "tales/x/",
+            "",
+            " /tales/x/",
+        ] {
+            assert_eq!(says(bad), format!("redirects.0.to: {shape}"), "{bad:?}");
+        }
+        for bad in [
+            "https://",
+            "https://user:pw@elsewhere.example/",
+            "https://elsewhere.example/a b",
+            "https://elsewhere.example/\"><script>alert(1)</script>",
+            "https://elsewhere.example/\nx",
+        ] {
+            assert!(
+                says(bad).starts_with(&format!("redirects.0.to: {shape}; this one")),
+                "{bad:?}"
+            );
+        }
+        assert!(says("//evil.example/").contains("must not start with //"));
+        assert!(
+            says("/tales/x/\"><script>alert(1)</script>").contains("must not hold white space")
+        );
+        assert!(says("/tales/x/?a=1").contains("must not have a query"));
+        assert!(says("/tales/x/#a#b").contains("at most one #"));
+        assert!(says("/tales/../../etc/").contains("starts with a dot"));
+        assert!(says("/tales/x/#a\"b").contains("must not hold white space"));
+        for fine in [
+            "/",
+            "/tales/x/",
+            "/tales/x/#a-heading",
+            "/rss.xml",
+            "https://elsewhere.example",
+            "https://elsewhere.example/a?b=1#c",
+            "HTTPS://elsewhere.example/",
+        ] {
+            assert!(redirect_errors("/old", fine).is_empty(), "{fine:?}");
+        }
+    }
+
+    #[test]
+    fn a_redirect_s_page_is_a_folder_s_index_unless_its_address_has_an_extension() {
+        let file = |from: &str| {
+            Redirect {
+                from: from.into(),
+                to: "/".into(),
+            }
+            .file()
+        };
+        assert_eq!(file("/posts/welcome"), "posts/welcome/index.html");
+        assert_eq!(file("/posts/welcome/"), "posts/welcome/index.html");
+        assert_eq!(file("/old/feed.xml"), "old/feed.xml");
+        assert_eq!(file("/old.html"), "old.html");
+        assert_eq!(file("/posts/v1.2"), "posts/v1.2/index.html");
+        assert_eq!(file("/posts/a.b.toolong"), "posts/a.b.toolong/index.html");
+        assert_eq!(file("/about"), "about/index.html");
+        let r = read(
+            "title: t\nredirects:\n  - {from: /old/feed.xml, to: /rss.xml}\n  - {from: /old.HTML, to: /}\n  - {from: /old.htm, to: /}\n",
+        );
+        assert!(r.errors.is_empty());
+        assert_eq!(
+            r.warnings.iter().map(Issue::describe).collect::<Vec<_>>(),
+            [
+                "redirects.0.from: /old/feed.xml ends in .xml, so most hosts serve its page as that kind of file, and a browser shows it without following it; only an address ending in .html, or in no extension, works as a redirect"
+            ]
+        );
+    }
+
+    #[test]
+    fn two_redirects_from_one_address_and_more_than_a_thousand_are_errors() {
+        assert_eq!(
+            errors(
+                "title: t\nredirects:\n  - {from: /a, to: /x/}\n  - {from: /b, to: /x/}\n  - {from: /a/, to: /y/}\n"
+            ),
+            ["redirects.2.from: /a/ is already redirected by redirects.0"]
+        );
+        let many: String = (0..=REDIRECTS_LIMIT)
+            .map(|i| format!("  - {{from: /p{i}, to: /}}\n"))
+            .collect();
+        assert_eq!(
+            errors(&format!("title: t\nredirects:\n{many}")),
+            ["redirects: has 1001 entries; at most 1000 are allowed"]
+        );
+        let enough: String = (0..REDIRECTS_LIMIT)
+            .map(|i| format!("  - {{from: /p{i}, to: /}}\n"))
+            .collect();
+        assert!(errors(&format!("title: t\nredirects:\n{enough}")).is_empty());
+        assert_eq!(
+            errors("title: t\nredirects: /a\n"),
+            ["redirects: must be a list of redirects, each with `from` and `to`"]
+        );
+        assert_eq!(
+            errors("title: t\nredirects: [{from: /a}]\n"),
+            ["redirects.0.to: is required"]
+        );
+        assert_eq!(
+            errors("title: t\nredirects: [/a]\n"),
+            ["redirects.0: must be a redirect with `from` and `to`"]
+        );
+        let r = read("title: t\nredirects: [{from: /a, to: /, code: 301}]\n");
+        assert_eq!(
+            r.warnings.iter().map(Issue::describe).collect::<Vec<_>>(),
+            ["redirects.0.code: is not a setting Agent-Tale knows; it is ignored"]
+        );
     }
 
     #[test]
