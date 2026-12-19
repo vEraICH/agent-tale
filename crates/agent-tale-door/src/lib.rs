@@ -34,6 +34,7 @@ pub use read::{
     AuthorShown, AuthorSummary, Links, ListFilter, SearchHit, Suggestion, TaleRead, TaleRef,
     TaleSummary,
 };
+pub use write::{MAX_BODY, MAX_REASON};
 
 /// Why the door said no: a code a caller can test, and a sentence a person can read.
 #[derive(Debug, Clone, PartialEq, Eq)]
