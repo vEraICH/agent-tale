@@ -2,6 +2,8 @@
 
 A journal is a folder of markdown files. `agent-tale build` turns it into a website: plain files you can put on any static host. `agent-tale check` looks for problems without writing anything. `agent-tale dev` shows the journal in your browser while you write.
 
+An assistant reads and writes a journal through the door, `agent-tale-mcp`, by the same rules for everyone: see [door.md](door.md).
+
 ## What a journal folder holds
 
 ```
