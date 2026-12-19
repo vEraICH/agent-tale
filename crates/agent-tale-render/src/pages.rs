@@ -687,13 +687,13 @@ fn withdrawn_notice(r: &Revision, ctx: &Context) -> String {
 }
 
 /// `/tales/<slug>.md`: the tale's file as written; for a withdrawn tale, its frontmatter as
-/// written and the notice, not its text.
+/// written without its description, and the notice, not its text.
 fn markdown_copy(p: &Published, ctx: &Context) -> String {
     let Some(r) = p.withdrawn() else {
         return p.tale.raw.clone();
     };
-    let raw = p.tale.raw.as_str();
-    let frontmatter = &raw[..raw.len() - agent_tale_core::body_of(raw).len()];
+    // The description is a summary of the text that was withdrawn, so it goes too.
+    let frontmatter = agent_tale_core::frontmatter_without(&p.tale.raw, "description");
     let ending = if frontmatter.ends_with("\r\n") {
         "\r\n"
     } else {

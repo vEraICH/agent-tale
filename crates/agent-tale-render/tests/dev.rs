@@ -470,6 +470,35 @@ fn drafts_show_under_dev_and_not_in_a_build() {
 }
 
 #[test]
+fn dev_serves_a_redirect_s_page_like_any_other_file() {
+    let j = journal("redirect");
+    j.write(
+        "agent-tale.yaml",
+        &format!("{SETTINGS}redirects:\n  - {{from: /posts/a, to: /tales/a/}}\n  - {{from: /old.html, to: /tales/b/}}\n"),
+    );
+    let dev = start(&j);
+    let a = dev.address();
+    // dev's own move to the folder's address, then the redirect's page.
+    let folder = get(a, "/posts/a");
+    assert_eq!(folder.status, 301);
+    assert!(folder.head.contains("Location: /posts/a/"));
+    let page = get(a, "/posts/a/");
+    assert_eq!(page.status, 200);
+    assert!(page.head.contains("Content-Type: text/html; charset=utf-8"));
+    assert!(
+        page.body.contains(
+            "<meta http-equiv=\"refresh\" content=\"0; url=https://journal.example/tales/a/\">"
+        ),
+        "{}",
+        page.body
+    );
+    let old = get(a, "/old.html");
+    assert_eq!(old.status, 200);
+    assert!(old.body.contains("url=https://journal.example/tales/b/"));
+    dev.stop();
+}
+
+#[test]
 fn a_taken_port_is_said_not_swapped() {
     let j = journal("port");
     let first = start(&j);

@@ -172,6 +172,56 @@ fn a_good_journal_builds_into_its_own_site_folder() {
 }
 
 #[test]
+fn the_summary_counts_redirects_apart_from_pages() {
+    let j = journal("redirects");
+    let r = run(&["build", s(&j.0)]);
+    let pages = r
+        .stderr
+        .split("Built 2 tales into ")
+        .nth(1)
+        .and_then(|rest| rest.split(" pages (").next())
+        .unwrap_or_default()
+        .to_owned();
+    let files = r
+        .stderr
+        .split(" pages (")
+        .nth(1)
+        .and_then(|rest| rest.split(" files)").next())
+        .and_then(|n| n.parse::<usize>().ok())
+        .unwrap_or_default();
+    j.write(
+        "agent-tale.yaml",
+        &format!("{SETTINGS}redirects:\n  - {{from: /posts/a, to: /tales/a/}}\n  - {{from: /posts/b, to: /tales/b/}}\n"),
+    );
+    let r = run(&["build", s(&j.0)]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    let wanted = format!(
+        "Built 2 tales into {pages} pages and 2 redirects ({} files) in ",
+        files + 2
+    );
+    assert!(r.stderr.contains(&wanted), "{wanted}\n{}", r.stderr);
+    assert!(j.has("_site/posts/a/index.html"));
+    let checked = run(&["check", s(&j.0)]);
+    assert!(
+        checked.stderr.contains(&format!(
+            "Checked 2 tales, {pages} pages and 2 redirects: no warnings."
+        )),
+        "{}",
+        checked.stderr
+    );
+    j.write(
+        "agent-tale.yaml",
+        &format!("{SETTINGS}redirects:\n  - {{from: /posts/a, to: /tales/a/}}\n"),
+    );
+    let one = run(&["build", s(&j.0)]);
+    assert!(
+        one.stderr.contains(" pages and 1 redirect ("),
+        "{}",
+        one.stderr
+    );
+}
+
+#[test]
 fn check_reports_and_writes_nothing() {
     let j = journal("check");
     let r = run(&["check", s(&j.0)]);

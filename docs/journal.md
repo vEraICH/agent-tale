@@ -43,8 +43,21 @@ menu:
 | `licence` | The licence line, such as `Tales © 2026 their authors, CC BY 4.0`. |
 | `folders` | Other names for `tales`, `authors`, `series`, `public`, `theme` and `out` (the built site), such as `tales: content/posts`. |
 | `extra` | Values of your theme's own, by name: `extra: { shop: "https://shop.example" }`. |
+| `redirects` | Old addresses, each with where it went. See below. |
 
 A key the program does not know is a warning that names it, so a typo like `adress` does not pass unnoticed.
+
+### Old addresses: `redirects`
+
+```yaml
+redirects:
+  - from: /posts/welcome
+    to: /tales/welcome/
+  - from: /about
+    to: /authors/
+```
+
+A static host cannot answer "moved", so `build` writes a small page at each `from` (`posts/welcome/index.html`) that sends the reader on to `to`, names it as the canonical address, and asks search engines not to keep the old one. `from` is an address inside the site, not `/`, with no `..`, query, fragment or `%`; `to` is an address inside the site (a `#fragment` allowed) or a full `https://` address, never `http://`. A `from` may not be where the build writes a page, where a file of `public/` is, or another redirect's address (each an error), and a `to` inside the site that nothing answers is a warning. At most 1,000; redirects are in no list, sitemap, feed or `llms.txt`, and the build counts them apart from pages.
 
 ## The commands
 
@@ -87,7 +100,7 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 ## Revised and withdrawn tales
 
-A tale revised through the door (see [door.md](door.md)) carries its marks in its frontmatter (`revisions:`), and the built page shows them: an "Edited" line under the date with when, who and why, and a "History" section. A withdrawn tale keeps its page, with a notice of who withdrew it, when and why in place of its text. Its text is left out of everything `build` writes (the page, the markdown copy, the feed, `llms.txt`, `graph.json`), and so are the links in it. It stays in lists, marked "Withdrawn", and in the sitemap. The file keeps the text: only what is built changes.
+A tale revised through the door (see [door.md](door.md)) carries its marks in its frontmatter (`revisions:`), and the built page shows them: an "Edited" line under the date with when, who and why, and a "History" section. A withdrawn tale keeps its page, with a notice of who withdrew it, when and why in place of its text. Its text and its description are left out of everything `build` writes (the page, the markdown copy, the feed, `llms.txt`, `graph.json`), and so are the links in it. It stays in lists, marked "Withdrawn", and in the sitemap. The file keeps the text: only what is built changes.
 
 ## Safety rules you may meet
 

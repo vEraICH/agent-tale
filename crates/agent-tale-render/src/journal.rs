@@ -27,6 +27,7 @@ use agent_tale_core::{SETTINGS_FILE, Settings, find_files_inside, parse_settings
 pub use agent_tale_core::journal::{Failure, Problem, Report};
 
 use crate::pages::{Journal, OutputFile, build_pages};
+use crate::redirect::redirect_page;
 use crate::site::{Link, LinkGroup, Site};
 use crate::theme::Theme;
 
@@ -56,8 +57,10 @@ pub struct Summary {
     pub warnings: Vec<Problem>,
     /// Tales built: published ones, each with its page.
     pub tales: usize,
-    /// Pages: the `.html` files.
+    /// Pages: the `.html` files, redirects' pages not included.
     pub pages: usize,
+    /// Redirects: the small pages written at old addresses (`redirects:` in the settings).
+    pub redirects: usize,
     /// Every file the site holds, the journal's own `public/` files included.
     pub files: usize,
     /// Where the site is (or would be) written.
@@ -94,6 +97,7 @@ pub fn site(dir: &Path, options: &Options) -> Result<SiteFiles, Failure> {
             .into_iter()
             .map(|(path, bytes)| OutputFile { path, bytes }),
     );
+    files.extend(prepared.redirects);
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(SiteFiles { files, summary })
 }
@@ -127,6 +131,8 @@ struct Prepared {
     files: Vec<OutputFile>,
     /// The journal's `public/` files: their path in the site, and their bytes.
     public: Vec<(String, Vec<u8>)>,
+    /// The redirects' pages.
+    redirects: Vec<OutputFile>,
     out: PathBuf,
     tales: usize,
 }
@@ -137,10 +143,17 @@ impl Prepared {
         paths.extend(self.public.iter().map(|(p, _)| p.as_str()));
         paths.sort_unstable();
         paths.dedup();
+        let redirects: Vec<&str> = self.redirects.iter().map(|f| f.path.as_str()).collect();
+        let pages = paths
+            .iter()
+            .filter(|p| p.ends_with(".html") && !redirects.contains(p))
+            .count();
+        paths.extend(redirects);
         Summary {
             warnings: self.warnings.clone(),
             tales: self.tales,
-            pages: paths.iter().filter(|p| p.ends_with(".html")).count(),
+            pages,
+            redirects: self.redirects.len(),
             files: paths.len() + 1,
             out: self.out.clone(),
         }
@@ -284,6 +297,8 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         }
     }
 
+    let redirects = redirect_pages(settings, &site, &files, &public, &mut report);
+
     if options.strict {
         let warnings = std::mem::take(&mut report.warnings);
         report.errors.extend(warnings);
@@ -299,9 +314,120 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         warnings: report.warnings,
         files,
         public,
+        redirects,
         out,
         tales: tales_built,
     })
+}
+
+/// Each redirect's page (D30), after the checks only the build can make: a redirect never
+/// replaces a page the build writes, a journal's own file, or another redirect's page (an error
+/// naming both); and one that goes to an address inside the site that nothing answers is a
+/// warning.
+fn redirect_pages(
+    settings: &Settings,
+    site: &Site,
+    files: &[OutputFile],
+    public: &[(String, Vec<u8>)],
+    report: &mut Report,
+) -> Vec<OutputFile> {
+    // `a` is `b`, or one is inside the other as a folder.
+    let overlaps = |a: &str, b: &str| {
+        a == b
+            || a.strip_prefix(b).is_some_and(|rest| rest.starts_with('/'))
+            || b.strip_prefix(a).is_some_and(|rest| rest.starts_with('/'))
+    };
+    let address = |path: &str| match path {
+        "index.html" => "/".to_owned(),
+        _ => path
+            .strip_suffix("/index.html")
+            .map_or_else(|| format!("/{path}"), |folder| format!("/{folder}/")),
+    };
+    let problem = |i: usize, key: &str, message: String| {
+        Problem::at(SETTINGS_FILE, format!("redirects.{i}.{key}: {message}"))
+    };
+    let mut pages: Vec<OutputFile> = Vec::new();
+    for (i, redirect) in settings.redirects.iter().enumerate() {
+        let path = redirect.file();
+        let from = &redirect.from;
+        // One problem for each: the first of a page, a journal's file, another redirect.
+        let mut clear = true;
+        if let Some(page) = files.iter().find(|f| overlaps(&path, &f.path)) {
+            report.errors.push(problem(
+                i,
+                "from",
+                format!(
+                    "{from} collides with {}, which the build writes; a redirect never replaces real content",
+                    address(&page.path)
+                ),
+            ));
+            clear = false;
+        } else if let Some((own, _)) = public.iter().find(|(p, _)| overlaps(&path, p)) {
+            report.errors.push(problem(
+                i,
+                "from",
+                format!(
+                    "{from} collides with {}/{own}, the journal's own file; a redirect never replaces real content",
+                    settings.folders.public
+                ),
+            ));
+            clear = false;
+        } else if let Some(j) = settings.redirects[..i]
+            .iter()
+            .position(|r| overlaps(&path, &r.file()))
+        {
+            report.errors.push(problem(
+                i,
+                "from",
+                format!(
+                    "{from} collides with redirects.{j} ({}): one's page would be written at or inside the other's",
+                    settings.redirects[j].from
+                ),
+            ));
+            clear = false;
+        }
+        if clear {
+            pages.push(OutputFile {
+                path,
+                bytes: redirect_page(&redirect.to, site).into_bytes(),
+            });
+        }
+    }
+
+    // A redirect to nowhere.
+    for (i, redirect) in settings.redirects.iter().enumerate() {
+        let Some(target) = redirect.to.strip_prefix('/') else {
+            continue;
+        };
+        let target = target.split('#').next().unwrap_or_default();
+        let candidates = if target.is_empty() || target.ends_with('/') {
+            vec![format!("{target}index.html")]
+        } else {
+            vec![target.to_owned(), format!("{target}/index.html")]
+        };
+        let answered = candidates
+            .iter()
+            .any(|c| files.iter().any(|f| f.path == *c) || public.iter().any(|(p, _)| p == c));
+        if answered {
+            continue;
+        }
+        let another = settings
+            .redirects
+            .iter()
+            .position(|r| candidates.contains(&r.file()));
+        let message = match another {
+            Some(j) => format!(
+                "{} is itself redirected by redirects.{j}; send it to where that one goes",
+                redirect.to
+            ),
+            None => format!(
+                "{} is not a page or file of the built site (a redirect to nowhere)",
+                redirect.to
+            ),
+        };
+        report.warnings.push(problem(i, "to", message));
+    }
+    pages
 }
 
 /// The site's settings, as the pages read them.

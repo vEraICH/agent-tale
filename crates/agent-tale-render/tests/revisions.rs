@@ -9,6 +9,8 @@ use agent_tale_render::{Journal, Link, Site, Theme, build_pages};
 
 /// A word that is only in the withdrawn tale's text.
 const MARKER: &str = "zanzibarquill";
+/// A word that is only in the withdrawn tale's description.
+const DESCRIPTION_MARKER: &str = "marrowfinch";
 
 fn theme() -> Theme {
     Theme::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/theme"))
@@ -55,7 +57,9 @@ fn tales() -> Vec<Tale> {
     vec![
         tale(
             "gone",
-            "title: Gone\ndate: 2026-12-01\nauthor: tim\ndescription: Gone description.\ntags: [graph]\nrevisions:\n  - date: 2026-12-20T09:00:00Z\n    by: vashira\n    kind: withdraw\n    reason: No longer true.",
+            &format!(
+                "title: Gone\ndate: 2026-12-01\nauthor: tim\ndescription: Gone {DESCRIPTION_MARKER} words.\ntags: [graph]\nrevisions:\n  - date: 2026-12-20T09:00:00Z\n    by: vashira\n    kind: withdraw\n    reason: No longer true."
+            ),
             &format!(
                 "## One\n\nThe {MARKER} lives here, linking [[kept]] and [[nowhere]].\n\n## Two\n\nMore.\n\n## Three\n\nEnd.\n"
             ),
@@ -188,7 +192,17 @@ fn a_withdrawn_tale_s_page_has_the_notice_data_and_none_of_its_text() {
 fn the_markdown_copy_is_the_frontmatter_and_the_notice() {
     let files = build();
     let md = page(&files, "tales/gone.md");
-    assert!(md.starts_with("---\ntitle: Gone\n"), "{md}");
+    // The frontmatter as written, without its description: a summary of the withdrawn text.
+    assert!(
+        md.starts_with(
+            "---\ntitle: Gone\ndate: 2026-12-01\nauthor: tim\ntags: [graph]\nrevisions:\n"
+        ),
+        "{md}"
+    );
+    assert!(
+        !md.contains("description") && !md.contains(DESCRIPTION_MARKER),
+        "{md}"
+    );
     assert!(md.ends_with("reason: No longer true.\n---\nThis tale was withdrawn on 2026-12-20 by Vashira: No longer true.\n"), "{md}");
     assert!(!md.contains(MARKER));
     // Any other tale's copy is its file as written.
@@ -209,7 +223,7 @@ fn the_feed_keeps_the_item_with_the_notice_for_its_description_and_content() {
     assert!(item.contains("<title>Gone</title>"), "{item}");
     assert!(item.contains("<description>This tale was withdrawn on 2026-12-20 by Vashira: No longer true.</description>"), "{item}");
     assert!(item.contains("<content:encoded>&lt;p&gt;This tale was withdrawn on 2026-12-20 by Vashira: No longer true.&lt;/p&gt;</content:encoded>"), "{item}");
-    assert!(!item.contains("Gone description."));
+    assert!(!item.contains(DESCRIPTION_MARKER));
     assert!(!feed.contains(MARKER));
 }
 
@@ -316,10 +330,10 @@ fn no_built_file_holds_the_withdrawn_text() {
         .map(|(p, _)| p)
         .collect();
     assert!(holding.is_empty(), "{holding:?}");
-    // Nor its description, but in its markdown copy's frontmatter, kept as written.
+    // Nor its description, its markdown copy included.
     let described: Vec<&String> = files
         .iter()
-        .filter(|(p, t)| *p != "tales/gone.md" && t.contains("Gone description."))
+        .filter(|(_, t)| t.contains(DESCRIPTION_MARKER))
         .map(|(p, _)| p)
         .collect();
     assert!(described.is_empty(), "{described:?}");

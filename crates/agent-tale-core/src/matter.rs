@@ -71,6 +71,93 @@ pub(crate) fn split(raw: &str) -> Split<'_> {
     Split { data, content }
 }
 
+/// A tale's frontmatter as written (everything before its body, fences included), without one
+/// top-level key: the key's line and the lines that continue its value go, and every other line
+/// stays as it is. The result is checked by reading it again: it must hold every other key with
+/// the same value, and the same body after it. When it does not (a frontmatter written in a
+/// shape the lines cannot be cut from, such as `{title: A, description: B}`), the frontmatter is
+/// written again from its values, without that key; and if even that cannot be read back, there
+/// is no frontmatter at all. Either way the key's value is not in the result.
+pub fn frontmatter_without(raw: &str, key: &str) -> String {
+    let split = split(raw);
+    let before = &raw[..raw.len() - split.content.len()];
+    let Ok(YamlOwned::Mapping(mut expected)) = split.data else {
+        return before.to_owned();
+    };
+    let removed = YamlOwned::Value(ScalarOwned::String(key.to_owned()));
+    if expected.remove(&removed).is_none() {
+        return before.to_owned();
+    }
+    let reads_as_expected = |front: &str| {
+        let again = format!("{front}{}", split.content);
+        let read = self::split(&again);
+        read.content == split.content
+            && matches!(&read.data, Ok(YamlOwned::Mapping(m)) if *m == expected)
+    };
+
+    let cut = cut_key(before, key);
+    if reads_as_expected(&cut) {
+        return cut;
+    }
+    let ending = if before.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut written = String::new();
+    let mapping = YamlOwned::Mapping(expected.clone());
+    let emitted = saphyr::YamlEmitter::new(&mut written)
+        .dump(&saphyr::Yaml::from(&mapping))
+        .is_ok();
+    let written = format!("{}{ending}---{ending}", written.replace('\n', ending));
+    if emitted && reads_as_expected(&written) {
+        return written;
+    }
+    String::new()
+}
+
+/// `before` without the top-level line that starts `key:` and the indented lines after it.
+/// Blank lines inside its value go with it; blank lines after it stay.
+fn cut_key(before: &str, key: &str) -> String {
+    let starts_key = |line: &str| {
+        [key.to_owned(), format!("\"{key}\""), format!("'{key}'")]
+            .iter()
+            .any(|k| {
+                line.strip_prefix(k.as_str())
+                    .and_then(|rest| rest.trim_start_matches([' ', '\t']).strip_prefix(':'))
+                    .is_some_and(|rest| {
+                        rest.is_empty() || rest.starts_with([' ', '\t', '\r', '\n'])
+                    })
+            })
+    };
+    let lines: Vec<&str> = before.split_inclusive('\n').collect();
+    let mut out = String::with_capacity(before.len());
+    let mut i = 0;
+    while i < lines.len() {
+        if i == 0 || !starts_key(lines[i]) {
+            out.push_str(lines[i]);
+            i += 1;
+            continue;
+        }
+        i += 1;
+        let mut end = i;
+        let mut j = i;
+        while j < lines.len() {
+            let line = lines[j];
+            if line.trim().is_empty() {
+                j += 1;
+            } else if line.starts_with([' ', '\t']) {
+                j += 1;
+                end = j;
+            } else {
+                break;
+            }
+        }
+        i = end;
+    }
+    out
+}
+
 fn empty_mapping() -> YamlOwned {
     YamlOwned::Mapping(saphyr::MappingOwned::new())
 }
@@ -127,6 +214,47 @@ mod tests {
             .as_mapping_get("title")?
             .as_str()
             .map(str::to_owned)
+    }
+
+    #[test]
+    fn a_key_is_cut_from_the_frontmatter_and_every_other_line_stays() {
+        let cut = |raw: &str| frontmatter_without(raw, "description");
+        assert_eq!(
+            cut("---\ntitle: A\ndescription: Gone.\ntags: [x]\n---\nBody\n"),
+            "---\ntitle: A\ntags: [x]\n---\n"
+        );
+        // A value on many lines, with a blank line inside it, goes whole; the blank after stays.
+        assert_eq!(
+            cut(
+                "---\ntitle: A\ndescription: |\n  one\n\n  two\n\n# kept\ndate: 2026-12-19\n---\nB\n"
+            ),
+            "---\ntitle: A\n\n# kept\ndate: 2026-12-19\n---\n"
+        );
+        assert_eq!(
+            cut("---\r\ntitle: A\r\n\"description\" : >-\r\n  folded\r\n  text\r\n---\r\nB"),
+            "---\r\ntitle: A\r\n---\r\n"
+        );
+        // A key that only starts with the name, and a nested one, are not it.
+        let kept = "---\ntitle: A\ndescriptions: x\nmeta:\n  description: y\n---\n";
+        assert_eq!(cut(kept), kept);
+        assert_eq!(cut("---\ntitle: A\n---\nB"), "---\ntitle: A\n---\n");
+        assert_eq!(cut("No frontmatter."), "");
+    }
+
+    #[test]
+    fn a_frontmatter_the_lines_cannot_be_cut_from_is_written_again_without_the_key() {
+        let raw = "---\n{title: A, description: Gone words, tags: [x]}\n---\nBody\n";
+        let cut = frontmatter_without(raw, "description");
+        assert!(!cut.contains("Gone"), "{cut}");
+        let again = format!("{cut}Body\n");
+        let data = split(&again).data.unwrap_or_else(|e| unreachable!("{e}"));
+        assert_eq!(
+            data.as_mapping_get("title").and_then(YamlOwned::as_str),
+            Some("A")
+        );
+        assert!(data.as_mapping_get("tags").is_some());
+        assert!(data.as_mapping_get("description").is_none());
+        assert_eq!(split(&again).content, "Body\n");
     }
 
     #[test]

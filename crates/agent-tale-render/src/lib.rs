@@ -41,6 +41,7 @@ mod id;
 pub mod journal;
 mod pages;
 mod readout;
+mod redirect;
 mod site;
 mod theme;
 
@@ -53,6 +54,7 @@ pub use pages::{
     series_href, tale_href, topic_href,
 };
 pub use readout::Readout;
+pub use redirect::{SECURITY_POLICY, redirect_href, redirect_page};
 pub use site::{Link, LinkGroup, Site};
 pub use theme::{Error, Theme, format_date, generated_path};
 

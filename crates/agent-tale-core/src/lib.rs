@@ -45,6 +45,7 @@ pub use frontmatter::{
 };
 pub use graph::{BuildError, ErrorKind, Graph, GraphEdge, GraphNode, LinkType, build_graph};
 pub use id::{heading_id, slug_from_title};
+pub use matter::frontmatter_without;
 pub use reading_time::{ReadingTime, WORDS_PER_MINUTE, calculate_reading_time};
 pub use secrets::{Secret, find_secrets};
 pub use series::{Series, SeriesPart, SeriesSet, SeriesTie};
@@ -52,7 +53,8 @@ pub use series_file::{
     SeriesFile, SeriesFileProblem, SeriesFiles, parse_series_file, read_series_files,
 };
 pub use settings::{
-    Folders, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink, SettingsRead, parse_settings,
+    Folders, REDIRECTS_LIMIT, Redirect, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink,
+    SettingsRead, parse_settings,
 };
 pub use tale::{
     Body, Tale, body_of, find_tales, parse_options, parse_tale, read_body, read_tales,
