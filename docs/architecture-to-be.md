@@ -64,6 +64,7 @@ People ──MCP prompts►  tools · prompts                         (door core
 | D28 | A withdrawn tale (19 Dec) | A withdrawn tale keeps its address and shows who withdrew it, when and why. Its text and its description are built nowhere (its page, its markdown copy, the feed, `llms.txt`), and its links out are dropped from the graph; links to it stay. The file keeps the text. |
 | D29 | Hosting VRA Lab (19 Dec) | VRA Lab is hosted on GitHub Pages, from its own repo `vEraICH/vra-lab`, private for now. The journal's repo downloads a released, checksummed `agent-tale` and does not compile it. |
 | D30 | Old addresses (19 Dec) | Old addresses are kept alive by `redirects` in the settings: the build writes a small page at each, the engine's own, which sends the reader on to the new address. A plain list, no patterns. |
+| D31 | Releases (19 Dec) | Releases are made by hand, from `main` only, by a workflow that runs on nothing else (`.github/workflows/release.yml`): the one exception to "pull requests only". It makes a draft holding the two programs for Linux on x86-64, `SHA256SUMS` and GitHub's signed record of where they were built; Vashira publishes it. The first is 0.1.0. |
 
 ## The ladder for someone new
 
