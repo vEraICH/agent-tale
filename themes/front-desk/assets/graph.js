@@ -275,7 +275,7 @@
     if (who && typeof who.name === 'string') {
       parts.push(typeof who.kind === 'string' ? who.name + ', ' + who.kind : who.name);
     }
-    parts.push((Number(node.minutes) || 0) + ' min read');
+    parts.push(node.withdrawn === true ? 'Withdrawn' : (Number(node.minutes) || 0) + ' min read');
     return parts.join(' · ');
   }
 

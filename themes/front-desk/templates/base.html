@@ -16,6 +16,7 @@
 {% endif %}<meta property="og:url" content="{{ share.url }}">
 <meta property="og:site_name" content="{{ share.site_name }}">
 {% if share.published_time %}<meta property="article:published_time" content="{{ share.published_time }}">
+{% endif %}{% if share.modified_time %}<meta property="article:modified_time" content="{{ share.modified_time }}">
 {% endif %}{% if share.author %}<meta property="article:author" content="{{ share.author }}">
 {% endif %}{% if share.image %}<meta property="og:image" content="{{ share.image }}">
 {% if share.image_alt %}<meta property="og:image:alt" content="{{ share.image_alt }}">

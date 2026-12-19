@@ -7,23 +7,25 @@
 <div class="tmain">
 <header class="thead">
 {% set topics = tale.tags[:3] %}{% if topics %}<nav class="topics" aria-label="Topics">{% for topic in topics %}<a href="{{ topic.href }}">{{ topic.label }}</a>{% if not loop.last %}<span class="sep" aria-hidden="true">·</span>{% endif %}{% endfor %}</nav>
-{% endif %}<h1 class="th1">{{ tale.title }}{% if tale.draft %} <span class="sp sp-h1">Draft</span>{% endif %}</h1>
+{% endif %}<h1 class="th1">{{ tale.title }}{% if tale.draft %} <span class="sp sp-h1">Draft</span>{% endif %}{% if tale.withdrawn %} <span class="sp sp-h1">Withdrawn</span>{% endif %}</h1>
 {% if tale.description %}<p class="tdesc">{{ tale.description }}</p>
 {% endif %}<div class="tmeta-block">
-<p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · {% if tale.author.href %}<a class="tale-link" href="#author"><span class="who tt">{{ tale.author.name }}</span></a>{% else %}<span class="who">{{ tale.author.name }}</span>{% endif %}{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %} · {{ tale.minutes }} min read</p>
-{% if tale.series %}<p class="tseries">Series: <a href="{{ tale.series.href }}">{{ tale.series.name }}</a> · part {{ tale.series.part }} of {{ tale.series.count }}</p>
+<p class="tmeta"><time datetime="{{ tale.date | date("iso") }}">{{ tale.date | date("day") }}</time>{% if tale.author %} · {% if tale.author.href %}<a class="tale-link" href="#author"><span class="who tt">{{ tale.author.name }}</span></a>{% else %}<span class="who">{{ tale.author.name }}</span>{% endif %}{% if tale.author.kind %}, {{ tale.author.kind }}{% endif %}{% endif %}{% if not tale.withdrawn %} · {{ tale.minutes }} min read{% endif %}</p>
+{% set last = tale.latest_revision %}{% if last and not tale.withdrawn %}<p class="tedit">{% if last.kind == "replace" %}Replaced{% else %}Edited{% endif %} <time datetime="{{ last.date | date("iso") }}">{{ last.date | date("day") }}</time> by {% if last.by.href %}<a class="tedit-who" href="{{ last.by.href }}">{{ last.by.name }}</a>{% else %}<span class="tedit-who">{{ last.by.name }}</span>{% endif %}: {{ last.reason }} · <a class="tedit-history" href="#history">History</a></p>
+{% endif %}{% if tale.series %}<p class="tseries">Series: <a href="{{ tale.series.href }}">{{ tale.series.name }}</a> · part {{ tale.series.part }} of {{ tale.series.count }}</p>
 {% endif %}</div>
 </header>
 {% if tale.cover %}<img class="cover" src="{{ tale.cover }}" alt="" loading="lazy" decoding="async">
-{% endif %}<div class="prose">
+{% endif %}{% if tale.withdrawn %}{% set w = tale.withdrawn %}<p class="twithdrawn">This tale was withdrawn on <time datetime="{{ w.date | date("iso") }}">{{ w.date | date("day") }}</time> by {% if w.by.href %}<a href="{{ w.by.href }}">{{ w.by.name }}</a>{% else %}{{ w.by.name }}{% endif %}: {{ w.reason }}</p>
+{% else %}<div class="prose">
 {{ tale.body }}
 </div>
-<div class="tfoot">
+{% endif %}<div class="tfoot">
 {% if tale.tags %}<ul class="tags" aria-label="Tags">{% for tag in tale.tags %}<li><a class="pill" href="{{ tag.href }}">{{ tag.label }}</a></li>{% endfor %}</ul>
 {% endif %}<a class="as-markdown tale-link" href="{{ tale.markdown }}">Read this tale as markdown<span class="arrow" aria-hidden="true">→</span></a>
 </div>
-{% if tale.author.href %}{% include "author-row.html" %}{% endif %}{% include "series-nav.html" %}</div>
-{% if toc or tale.neighbours %}<aside class="trail">
+{% if tale.author.href %}{% include "author-row.html" %}{% endif %}{% include "series-nav.html" %}{% if tale.revisions %}{% include "history.html" %}{% endif %}</div>
+{% if toc or tale.neighbours or tale.linked_from %}<aside class="trail">
 {% if toc %}<nav class="toc" aria-labelledby="toc-title">
 <h2 id="toc-title" class="label">In this tale</h2>
 <ol>{% for item in toc %}<li><a href="#{{ item.id }}"><span class="ixn" aria-hidden="true">{% if loop.index < 10 %}0{% endif %}{{ loop.index }}</span>{{ item.text }}</a></li>{% endfor %}</ol>

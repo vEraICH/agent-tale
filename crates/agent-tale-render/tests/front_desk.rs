@@ -1302,3 +1302,213 @@ fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
     assert!(!built.contains_key("tales/in-progress/index.html"));
     assert!(built.values().all(|page| !page.contains(">Draft</span>")));
 }
+
+// ─── Revisions and withdrawal (rust-05c) ───
+
+/// A word only in the withdrawn tale's text.
+const WITHDRAWN_MARKER: &str = "quillzanzibar";
+
+fn revised_journal() -> BTreeMap<String, Vec<u8>> {
+    let long = format!(
+        "{}.",
+        "A long reason, written for the reader "
+            .repeat(8)
+            .trim_end()
+            .chars()
+            .take(299)
+            .collect::<String>()
+    );
+    assert_eq!(long.chars().count(), 300);
+    let tales = [
+        tale(
+            "corrected",
+            "title: Corrected\ndate: 2026-12-01\nauthor: tim\ndescription: A corrected tale.\nupdated: 2026-12-20T09:00:00Z\nrevisions:\n  - date: 2026-12-20T09:00:00Z\n    by: vashira\n    kind: correct\n    reason: Removed a link to a tale that <b>does not</b> exist",
+            "The corrected text.\n",
+        ),
+        tale(
+            "replaced",
+            &format!(
+                "title: Replaced\ndate: 2026-12-02\nauthor: tim\nrevisions:\n  - date: 2026-12-19T09:00:00Z\n    by: tim\n    kind: correct\n    reason: A typo.\n  - date: 2026-12-21T09:00:00Z\n    by: stranger\n    kind: replace\n    reason: \"{long}\""
+            ),
+            "The new text.\n",
+        ),
+        tale(
+            "gone",
+            "title: Gone Tale\ndate: 2026-12-03\nauthor: tim\ndescription: The gone description.\nrevisions:\n  - date: 2026-12-20T10:00:00Z\n    by: vashira\n    kind: withdraw\n    reason: No longer true.",
+            &format!(
+                "## One\n\n{WITHDRAWN_MARKER} links [[corrected]].\n\n## Two\n\nMore {WITHDRAWN_MARKER}.\n\n## Three\n\nEnd.\n"
+            ),
+        ),
+        tale(
+            "pointer",
+            "title: Pointer\ndate: 2026-12-04\nauthor: merlin",
+            "See [[gone]] and [[corrected]].\n",
+        ),
+    ];
+    build(&tales, &site(None))
+}
+
+fn text_of(files: &BTreeMap<String, Vec<u8>>, path: &str) -> String {
+    String::from_utf8_lossy(files.get(path).unwrap_or_else(|| panic!("no {path}"))).into_owned()
+}
+
+fn between<'a>(html: &'a str, start: &str, end: &str) -> &'a str {
+    let at = html.find(start).unwrap_or_else(|| panic!("no {start:?}"));
+    let rest = &html[at..];
+    &rest[..rest.find(end).map_or(rest.len(), |e| e + end.len())]
+}
+
+#[test]
+fn the_edited_line_says_how_when_who_and_why_and_links_the_history() {
+    let files = revised_journal();
+    let corrected = text_of(&files, "tales/corrected/index.html");
+    assert_eq!(
+        between(&corrected, "<p class=\"tedit\">", "</p>"),
+        "<p class=\"tedit\">Edited <time datetime=\"2026-12-20T09:00:00.000Z\">20 Dec 2026</time> by <a class=\"tedit-who\" href=\"/authors/vashira/\">Vashira Ravipanich</a>: Removed a link to a tale that &lt;b&gt;does not&lt;/b&gt; exist · <a class=\"tedit-history\" href=\"#history\">History</a></p>"
+    );
+    assert!(corrected.contains(
+        "<meta property=\"article:modified_time\" content=\"2026-12-20T09:00:00.000Z\">"
+    ));
+    // A replacement by someone with no file: the verb follows the kind, the name is plain text.
+    let replaced = text_of(&files, "tales/replaced/index.html");
+    let line = between(&replaced, "<p class=\"tedit\">", "</p>");
+    assert!(line.starts_with("<p class=\"tedit\">Replaced <time datetime=\"2026-12-21T09:00:00.000Z\">21 Dec 2026</time> by <span class=\"tedit-who\">stranger</span>: A long reason"), "{line}");
+    // No edited line on a tale never revised, nor on a withdrawn one.
+    assert!(!text_of(&files, "tales/pointer/index.html").contains("class=\"tedit\""));
+    assert!(!text_of(&files, "tales/gone/index.html").contains("class=\"tedit\""));
+}
+
+#[test]
+fn the_history_starts_with_the_writing_and_lists_each_revision_oldest_first() {
+    let files = revised_journal();
+    let replaced = text_of(&files, "tales/replaced/index.html");
+    let history = between(&replaced, "<section class=\"thistory\"", "</section>");
+    let items: Vec<String> = history
+        .split("<li>")
+        .skip(1)
+        .map(|li| {
+            let li = &li[..li.find("</li>").unwrap_or(li.len())];
+            let mut text = String::new();
+            let mut tag = false;
+            for c in li.chars() {
+                match c {
+                    '<' => tag = true,
+                    '>' => tag = false,
+                    c if !tag => text.push(c),
+                    _ => {}
+                }
+            }
+            text.chars().take(60).collect()
+        })
+        .collect();
+    assert_eq!(
+        items,
+        [
+            "Written 2 Dec 2026 by Tim",
+            "Edited 19 Dec 2026 by Tim: A typo.",
+            "Replaced 21 Dec 2026 by stranger: A long reason, written for",
+        ]
+    );
+    // Before Keep reading, and only on a revised tale.
+    assert!(
+        replaced.find("class=\"thistory\"")
+            < replaced.find("class=\"shell keep\"").or(Some(usize::MAX))
+    );
+    assert!(!text_of(&files, "tales/pointer/index.html").contains("thistory"));
+}
+
+#[test]
+fn a_withdrawn_tale_shows_the_notice_and_none_of_its_text() {
+    let files = revised_journal();
+    let page = text_of(&files, "tales/gone/index.html");
+    assert!(page.contains("<p class=\"twithdrawn\">This tale was withdrawn on <time datetime=\"2026-12-20T10:00:00.000Z\">20 Dec 2026</time> by <a href=\"/authors/vashira/\">Vashira Ravipanich</a>: No longer true.</p>"), "{page}");
+    assert!(
+        page.contains("<h1 class=\"th1\">Gone Tale <span class=\"sp sp-h1\">Withdrawn</span></h1>")
+    );
+    let meta = between(&page, "<p class=\"tmeta\">", "</p>");
+    assert!(
+        meta.contains(">Tim</span></a>, agent</p>") && !meta.contains("min read"),
+        "{meta}"
+    );
+    for absent in [
+        WITHDRAWN_MARKER,
+        "The gone description.",
+        "class=\"prose\"",
+        "In this tale",
+        "This tale's neighbours",
+        "Links to",
+        "class=\"index-bar\"",
+    ] {
+        assert!(!page.contains(absent), "{absent:?} on the withdrawn page");
+    }
+    // Linked from stays; the author row stays; the history shows the withdrawal.
+    assert!(page.contains("Linked from") && page.contains("/tales/pointer/"));
+    assert!(page.contains("id=\"author\""));
+    assert!(
+        page.contains(
+            "Withdrawn <time datetime=\"2026-12-20T10:00:00.000Z\">20 Dec 2026</time> by"
+        )
+    );
+    // In rows: the tag, no reading time, no description.
+    let list = text_of(&files, "tales/index.html");
+    let row = between(
+        &list,
+        "<a class=\"lrow tale-link\" href=\"/tales/gone/\">",
+        "</a>",
+    );
+    assert!(
+        row.contains("<span class=\"sp\">Withdrawn</span>")
+            && !row.contains("min read")
+            && !row.contains("class=\"ld\""),
+        "{row}"
+    );
+    let home = text_of(&files, "index.html");
+    let recent = between(&home, "href=\"/tales/gone/\">", "</a>");
+    assert!(
+        recent.contains("<span class=\"sp\">Withdrawn</span>") && !recent.contains("min read"),
+        "{recent}"
+    );
+}
+
+#[test]
+fn no_file_of_the_built_site_holds_the_withdrawn_text() {
+    let files = revised_journal();
+    let holding: Vec<&String> = files
+        .iter()
+        .filter(|(_, bytes)| String::from_utf8_lossy(bytes).contains(WITHDRAWN_MARKER))
+        .map(|(p, _)| p)
+        .collect();
+    assert!(files.len() > 30, "{}", files.len());
+    assert!(holding.is_empty(), "{holding:?}");
+}
+
+#[test]
+fn the_revision_markup_keeps_the_security_rules_and_has_no_fixed_width() {
+    let files = revised_journal();
+    for (path, html) in pages(&files) {
+        assert!(html.contains(CSP), "{path}: no CSP");
+        for script in html.match_indices("<script").map(|(at, _)| &html[at..]) {
+            let tag = &script[..script.find('>').unwrap_or(script.len())];
+            assert!(tag.contains(" src=\"/assets/"), "{path}: inline script");
+        }
+        assert!(
+            !html.contains("<style") && !html.contains(" style="),
+            "{path}: inline style"
+        );
+    }
+    // The new rules wrap a long reason and give nothing a fixed width.
+    let css = String::from_utf8_lossy(&files["assets/style.css"]).into_owned();
+    for class in [".tedit {", ".twithdrawn {", ".thistory li {"] {
+        let rule = between(&css, class, "}");
+        assert!(rule.contains("overflow-wrap: anywhere"), "{rule}");
+        assert!(!rule.contains("width"), "{rule}");
+    }
+    for class in [".tedit", ".thistory", ".twithdrawn"] {
+        for rule in css
+            .match_indices(class)
+            .map(|(at, _)| between(&css[at..], class, "}"))
+        {
+            assert!(!rule.contains("width:"), "{rule}");
+        }
+    }
+}
