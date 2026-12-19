@@ -1,0 +1,33 @@
+[package]
+name = "agent-tale-mcp"
+version = "0.1.0"
+description = "The door over MCP: a writer's assistant starts it and talks to it through a pipe. It opens no port."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "agent-tale-mcp"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-tale-core = { path = "../agent-tale-core" }
+agent-tale-door = { path = "../agent-tale-door" }
+# The only crate with these (D25, rust-05b). The server and its macros; the line transport comes
+# with `server` (`transport-async-rw`). Not `transport-io`, which would turn on tokio's networking:
+# the program hands rmcp tokio's standard input and output itself. `schemars` comes through rmcp
+# (`rmcp::schemars`), so it is not named here.
+rmcp = { version = "3.13", default-features = false, features = ["server", "macros"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+# One thread, and standard input and output. No networking.
+tokio = { version = "1.54", default-features = false, features = ["rt", "io-std"] }
+
+[dev-dependencies]
+# To prove that `agent-tale check` passes on a journal after a session. Already in the workspace.
+agent-tale-render = { path = "../agent-tale-render" }

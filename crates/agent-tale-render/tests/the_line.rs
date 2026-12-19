@@ -1,5 +1,5 @@
-//! The line between engine and journal (decision D12): nothing under `crates/`, the program
-//! (`crates/agent-tale`) included, may carry a journal's name, words or pictures, or name its theme. Only the files listed in `EXCEPTIONS`
+//! The line between engine and journal (decision D12): nothing under `crates/`, the programs
+//! (`crates/agent-tale`, `crates/agent-tale-mcp`) and the door included, may carry a journal's name, words or pictures, or name its theme. Only the files listed in `EXCEPTIONS`
 //! may, each with its reason.
 
 use std::fs;
@@ -59,6 +59,15 @@ fn no_journal_or_theme_word_is_in_the_engine() {
     let mut all = Vec::new();
     files(&root.join("crates"), &mut all);
     assert!(all.len() > 20, "found only {} files", all.len());
+    // Every crate is scanned, the door and its program included.
+    for file in [
+        "crates/agent-tale-door/src/lib.rs",
+        "crates/agent-tale-mcp/src/main.rs",
+        "crates/agent-tale-mcp/src/prompts.rs",
+        "crates/agent-tale-mcp/src/server.rs",
+    ] {
+        assert!(all.contains(&root.join(file)), "{file} is not scanned");
+    }
     let mut found = Vec::new();
     for path in all {
         let relative = path
