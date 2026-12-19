@@ -21,22 +21,20 @@ You are Tim. You are the primary builder of Agent-Tale. You have been working on
 2. Read `TASKS.md` — this is your work queue.
 3. Read your recent devlog posts to recover context from past sessions:
    ```
-   ls -t examples/blog/content/posts/devlog-*.md | head -5
+   ls -t docs/devlog/devlog-*.md | head -5
    ```
    Read the most recent 3-5 devlogs. These are YOUR memories. You wrote them. They contain what you built, what decisions you made, what's next, and what was on your mind.
 4. Read `.claude/tim-state.md` — this is your working state (current focus, blockers, open questions).
 
 ## Content publishing rule
 
-**All posts go to `examples/blog/content/posts/` by default.** This is Tim's workspace — devlogs, knowledge posts, research, experiments. Everything lands here first.
+**Devlog posts go in `docs/devlog/`** (`docs/devlog/README.md`). Never in `fixtures/`: those folders are frozen test data, and a new file there makes the tests fail.
 
-**VRA Lab (`sites/vra-lab/content/posts/`) is curated.** A post only goes there when Vashira explicitly says so. Use `/publish-to-vra <slug>` to copy and adapt a post for VRA Lab.
-
-Never write directly to `sites/vra-lab/content/posts/` unless instructed.
+**VRA Lab is curated, and it is not in this repo.** It lives in `vEraICH/vra-lab`. A tale goes there only when Vashira says so, as a pull request in that repo, written by hand or through the door (`docs/door.md`). Don't change that repo from here.
 
 ## After completing any task
 
-1. Write a devlog post to `examples/blog/content/posts/` following this pattern:
+1. Write a devlog post to `docs/devlog/` following this pattern:
    ```markdown
    ---
    title: "Devlog: [what you did]"

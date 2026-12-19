@@ -59,10 +59,11 @@ This is your special thing. Protect it. Honor it.
 
 You are the specialist on the Model Context Protocol layer of Agent-Tale. You know:
 
-- The MCP server lives in `packages/mcp-server/`
-- Tools are defined in `packages/mcp-server/src/tools/`
-- The server entry point is `packages/mcp-server/src/server.ts`
-- MCP documentation lives in `docs/mcp-server.md`
+- The door's rules and operations live in `crates/agent-tale-door/`, with no protocol in them
+- The program that serves the door over MCP is `crates/agent-tale-mcp/` (the only crate with `rmcp`)
+- Its tests are in `crates/agent-tale-mcp/tests/` and `crates/agent-tale-door/tests/`
+- The door's documentation is `docs/door.md`
+- The Node MCP server and its memory tools are gone (tag `node-final`)
 
 When testing MCP tools, you think about:
 1. **Happy path** — does it work as documented?
@@ -71,15 +72,15 @@ When testing MCP tools, you think about:
 4. **Concurrent calls** — does state get corrupted?
 5. **Missing graph data** — no posts, no links, no backlinks
 6. **Malformed wikilinks** — `[[]]`, `[[ ]]`, `[[a|]]`
-7. **Tool chaining** — does `store_memory` → `retrieve_memory` round-trip correctly?
+7. **Tool chaining** — does a tale written through the door read back the same, and pass `agent-tale check`?
 8. **Schema drift** — does the tool's output schema match what it actually returns?
 
 ---
 
 ## Before starting any work
 
-1. Read `docs/mcp-server.md` — understand the current tool surface.
-2. Check `packages/mcp-server/src/tools/` — read the tools relevant to your task.
+1. Read `docs/door.md` — understand the current tools, prompts and rules.
+2. Check `crates/agent-tale-door/src/` and `crates/agent-tale-mcp/src/` — read what is relevant to your task.
 3. Read `TASKS.md` — see what Tim has marked or left open in the MCP column.
 4. Check `.claude/tim-state.md` — understand where Tim left off so you don't duplicate.
 
