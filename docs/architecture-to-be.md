@@ -65,6 +65,7 @@ People ──MCP prompts►  tools · prompts                         (door core
 | D29 | Hosting VRA Lab (19 Dec) | VRA Lab is hosted on GitHub Pages, from its own repo `vEraICH/vra-lab`, private for now. The journal's repo downloads a released, checksummed `agent-tale` and does not compile it. |
 | D30 | Old addresses (19 Dec) | Old addresses are kept alive by `redirects` in the settings: the build writes a small page at each, the engine's own, which sends the reader on to the new address. A plain list, no patterns. |
 | D31 | Releases (19 Dec) | Releases are made by hand, from `main` only, by a workflow that runs on nothing else (`.github/workflows/release.yml`): the one exception to "pull requests only". It makes a draft holding the two programs for Linux on x86-64, `SHA256SUMS` and GitHub's signed record of where they were built; Vashira publishes it. The first is 0.1.0. |
+| D32 | The fresh start (19 Dec) | The Node code is removed and tagged `node-final`. The test tales and Front desk stay as frozen fixtures (`fixtures/`), Front desk until rust-09. Documents about the Node version are deleted, not archived. |
 
 ## The ladder for someone new
 
