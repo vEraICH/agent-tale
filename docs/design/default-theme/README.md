@@ -64,39 +64,18 @@ versions.
 
 ## Desktop width
 
-`screens/<style>-home-desktop.png`, at 1280 pixels, **approved by Vashira on 20 Dec 2026.** `modern`
-puts the latest tale in a wide panel and the rest in two columns. `news` gives the lead tale two thirds of the width
-beside a "Latest" rail, then a row of three and "Most linked" as a band. `diary` moves the name, the navigation and
-the counts into a side column and has no top bar.
-
-## What the board showed
-
-`screens/` holds the six screens as approved: `<style>-home-phone.png` and `<style>-tale-phone.png`. The journal in
-them, "Harbour Log", and its two authors are invented for the design.
-
-The fonts on the board, all chosen as open-licence families. **Each licence is to be checked before a file is
-bundled:**
-
-| Style | Fonts on the board |
-|---|---|
-| `modern` | Instrument Sans |
-| `news` | Archivo |
-| `diary` | IBM Plex Sans, IBM Plex Mono |
-
-Three things about `news`:
-
-- **It leans on covers.** The coloured blocks stand in for cover pictures. A tale with no cover needs a designed
-  fallback.
-- **No "2 hours ago".** A build uses no clock, so a date is shown as written.
-- **Sections come from series.** "Most linked" is counted from the links between tales at build time. It needs no
-  tracking.
+`modern` puts the latest tale in a wide panel and the rest in two columns; its tale page is one centred reading
+column. `news` gives the lead tale two thirds of the width beside a "Latest" rail, then a row of three and "Most
+linked" as a band; its tale page puts the linked tales in a rail with their covers, and the edit mark above the
+cover. `diary` moves the name, the navigation and the counts into a side column and has no top bar; on a tale page
+that column also lists the tale's series. A text column stops at about 680 to 700 pixels in every style.
 
 ## What is still to design, before a brief
 
-1. Desktop width: the home pages are approved; the tale page is not drawn.
-2. The other pages: an author, a series, the map, the list of all tales, "not found".
-3. Dark mode for each style.
-4. A tale without a cover, and a journal with only a few tales, above all in `news`.
+1. The other pages: an author, a series, the map, the list of all tales, "not found".
+2. Dark mode for each style.
+3. A tale without a cover, and a journal with only a few tales, above all in `news`.
+4. A phone menu button.
 5. The exact words in the settings file and on the command line (`agent-tale new my-journal --style news` was the
    example).
 
