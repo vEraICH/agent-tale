@@ -211,6 +211,9 @@ fn done(command: Command, s: &Summary, started: Instant) {
     };
     let tales = plural(s.tales, "tale", "tales");
     let pages = pages_and_redirects(s);
+    if command == Command::Check {
+        eprintln!("{}", theme_line(s));
+    }
     match command {
         // "Checked 10 tales, 42 pages and 31 redirects".
         Command::Check if s.redirects > 0 => eprintln!("Checked {tales}, {pages}: {warnings}."),
@@ -222,6 +225,18 @@ fn done(command: Command, s: &Summary, started: Instant) {
             started.elapsed().as_secs_f64()
         ),
     }
+}
+
+/// "Theme: front-desk 1.0.0, which runs 4 script files."
+fn theme_line(s: &Summary) -> String {
+    let scripts = match s.theme.scripts {
+        0 => "no script files".to_owned(),
+        n => plural(n, "script file", "script files"),
+    };
+    format!(
+        "Theme: {} {}, which runs {scripts}.",
+        s.theme.name, s.theme.version
+    )
 }
 
 /// "42 pages", or "42 pages and 31 redirects" when there are redirects.

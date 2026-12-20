@@ -1,0 +1,13 @@
+# Front desk, VRA Lab's theme, as it is (docs/theme.md). It has no options yet: rust-16 finds which
+# of its values belong to a theme and which to a journal.
+name: front-desk
+version: 1.0.0
+contract: 1
+description: VRA Lab's theme
+scripts: [graph.js, index.js, menu.js, theme.js]
+supports:
+  # It shows a section about Sathana, but from extra.sathana, not from the journal's spotlight;
+  # rust-16 moves it onto spotlight.
+  spotlight: false
+  dark: true
+  languages: [en]

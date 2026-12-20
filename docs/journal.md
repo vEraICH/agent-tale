@@ -42,10 +42,27 @@ menu:
 | `footer` | The footer's groups: a list of `{ title, links: [ { label, to } ] }`. |
 | `licence` | The licence line, such as `Tales © 2026 their authors, CC BY 4.0`. |
 | `folders` | Other names for `tales`, `authors`, `series`, `public`, `theme` and `out` (the built site), such as `tales: content/posts`. |
-| `extra` | Values of your theme's own, by name: `extra: { shop: "https://shop.example" }`. |
+| `theme` | Your choices for the theme's own options, by name: `theme: { style: news }`. See below. |
+| `extra` | Loose values for your theme, by name: `extra: { shop: "https://shop.example" }`. **Going away:** it still works, with a warning. Its values will move to the settings that replace it (a theme's look to `theme:`, what the journal says to settings of its own), and then it becomes an error. |
 | `redirects` | Old addresses, each with where it went. See below. |
 
 A key the program does not know is a warning that names it, so a typo like `adress` does not pass unnoticed.
+
+### The theme's options: `theme`
+
+```yaml
+theme:
+  style: news
+  robot: false
+```
+
+A theme says in its `theme.yaml` which options it has (see [theme.md](theme.md)): a choice, one word from a list, or a switch, `true` or `false`. `theme:` holds your choices for the theme the journal uses.
+
+- A value the option does not allow is an error that names the allowed words: `theme.style: must be one of modern, news or diary, not "magazine"`.
+- An option the theme does not have is a warning, and is ignored. So you can change your theme without first cleaning your settings.
+- An option you leave out has the theme's default.
+
+Options are for how the journal looks. What the journal says (its name, its links, words or an address) is a setting of its own, never a theme's option.
 
 ### Old addresses: `redirects`
 
@@ -78,6 +95,8 @@ agent-tale --version
 
 `build` checks everything first. If there is any error, it stops before writing or removing anything, and lists every problem, not only the first. Two builds of the same journal give the same bytes.
 
+`check` also says which theme the journal uses, and how many script files it runs: `Theme: my-theme 1.0.0, which runs 2 script files.`
+
 **Exit codes:** `0` done; `1` the journal has problems; `2` the command was used wrongly (an unknown command or option, or a folder that is not a journal).
 
 Messages go to standard error, name the file (and the line, when known), and are coloured only in a terminal. Set `NO_COLOR` to turn colour off.
@@ -94,9 +113,9 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 ## Errors and warnings
 
-**Errors stop the build:** a bad settings file; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, or a theme template that fails to load; a file in `public/` where the build writes a page.
+**Errors stop the build:** a bad settings file; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, a theme with no `theme.yaml` or one that breaks its rules, a script the theme ships but does not list, or a theme template that fails to load; a value in `theme:` the option does not allow; a file in `public/` where the build writes a page; a built page that the security header would block (below).
 
-**Warnings let it go on:** a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
+**Warnings let it go on:** a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a `theme:` option the theme does not have; `extra`, which goes away; a key `theme.yaml` does not have; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
 
 ## Revised and withdrawn tales
 
@@ -110,3 +129,4 @@ A tale revised through the door (see [door.md](door.md)) carries its marks in it
 - **Your own files win.** A file in `public/` at an address where the program writes one of its own files (`robots.txt`, `rss.xml`, `sitemap.xml`, `llms.txt`, `graph.json`) is kept, and the build says so. At an address where the program writes a page, it is an error.
 - **Secrets stay out of tales.** If a tale, an author file, a series file or the settings seems to hold a private key, an AWS access key id, a GitHub or Slack token, or an `sk-…` API key, the build warns with the file and the line. It never prints the secret, only its first four characters and its length. It is a warning, so a tale that explains a token's format still builds; `--strict` stops the build.
 - **Drafts are never built.** A tale with `draft: true` stays out of the site.
+- **Every page carries the security header, and the program writes it.** One fixed policy, the same for every theme: a page loads only from its own site (pictures also over `https`), runs no script written in the page and has no style written in it. Nothing a theme or your settings set changes it, and a theme that writes its own is refused. `check` and `build` read every page they write and stop, with the page and the line, at what the header would block in a reader's browser: a `<script>` with code in it or an `onclick`-style attribute; a `<style>` block or a `style` attribute; a script that is not one of the theme's listed files; a stylesheet, script, frame, object or font from another site; a `<base>` element or a `javascript:` address. Your own files in `public/` are not read.

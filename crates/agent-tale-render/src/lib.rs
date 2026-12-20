@@ -36,17 +36,21 @@
 #![forbid(unsafe_code)]
 
 pub mod dev;
+mod header;
 mod html;
 mod id;
+pub mod inspect;
 pub mod journal;
 mod pages;
 mod readout;
 mod redirect;
+mod scan;
 mod site;
 mod theme;
 
 use agent_tale_core::Body;
 
+pub use header::SECURITY_POLICY;
 pub use id::heading_id;
 pub use pages::{
     AUTHORS_HREF, Built, FEED_HREF, FEED_LIMIT, GRAPH_HREF, GRAPH_JSON_HREF, Journal,
@@ -54,9 +58,9 @@ pub use pages::{
     series_href, tale_href, topic_href,
 };
 pub use readout::Readout;
-pub use redirect::{SECURITY_POLICY, redirect_href, redirect_page};
+pub use redirect::{redirect_href, redirect_page};
 pub use site::{Link, LinkGroup, Site};
-pub use theme::{Error, Theme, format_date, generated_path};
+pub use theme::{Error, LoadError, Theme, format_date, generated_path};
 
 /// How to write the HTML.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
