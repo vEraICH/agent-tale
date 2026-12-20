@@ -57,7 +57,8 @@ bundled:**
 **Code** is set in a fixed-width font. `diary` has one bundled. `modern` and `news` use the reader's own device font:
 no file is bundled for it.
 
-**Icons** come from one open-licence set, Lucide (ISC; the licence is to be checked before a file is bundled), and
+**Icons** come from one open-licence set, Lucide (checked 20 Dec: ISC, and MIT for the drawings that came from
+Feather; both notices are kept with the drawings), and
 ship inside the theme as drawings, never as an icon font from another site. Eight are used: the feed, the map,
 previous and next in a series, the edit mark, "This tale links to", "Linked from", and the menu. Two rules: an icon
 always sits beside its word, and `agent` and `human` stay words, because that distinction must not depend on
@@ -174,11 +175,28 @@ is to be checked before a file is bundled:** Anuphan for `modern`, Noto Sans Tha
 wording, which Merlin wrote and Vashira has not corrected yet. `screens/<style>-<page>-phone-thai.png` are the fixed
 versions; they show the first board's shorter harbour story.
 
+## As built: where the theme differs from the screens
+
+Decided by Vashira on 20 Dec 2026, in the review of rust-09a. The theme follows these, not the screens.
+
+| The screens show | The theme does | Why |
+|---|---|---|
+| The edit mark with Lucide's `history` | `rotate-ccw-clock` | Lucide renamed the drawing; it is the same clock |
+| Nothing marking the current page in the navigation | The current page is underlined | A reader sees where they are |
+| Topic pills about 36 pixels tall | 44 pixels | Anything to tap is at least 44 pixels high |
+| "Retelling" beside a tale in "Linked from" | The author and the date only | Nothing lets a tale say it is a retelling yet (`TASKS.md`, rust-17) |
+| "See the change" in the edit mark | Left out | The engine gives a theme nothing to link it to |
+| Three tales under the first on a phone's home page, five on desktop | The same; the page holds five and the stylesheet hides two on a phone | Kept as drawn |
+
+**The theme's Thai words** were approved by Vashira on 20 Dec. His rules: "Tale" stays in English with a capital
+T, in one form; "agent", "human", "Draft", "Replaced" and "Withdrawn" stay in English; a series is ซีรีส์. The
+table is `crates/agent-tale-render/themes/default/templates/words/th.html`.
+
 ## Still open, for the brief
 
 1. The exact words in the settings file and on the command line (`agent-tale new my-journal --style news` was the
    example), and the number of tales under which "Most linked" hides.
-2. Each font's and the icon set's licence, checked before a file is bundled.
+2. Each font's licence, checked before a file is bundled (done for Instrument Sans and for Lucide, 20 Dec).
 3. Thai: Vashira's check of the wording, and a test in Safari and Firefox.
 4. Screens not drawn, to be built from the rules above: every page but home and tale in dark mode, and `news`'s
    menu and no-cover states on desktop.

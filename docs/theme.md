@@ -97,6 +97,11 @@ In `theme.yaml`, a choice has exactly `choices` (a list of words: lowercase lett
 (one of them); a switch has exactly `switch`, whose value is its default. Anything else is an error. An option's
 name is lowercase letters, digits and `_`, so a template can read it as `theme.options.<name>`.
 
+**Files that go with a choice (D44; decided 20 Dec, not built yet: rust-09b).** A choice may name asset folders
+that belong to one of its words. The engine publishes the folders of the chosen words and not the others; assets
+named for no choice are published as always. `check` reports a page that points at a file that was not published.
+The exact words in `theme.yaml` are set when it is built.
+
 ## In a journal's settings
 
 ```yaml
