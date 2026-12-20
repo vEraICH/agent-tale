@@ -57,6 +57,8 @@ yet say with what).
 
 - **Distributing a theme:** how a theme someone else made is found, checked and installed. Not designed yet; it is
   discussed when 0.3.0 is done.
+- **Whether the fixed security policy opens** for custom themes, for example to embed something from another site.
+  It is strict on purpose until then (D41).
 
 ### Not placed yet
 
