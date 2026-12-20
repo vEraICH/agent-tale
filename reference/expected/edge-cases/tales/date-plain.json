@@ -1,0 +1,19 @@
+{
+  "contentHash": "7a657ce392360512",
+  "file": "date-plain.md",
+  "frontmatter": {
+    "date": "2026-01-23T00:00:00.000Z",
+    "draft": false,
+    "tags": [
+      "dates"
+    ],
+    "title": "A plain date",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 2
+  },
+  "wikilinks": []
+}

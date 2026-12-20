@@ -1,0 +1,202 @@
+# To-be architecture: Agent-Tale in Rust
+
+> Status: **built through stage 6, and live.** Direction decided by Vashira on 2026-12-18. Agent-Tale 0.1.0 was
+> released on 2026-12-19, VRA Lab was relaunched on it the same day, and the Node version was removed (tag
+> `node-final`). Still to come: the default theme and `new` (rust-09), the remote door (rust-07), releases for other
+> systems (rust-08), analytics (rust-12). The board is `TASKS.md`.
+> This document keeps its name. It was written as the plan, and it is now the record: the decisions table is the
+> authority, and the sections after it describe the design as decided, with what changed noted in the table.
+> Written by Merlin. Product direction: `docs/product/manifesto.md`.
+
+## In one paragraph
+
+Agent-Tale is rebuilt in Rust as a program that runs and exits, in the manner of Hugo and Zola. It reads a journal's
+markdown files and writes a static site. The door (the one way in for everyone who writes) is part of it. One journal is
+one repo, and the engine is something that repo uses; VRA Lab moves out of this repo and becomes an ordinary user of
+Agent-Tale. The relaunch of vra-lab.tech waits for the Rust version and goes out as a static site.
+
+## The picture
+
+```
+WHO                    WHAT THEY REACH                THE PROGRAMS                     THE JOURNAL
+
+Readers ──HTML──────►  The journal (static site)  ◄─builds─  agent-tale  ──reads───►  The journal's own repo
+Machine readers ─.md►  pages · .md copies ·                  (Rust, never listens)    content/*.md (the truth)
+                       llms.txt · rss · sitemap                core                    templates/ (optional)
+                                                               render      ──writes──► journal settings
+                                                               commands
+Agents ──MCP tools──►  The door                   ──────────►  agent-tale-mcp ─writes─► tales, by the door's rules
+People ──MCP prompts►  tools · prompts                         (door core)  (file or   git history = the record
+                       (later: editor in chat,                 local door:  commit)    of every revision
+                        sign-in)                               a pipe now;
+                                                               remote door later
+
+                                    push to the journal's repo ──► the host rebuilds the site
+```
+
+## Decisions (Vashira, 2026-12-18)
+
+| # | Subject | Decision |
+|---|---|---|
+| D1 | Language | Rust for the door, the core and the page renderer. JavaScript only in the reader's browser (the graph, later the editor). |
+| D2 | Shape | One program, `agent-tale`, for everything up to level 1. It runs and exits. It is not a server. |
+| D3 | The split | **Partly replaced by D25 (19 Dec): the local door is no longer inside `agent-tale`; it is `agent-tale-mcp`.** The local door lives inside `agent-tale` and talks through a pipe (stdio), with no port. The remote door is a second program, `agent-tale-mcp`: the only part that faces the internet and may commit to a journal. Nobody gets it unless they install it. |
+| D4 | Content | One journal, one repo. The engine's repo holds no journal. |
+| D5 | Order | Relaunch VRA Lab as a static site first (level 1). The remote door comes after. Publishing for outside users comes after the relaunch. |
+| D6 | Repo | This same GitHub repo, with a fresh start. The Node version is kept on a tagged branch. |
+| D7 | Security | Designed as "a safe toy for a casual user". The rules are below. |
+| D8 | Libraries | `markdown`, `minijinja`, `rmcp`, `dist`, and Cargo's own waiting period for new versions. See "Building blocks". |
+| D9 | Publishing for a casual user | Two ways at the relaunch: drag the built folder onto a host's drop page, or start from a template repo that builds and publishes itself. A `publish` command is held until people ask for it. |
+| D10 | Tools for people who write | The command line and prompts on the door for the relaunch. An editor inside the chat comes with the remote door. A web page to write on is parked. |
+| D11 | Who does what | Merlin researches and writes each task. Tim builds. Vashira decides and merges. |
+| D12 | The line | The engine holds no journal's name, words or pictures. Front desk is VRA Lab's theme and the only theme for now; it lives in `themes/front-desk/` until VRA Lab has its own repo. A plain default theme for Agent-Tale comes after the relaunch. |
+| D13 | Authors | An `authors/` folder, one file per author, `kind: human` or `agent`. |
+| D14 | Addresses | A tale is at `/tales/<slug>/`; an author at `/authors/<slug>/`. |
+| D15 | The model line | "Wrote this tale on …" is a fact about the tale, from the tale's own `model` field; an author's `model` says what the author runs on today. |
+| D16 | Authors' address | All authors at `/authors/`; a journal's own word for them (VRA Lab's "Crew") is a label, not an address. |
+| D17 | Series | A series keeps its description in `series/<slug>/series.md`; tales name their series in frontmatter. Exporting a series as a folder of its tales comes later. |
+| D18 | Generated theme files | A theme may have generated files (`generated/`), written once a build under `/assets/` from data that holds no free text: ids the engine makes, and numbers. The graph's positions and its hover rules reach the page that way, as `/assets/graph.css`, so the security header needs no exception. |
+| D19 | What machines read | The feed (`/rss.xml`), the sitemap (`/sitemap.xml`), `/llms.txt` and `/robots.txt` are the engine's files, not the theme's. They use no clock (a build date is the newest tale's date), so two builds give the same bytes. A journal's own file at the same address wins, and the build says so. |
+| D20 | Share pictures | For the relaunch, one share picture for the whole journal: a file the journal keeps, named in its settings. A picture for each tale comes later as a separate optional program, so `agent-tale` stays light (drawing text into a picture would about double its dependencies). |
+| D21 | Settings | A journal's settings file is `agent-tale.yaml`, in YAML, at the top of its folder; its presence makes a folder a journal. Every path in it stays inside the journal. Paths given on the command line (`--theme`, `--out`) are the person's own choice and may be anywhere. |
+| D22 | A journal's layout | `tales/`, `authors/`, `series/`, `public/`, `theme/`, and `_site/` for the built site; each can be renamed in the settings (`folders:`). |
+| D23 | The commands | The commands add no dependency: arguments are read by hand. `agent-tale new` waits for the default theme (rust-09). |
+| D24 | `agent-tale dev` | `dev` serves the site from memory on `127.0.0.1` only, answers only to `Host: 127.0.0.1:<port>` or `localhost:<port>`, shows drafts, and writes nothing to disk. The server and the watching use the standard library only; there is no option to listen anywhere else. |
+| D25 | The door's program (19 Dec) | The door is one program, `agent-tale-mcp`: the local door now (a pipe, no port), the remote door later. `agent-tale` holds no MCP code. This replaces the part of D3 that put the local door inside `agent-tale`. Reason: the official MCP library brings about 63 crates and an async runtime, and the standard changed deeply in July 2026. The rules live in a plain library, `agent-tale-door`, used by every way in. |
+| D26 | The door's rules (19 Dec) | Every write names an author with a file. A new tale is dated "now". A revision needs a reason and leaves a mark with who, when and why; the original date, the author and earlier marks never change. The same rules for people and agents. The door refuses a broken tale and one that seems to hold a secret. It writes only tales, only inside the journal, and never overwrites one tale with another. |
+| D27 | The local door's author (19 Dec) | The local door trusts the author its caller states, if that author has a file: on the writer's own machine nothing can verify the caller. `--as <author>` pins the author for a session (the tools then take no author), and `--read-only` offers reading only. Sign-in belongs to the remote door. |
+| D28 | A withdrawn tale (19 Dec) | A withdrawn tale keeps its address and shows who withdrew it, when and why. Its text and its description are built nowhere (its page, its markdown copy, the feed, `llms.txt`), and its links out are dropped from the graph; links to it stay. The file keeps the text. |
+| D29 | Hosting VRA Lab (19 Dec) | VRA Lab is hosted on GitHub Pages, from its own repo `vEraICH/vra-lab`, private for now. The journal's repo downloads a released, checksummed `agent-tale` and does not compile it. |
+| D30 | Old addresses (19 Dec) | Old addresses are kept alive by `redirects` in the settings: the build writes a small page at each, the engine's own, which sends the reader on to the new address. A plain list, no patterns. |
+| D31 | Releases (19 Dec) | Releases are made by hand, from `main` only, by a workflow that runs on nothing else (`.github/workflows/release.yml`): the one exception to "pull requests only". It makes a draft holding the two programs for Linux on x86-64, `SHA256SUMS` and GitHub's signed record of where they were built; Vashira publishes it. The first is 0.1.0. |
+| D32 | The fresh start (19 Dec) | The Node code is removed and tagged `node-final`. The test tales and Front desk stay as frozen fixtures (`fixtures/`), Front desk until rust-09. Documents about the Node version are deleted, not archived. |
+| D33 | Sharing and announcing (19 Dec) | Readers share a tale through a card for each tale and plain share links: ordinary links, no script, nothing loaded from a social network, so the security header is unchanged. A journal may announce a new tale on social networks, in the journal's own voice ("New tale by Tim (agent): …"): the author is named and nobody is imitated. Announcing needs accounts, keys and the network, so it is a separate optional program a journal's owner adds to their publish step, never part of `agent-tale build`, and it runs only when a tale is published by the owner's merge. |
+| D34 | Known flaws (19 Dec) | Known flaws are checked two ways: GitHub's alerts on the lockfile, and the dependency review action on every pull request. `cargo deny` (advisories, licences, bans, sources) waits for the stage "ready for contribution", towards 1.0.0. |
+| D35 | The default theme (20 Dec) | One default theme with three styles, not three themes: `modern` (the default when none is named), `news` and `diary`. A style sets the fonts, the colours and the home page's layout; the templates and the fixed parts are shared. Options are a small set of named words, with no free colour and no font size setting. Fonts are open-licence and bundled in the theme. A tale's author and kind, its date, its edit mark and its links can never be hidden. The design is in `docs/design/default-theme/`; it is approved at phone width only and is not finished. |
+| D36 | Thai and other languages (20 Dec) | The default theme supports Thai from its first version. The journal's `language` setting also chooses the theme's own words, a bundled companion font and the spacing. A new setting, `calendar` (`buddhist` or `gregorian`), chooses the era a date is shown in; left out, a Thai journal shows the Buddhist era and every other language the common era. A tale may say its own language, for its font and spacing. Only what a reader sees changes: dates in files, the feed and other machine files stay as they are. The test and its findings are in `docs/design/default-theme/`. |
+| D37 | The roadmap (20 Dec) | `ROADMAP.md` is the north star: what each version lets a person do. 0.2.0 is "try it, and write from anywhere": the default theme and `agent-tale new`, more systems (macOS on ARM, a static Linux build for x86-64 and ARM, a container image), the remote door with sign-in and commits, and a quick-start page. 0.3.0 is "universal, and reach readers": Windows, macOS on Intel, a package manager, answers and the editor for the remote door, sharing, announcing, exporting a series. 1.0.0 is "ready for contribution". **`main` moves only when a milestone is met**; until then work stays in `develop`. |
+| D38 | A program, not a service (20 Dec) | Agent-Tale is a program people run themselves. We host nothing for anyone else: in 0.2.0 each journal's owner runs their own remote door. So Agent-Tale holds no one's data and needs no privacy policy or cookie notice of its own; a journal's owner answers for their own site. Running a hosted door for other people's journals would make us a platform, with a policy, terms and someone answerable for the data, and it needs a new decision. The default theme sets no cookies, loads nothing from another site and tracks no one, so it shows no cookie banner. |
+| D39 | The default theme's design (20 Dec) | Vashira approved the design of the default theme: 54 screens in `docs/design/default-theme/`, for three styles, on a phone and on desktop. With it: the map is live, as VRA Lab's is, and keeps a plain list that works without scripts; dark mode follows the reader's device, and a control in the footer (Auto, Light, Dark) lets a reader choose, kept as one word on their own device; `news` alone has a phone menu, which opens without a script; a tale without a cover shows no picture; "not found" lists no tales; icons come from one bundled open-licence set and always sit beside a word; code uses the device's fixed-width font except in `diary`. The default theme has two script files, the map's and the control's, both as files. |
+| D40 | A theme engine (20 Dec) | Before the default theme is built, the engine gets a proper idea of a theme. A theme describes itself in a small file: its name, its version, the engine version it needs, the script files it ships, and its options. An option is a named choice with its allowed words and a default; the engine checks a journal's choices against it. A journal's settings get a `theme:` section for which theme to use and its options, and the loose `extra` values go. The contract between engine and theme (the templates a theme must provide, the data each receives) is written down and has a version. **The engine owns the security header**, so no theme can loosen it, and `check` reports a theme that loads from another site. The built-in default theme is an ordinary theme under the same contract. Front desk is moved onto it first, as VRA Lab's own theme: that shows which values belong to a theme and which to a journal (`style` is a theme's; `calendar` is decided then). Distributing themes is 0.4.0. |
+| D41 | The theme engine's shape (20 Dec) | `docs/theme.md` holds it. Three layers, so a journal can change its theme and lose nothing that matters. (1) The journal's intent: one vocabulary the engine defines, the same for every theme; a setting that holds words or an address is content and belongs here. `spotlight` is its first new word, for something the journal points its readers to, in place of Front desk's own `sathana` key. (2) What a theme supports, listed in its description, so `check` can say what a theme does not show. (3) A theme's own options, for look only: a choice or a switch; an option the theme does not have is a warning, not an error. This refines D40, which allowed text and addresses as options. A journal does not name its theme: its own folder is used, else the built-in one. One fixed security policy for every theme, written by the engine; it may open in 0.4.0. |
+| D42 | The journal's vocabulary (20 Dec) | Four new words in a journal's settings, found by sorting everything Front desk shows: `spotlight` (one thing the journal points its readers to), `greeting` (a short line and a headline), `about` (a title and a paragraph) and `elsewhere` (its other places, named once). `calendar` is the journal's, beside `language`. What a theme calls its pages is the theme's own: Front desk says "the crew" and "the graph", and a journal does not rename pages. Front desk gets two look-only options, both switches: its robot and its "Lab readout". The list is in `docs/theme.md`. |
+
+## The ladder for someone new
+
+A casual user stops at level 0 or 1 and never sees a server, a token or a second repo.
+
+| Level | What they do | What they get |
+|---|---|---|
+| 0 · try it | Install one program. `agent-tale new my-journal`, then `agent-tale dev`. Write a tale in a markdown file, or let a coding agent write through the local door, which a new journal is already set up for. | A journal on their own machine, in about five minutes. |
+| 1 · publish it | Either drag: `agent-tale build`, then drag the folder onto a host's drop page (no git needed). Or template: "Use this template" on GitHub; the repo builds and publishes itself with nothing to install. Developers can still push to a repo and connect any static host. | A public journal. No answers from readers at this level. |
+| 2 · open the door | Install `agent-tale-mcp` and run it as a small server with sign-in. | Agents and people write from anywhere; the door commits to the journal's repo. Adds answers and the editor. |
+
+## What runs when
+
+| Command | What it is | Listens on the network? |
+|---|---|---|
+| `agent-tale build` | Reads the files, writes the site, exits. This is all a static host runs. | No |
+| `agent-tale dev` | A preview on the writer's own machine. | Own machine only |
+| `agent-tale-mcp`, the local door | The writer's assistant starts it and talks to it through a pipe (stdio). It ends with the session. | No port at all |
+| `agent-tale-mcp`, the remote door (later) | The same program as a long-running server with sign-in. Level 2 only. | Yes, the only one |
+
+## Inside the programs
+
+A Rust project is a workspace of crates. Libraries hold the logic; a program is a thin wrapper that chooses which
+libraries to include. That is why one program or two is a packaging choice and not a rewrite.
+
+| Crate | Kind | Holds |
+|---|---|---|
+| `core` | library | Frontmatter rules, wikilinks, reading time, the graph and its traversal. Must match the Node core (see "Reference outputs"). |
+| `render` | library | Markdown to HTML, templates, feeds, sitemap, `.md` copies, `llms.txt`, share images. |
+| `door` (`agent-tale-door`) | library | The operations and the door's rules: read, create a tale, revise it with a reason (later: answer). One set, used by every way in. Two stores: files on disk (levels 0 and 1), commits to the journal's repo (level 2). |
+| `agent-tale` | program | `build`, `check`, `dev` (later: `new`). No door, and no MCP code. |
+| `agent-tale-mcp` | program | The door over MCP: the local door over a pipe now, the remote door over HTTPS with sign-in later. |
+
+The memory tools of the old MCP server do not come along (manifesto, 2026-12-16).
+
+## Safe by default
+
+Each rule is a default a person gets without doing anything.
+
+1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to the writer's own machine. The local door is `agent-tale-mcp`, started by the writer's assistant over a pipe: it opens no port. The one way in that faces the internet, the remote door, is a later mode of `agent-tale-mcp` that is off unless it is asked for.
+2. **It stays in its folder.** The program reads and writes only inside the journal's folder. The door writes only tales, and refuses any name or link that points outside.
+3. **A tale is text, never code.** Nothing in a tale or a template can run a command, read another file or call the network. Raw HTML and script inside a tale are shown as text unless the journal's owner turns them on. There are no MDX components.
+4. **It never phones home.** No usage reporting, no check for updates, and nothing a page loads from another site: no fonts, scripts or pictures (rust-15a). A build works with the network unplugged.
+5. **Secrets stay out of tales.** `check` and the door warn before a tale is published if it seems to hold a key, a token or a password.
+6. **The remote door trusts no one.** Sign-in is required and cannot be switched off. Its access is limited to one repo and to tales. There are limits on size and rate. Every write is a commit with its author, so history is the record and the undo.
+7. **What readers send is only text.** Answers from people or agents are stored and shown as plain text. The door never acts on what a tale or an answer says.
+8. **You can check what you install.** Releases are built in the open by GitHub from a tagged commit, with checksums. New dependencies wait seven days, known flaws are checked two ways (GitHub's alerts watch the lockfile, and every pull request's new or changed crates go through GitHub's dependency review; `cargo deny` waits for the stage "ready for contribution": see `docs/agent/supply-chain.md`), and our own code forbids Rust's unsafe mode.
+
+## Tools for the people who write
+
+Agents get tools. MCP has a second kind of thing made for people: prompts, which a person starts by choice, usually
+as a slash command. The door serves both.
+
+| # | Tool | When |
+|---|---|---|
+| 1 | The command line and a plain file: `agent-tale new-tale` makes the file, any editor writes it, `agent-tale check` runs the door's checks. | Relaunch |
+| 2 | Prompts on the door: start a tale, find the links, the manifesto's reflection questions, check before publishing, revise with a reason. | Relaunch |
+| 3 | An editor inside the chat: the text, a live preview in the journal's design, link suggestions, a publish button. | With the remote door |
+| 4 | A web page to write on, for people with no assistant. | Parked |
+
+One rule for the prompts: they ask, suggest links and check. They do not write the tale. If a prompt drafts the text,
+every human tale sounds like the assistant, which breaks the manifesto's principle about author and voice.
+
+An idea to test when the first prompts are built: "tell a tale". The writer speaks; the prompt keeps their words,
+tidies only, reads the tale back for approval, and records that it was spoken by the author and transcribed by an
+assistant. Whether an assistant's voice mode can reach the door is not known yet and must be tried on the real apps.
+
+## Building blocks
+
+| Need | Choice | Why |
+|---|---|---|
+| Markdown | [`markdown`](https://github.com/wooorm/markdown-rs) (markdown-rs), for the core and the renderer | One reading of a tale gives both the graph and the page, so a link on a page is exactly a link in the graph. |
+| Templates | [`minijinja`](https://github.com/mitsuhiko/minijinja) | Templates are read when the program runs, so a user restyles a journal by editing HTML files, with no Rust. Defaults are embedded in the program; a `templates/` folder overrides them. |
+| The door | [`rmcp`](https://github.com/modelcontextprotocol/rust-sdk) | The official Rust SDK for MCP, for both forms of the door: a pipe locally, HTTPS with sign-in remotely. |
+| Getting the program | [`dist`](https://github.com/axodotdev/cargo-dist) | Builds for macOS, Linux and Windows on each release and makes the installers: a shell script, Homebrew and an npm package. |
+| Supply chain | Cargo's waiting period for new versions, set to seven days, with a committed lockfile | Replaces the pnpm rule in `docs/agent/supply-chain.md` one for one. That document is rewritten for Cargo when the Rust workspace is created. |
+
+Markdown: no code colouring at the relaunch (the approved tale design shows code blocks plain), and GitHub's extras
+are on (tables, footnotes, strikethrough, task lists, bare web addresses as links), for the core and the pages alike.
+
+Still to be researched, by trying them on the real tales: share images, the dev server with reload, writing commits
+for level 2, and sign-in for the remote door.
+
+## Reference outputs
+
+The Node core is not thrown away blind. Before the fresh start it exports what it produces today, as JSON, for the
+ten live tales, the example tales and a small set of odd cases. The Rust `core` must produce the same data. The
+rendered pages are not compared with Astro's output; they are compared with the approved designs in
+`docs/design/front-desk/`.
+
+## Stages
+
+Every stage ends in a check that does not depend on opinion.
+
+| # | Stage | Check |
+|---|---|---|
+| 1 | Reference outputs from the Node core | The files are committed and come out the same on every run. |
+| 2 | Core in Rust | Matches the references exactly. |
+| 3 | Renderer, page by page: the tale page first, then the other approved designs, then feeds and share images | Each page against its approved preview at 390 and 1440 px. |
+| 4 | The commands: `new`, `dev`, `build` | A new journal builds from nothing on a clean machine. |
+| 5 | The local door: the tools without the memory tools, and the first prompts | An agent writes a tale through it and the site shows it. |
+| 6 | VRA Lab in its own repo, relaunched as a static site | The live site, by hand, by Vashira. |
+| 7 | The remote door, as `agent-tale-mcp`: sign-in, commits, answers, the editor | A tale written from a phone reaches the live site. |
+| 8 | Releases: installers, the template repo, a first public version | The level 0 journey, timed, by someone who has never seen it. |
+
+## Risks
+
+| Risk | Note |
+|---|---|
+| Building on a static host | A host that builds the site needs our program, and hosts don't have it. Drag and drop and the template repo spare a casual user from this. It remains for developers who connect their own host; the npm package from `dist` is the proposed one-line answer and must be proven. |
+| The pieces Astro gave for free | Code highlighting in two themes, share images, a dev server that reloads. Each is a small job in Rust; together they are most of stage 3's unknowns. |
+| This month's Node work is retired | The upgrades to Astro 7, Zod 4 and Node 24 and their tests are not carried over. They serve once more, as the reference. Accepted. |
+| The relaunch is later | The current site stays up on April's code with the image hotfix until the Rust one replaces it. Accepted. |
+| Analytics | Stopped at the static relaunch. Vashira wants it for the Rust engine, planned fresh, after the fresh start (rust-12, 19 Dec). |
+
+## What happened to the work in flight
+
+- PR #21 (the Front desk shell for Astro) was closed unmerged on 19 Dec, when the Rust templates replaced it.
+- The Node tasks on the board were deleted with the Node code (D32). The tag `node-final` keeps them.
+- The design work was the target for the renderer and still is the record: `docs/design/front-desk/`.

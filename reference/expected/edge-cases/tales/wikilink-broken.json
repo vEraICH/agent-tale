@@ -1,0 +1,32 @@
+{
+  "contentHash": "7f9269d52513c451",
+  "file": "wikilink-broken.md",
+  "frontmatter": {
+    "date": "2026-01-06T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "Wikilink to a tale that does not exist",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 5
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[target-a]]",
+      "slug": "target-a"
+    },
+    {
+      "collection": null,
+      "displayText": "post-z",
+      "heading": null,
+      "raw": "[[post-z]]",
+      "slug": "post-z"
+    }
+  ]
+}

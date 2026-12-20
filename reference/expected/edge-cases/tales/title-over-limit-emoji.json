@@ -1,0 +1,21 @@
+{
+  "contentHash": "decba3717939d47e",
+  "file": "title-over-limit-emoji.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "must be at most 200 characters long (an emoji counts as two)",
+        "path": [
+          "title"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 3
+  },
+  "wikilinks": []
+}

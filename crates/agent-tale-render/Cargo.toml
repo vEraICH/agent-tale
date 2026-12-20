@@ -1,0 +1,20 @@
+[package]
+name = "agent-tale-render"
+version = "0.1.0"
+description = "The Agent-Tale renderer: a tale's body as safe HTML, with wikilinks as links."
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "agent_tale_render"
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-tale-core = { path = "../agent-tale-core" }
+markdown = "1.0.0"
+minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "multi_template"] }

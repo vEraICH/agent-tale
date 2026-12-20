@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="{{ site.language }}"><head><title>{% block title %}{{ site.title }}{% endblock %}</title></head>
+theme={{ theme.name }}|{{ theme.version }}|{{ theme.options.style }}|{{ theme.options.robot }}|{{ theme.supports.spotlight }}|{{ theme.supports.dark }}|{{ theme.supports.languages | join(",") }}
+head={{ page.canonical }}|{{ page.feed }}|{{ page.markdown }}|{{ page.share.kind }}|{{ page.share.title }}|{{ page.share.url }}|{{ page.share.author }}
+modified={{ page.share.modified_time }}|{{ page.share.published_time }}|{{ page.description }}
+image={{ page.share.image }}|{{ page.share.image_alt }}|{{ page.share.card }}
+<body>{% block main %}{% endblock %}</body></html>

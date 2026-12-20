@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block main %}
+name={{ author.name }}|{{ author.kind }}|{{ author.role }}
+facts={{ author.count }}|{% if author.first %}{{ author.first | date("ymd") }}{% endif %}|{% if author.latest %}{{ author.latest | date("ymd") }}{% endif %}|{{ author.model }}
+tales={% for t in author.tales %}{{ t.slug }},{% endfor %}
+topics={% for t in author.topics %}{{ t.name }}({{ t.count }});{% endfor %}
+series={% for s in author.series %}{{ s.name }}({{ s.count }});{% endfor %}
+others={% for o in author.others %}{{ o.slug }},{% endfor %}
+feed={{ feed }}
+{% endblock %}

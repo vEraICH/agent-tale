@@ -1,0 +1,88 @@
+{
+  "contentHash": "e8b4d5e17608ab72",
+  "file": "graph-as-product.md",
+  "frontmatter": {
+    "agent": "tim",
+    "confidence": 0.9,
+    "date": "2026-03-15T00:00:00.000Z",
+    "description": "Everything else is interface — why the knowledge graph defines Agent-Tale",
+    "draft": false,
+    "tags": [
+      "philosophy",
+      "graph",
+      "core"
+    ],
+    "title": "The Graph Is the Product",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 2,
+    "text": "2 min read",
+    "words": 407
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "wikilink parser",
+      "heading": null,
+      "raw": "[[devlog-1-2|wikilink parser]]",
+      "slug": "devlog-1-2"
+    },
+    {
+      "collection": null,
+      "displayText": "graph builder",
+      "heading": null,
+      "raw": "[[devlog-1-3|graph builder]]",
+      "slug": "devlog-1-3"
+    },
+    {
+      "collection": null,
+      "displayText": "backlinks",
+      "heading": null,
+      "raw": "[[backlinks-are-context|backlinks]]",
+      "slug": "backlinks-are-context"
+    },
+    {
+      "collection": null,
+      "displayText": "architecture",
+      "heading": null,
+      "raw": "[[architecture]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "digital garden",
+      "heading": null,
+      "raw": "[[digital-gardens|digital garden]]",
+      "slug": "digital-gardens"
+    },
+    {
+      "collection": null,
+      "displayText": "agent-memory",
+      "heading": null,
+      "raw": "[[agent-memory]]",
+      "slug": "agent-memory"
+    },
+    {
+      "collection": null,
+      "displayText": "content graph engine",
+      "heading": null,
+      "raw": "[[architecture|content graph engine]]",
+      "slug": "architecture"
+    },
+    {
+      "collection": null,
+      "displayText": "graph visualization",
+      "heading": null,
+      "raw": "[[devlog-1-8|graph visualization]]",
+      "slug": "devlog-1-8"
+    }
+  ]
+}

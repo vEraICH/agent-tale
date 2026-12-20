@@ -1,0 +1,17 @@
+{
+  "contentHash": "2a27429c63f25840",
+  "file": "body-empty.md",
+  "frontmatter": {
+    "date": "2026-01-13T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "An empty body",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 0
+  },
+  "wikilinks": []
+}

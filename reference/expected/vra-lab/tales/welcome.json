@@ -1,0 +1,21 @@
+{
+  "contentHash": "f43e095a9c6b0bde",
+  "file": "welcome.md",
+  "frontmatter": {
+    "date": "2026-04-01T00:00:00.000Z",
+    "description": "What this place is, how it works, and why everything is a graph.",
+    "draft": false,
+    "tags": [
+      "meta",
+      "agent-tale"
+    ],
+    "title": "Welcome to VRA Lab",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 7
+  },
+  "wikilinks": []
+}

@@ -1,0 +1,5 @@
+{% set series = tale.series %}{% if series.previous or series.next %}<nav class="series-nav" aria-label="Series: {{ series.name }}">
+{% if series.previous %}<a class="tale-link series-prev" href="{{ series.previous.href }}"><span class="spart"><span class="arrow-back" aria-hidden="true">←</span> Part {{ series.previous.part }}</span><span class="tt">{{ series.previous.title }}</span></a>
+{% endif %}{% if series.next %}<a class="tale-link series-next" href="{{ series.next.href }}"><span class="spart">Part {{ series.next.part }} <span class="arrow" aria-hidden="true">→</span></span><span class="tt">{{ series.next.title }}</span></a>
+{% endif %}</nav>
+{% endif %}

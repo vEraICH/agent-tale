@@ -1,0 +1,21 @@
+{
+  "contentHash": "1fb458aa0659cc9b",
+  "file": "fm-missing-title.md",
+  "frontmatter": {
+    "issues": [
+      {
+        "message": "is required",
+        "path": [
+          "title"
+        ]
+      }
+    ],
+    "valid": false
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 10
+  },
+  "wikilinks": []
+}

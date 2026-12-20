@@ -1,0 +1,337 @@
+{
+  "orphans": [
+    "body-empty",
+    "body-heading-only",
+    "date-plain",
+    "date-time-no-zone",
+    "date-time-zone",
+    "title-at-limit-thai-emoji",
+    "title-thai-emoji",
+    "wikilink-self"
+  ],
+  "slugs": {
+    "body-empty": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [],
+        "depth2": []
+      }
+    },
+    "body-heading-only": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [],
+        "depth2": []
+      }
+    },
+    "crlf": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-broken",
+          "wikilink-collection"
+        ]
+      }
+    },
+    "date-plain": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "date-time-no-zone",
+          "date-time-zone"
+        ],
+        "depth2": [
+          "date-time-no-zone",
+          "date-time-zone"
+        ]
+      }
+    },
+    "date-time-no-zone": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "date-plain",
+          "date-time-zone"
+        ],
+        "depth2": [
+          "date-plain",
+          "date-time-zone"
+        ]
+      }
+    },
+    "date-time-zone": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "date-plain",
+          "date-time-no-zone"
+        ],
+        "depth2": [
+          "date-plain",
+          "date-time-no-zone"
+        ]
+      }
+    },
+    "target-a": {
+      "backlinks": [
+        "crlf",
+        "wikilink-alias-heading",
+        "wikilink-alias",
+        "wikilink-broken",
+        "wikilink-collection",
+        "wikilink-duplicate",
+        "wikilink-empty",
+        "wikilink-fenced-code",
+        "wikilink-heading",
+        "wikilink-inline-code"
+      ],
+      "outlinks": [],
+      "related": {
+        "depth1": [
+          "wikilink-duplicate",
+          "wikilink-alias",
+          "wikilink-heading",
+          "crlf",
+          "wikilink-alias-heading"
+        ],
+        "depth2": [
+          "wikilink-duplicate",
+          "wikilink-alias",
+          "wikilink-heading",
+          "crlf",
+          "wikilink-alias-heading"
+        ]
+      }
+    },
+    "title-at-limit-thai-emoji": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [],
+        "depth2": []
+      }
+    },
+    "title-thai-emoji": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [],
+        "depth2": []
+      }
+    },
+    "wikilink-alias": {
+      "backlinks": [
+        "wikilink-transclusion"
+      ],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a",
+          "wikilink-transclusion",
+          "wikilink-duplicate",
+          "wikilink-heading"
+        ],
+        "depth2": [
+          "target-a",
+          "wikilink-transclusion",
+          "wikilink-duplicate",
+          "wikilink-heading",
+          "crlf"
+        ]
+      }
+    },
+    "wikilink-alias-heading": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias",
+          "wikilink-broken",
+          "wikilink-collection"
+        ]
+      }
+    },
+    "wikilink-broken": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-collection"
+        ]
+      }
+    },
+    "wikilink-collection": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-broken"
+        ]
+      }
+    },
+    "wikilink-duplicate": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a",
+          "wikilink-alias",
+          "wikilink-heading"
+        ],
+        "depth2": [
+          "target-a",
+          "wikilink-alias",
+          "wikilink-heading",
+          "crlf",
+          "wikilink-alias-heading"
+        ]
+      }
+    },
+    "wikilink-empty": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-broken"
+        ]
+      }
+    },
+    "wikilink-fenced-code": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-broken"
+        ]
+      }
+    },
+    "wikilink-heading": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a",
+          "wikilink-alias",
+          "wikilink-duplicate"
+        ],
+        "depth2": [
+          "target-a",
+          "wikilink-alias",
+          "wikilink-duplicate",
+          "crlf",
+          "wikilink-alias-heading"
+        ]
+      }
+    },
+    "wikilink-inline-code": {
+      "backlinks": [],
+      "outlinks": [
+        "target-a"
+      ],
+      "related": {
+        "depth1": [
+          "target-a"
+        ],
+        "depth2": [
+          "target-a",
+          "crlf",
+          "wikilink-alias-heading",
+          "wikilink-alias",
+          "wikilink-broken"
+        ]
+      }
+    },
+    "wikilink-self": {
+      "backlinks": [],
+      "outlinks": [],
+      "related": {
+        "depth1": [],
+        "depth2": []
+      }
+    },
+    "wikilink-transclusion": {
+      "backlinks": [],
+      "outlinks": [
+        "wikilink-alias"
+      ],
+      "related": {
+        "depth1": [
+          "wikilink-alias"
+        ],
+        "depth2": [
+          "wikilink-alias",
+          "target-a"
+        ]
+      }
+    }
+  },
+  "stats": {
+    "clusters": 9,
+    "edgeCount": 12,
+    "nodeCount": 20,
+    "orphanCount": 8
+  }
+}

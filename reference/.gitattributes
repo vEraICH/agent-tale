@@ -1,0 +1,3 @@
+# Everything under reference/ (corpora, outputs from Node, expected from Rust) is recorded byte for byte
+# (one tale has CRLF on purpose). Never convert their line endings.
+* -text

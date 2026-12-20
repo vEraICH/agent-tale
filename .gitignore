@@ -1,0 +1,15 @@
+# Release archives (tools/release/pack.sh)
+dist/
+
+# Kept out of git
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+private-docs/
+
+# Rust
+target/
+
+# A journal's built site (agent-tale build)
+_site/

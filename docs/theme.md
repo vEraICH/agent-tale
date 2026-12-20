@@ -1,0 +1,265 @@
+# Themes
+
+Vashira agreed this shape on 20 Dec 2026 (D40, D41).
+
+**Built in rust-15:** a theme's description (`theme.yaml`) and its options, the `theme:` section of a journal's
+settings, the contract below (the data each template receives), the security header written by the engine, and the
+checks of the built pages. `supports` is read and given to the templates, and changes nothing else yet.
+
+**Still the plan:** the journal's vocabulary beyond today's settings, starting with `spotlight` (rust-16, which also
+moves Front desk, VRA Lab's theme, onto this engine and makes `extra` an error); `check` telling the owner what
+their theme does not show; the theme built into the program (rust-09); `calendar`; and distributing themes (0.4.0).
+Where this page says what a theme or a journal *will* do, it is marked so.
+
+## The idea: a journal says what it means, a theme decides how it looks
+
+A journal must be able to change its theme and lose nothing that matters. So every setting has to pass one test:
+
+> Is it something the journal says, or how one theme looks?
+
+That gives three layers.
+
+| Layer | Who defines it | Example | When the theme changes |
+|---|---|---|---|
+| **1. The journal's intent** | The engine: one vocabulary, the same for every theme | `title`, `menu`, `language`, `spotlight` | It stays. The new theme shows it its own way |
+| **2. What a theme supports** | The theme, in its description | "shows a spotlight", "has a dark mode", "has Thai" | `check` says what the new theme does not show |
+| **3. A theme's own options** | The theme | `style: news` | An option the new theme does not have is ignored, with a warning |
+
+A setting that holds words or an address is content, so it belongs to layer 1. Layer 3 is for look only.
+
+**The first case.** Front desk shows a section about Sathana, and VRA Lab's settings named it by a key only that
+theme knew (`extra: { sathana: … }`). Another theme would have dropped it without a word. In this design the journal
+states an intent instead:
+
+```yaml
+spotlight:
+  title: Sathana
+  text: The task tracker we build in the open.
+  to: https://sathana.app
+  label: See Sathana
+```
+
+Front desk draws that as its Sathana section. The default theme draws it as a plain panel on the home page. A theme
+that shows no spotlight says so, and `check` tells the owner. *(The plan: `spotlight` comes with rust-16.)*
+
+## A theme describes itself
+
+One file, `theme.yaml`, at the top of the theme's folder:
+
+```yaml
+name: front-desk
+version: 1.0.0
+contract: 1
+description: VRA Lab's theme
+scripts: [graph.js, index.js, menu.js, theme.js]
+supports:
+  spotlight: true
+  dark: true
+  languages: [en]
+options:
+  style:
+    choices: [modern, news, diary]
+    default: modern
+  robot:
+    switch: true
+```
+
+| Field | What it is |
+|---|---|
+| `name`, `version`, `description` | Who the theme is. `check` names it. `name` is one word of lowercase letters, digits and `-`; `version` is three numbers; `description` is optional, up to 300 characters |
+| `contract` | The version of this page's contract the theme was written for: `1`. An engine that does not know that version refuses the theme and says which one it knows |
+| `scripts` | Every script file the theme ships (`.js` or `.mjs`, whatever its letters: `MENU.JS` is a script too), by its path under `assets/`. A script under `assets/` or `generated/` that is not listed is an error, and so is a listed one that is not there. `check` says how many scripts the theme runs |
+| `supports` | Which parts of the journal's vocabulary the theme shows (layer 2): `spotlight` and `dark` (true or false, false when left out) and `languages` (a list of language tags). Optional |
+| `options` | The theme's own choices (layer 3). Optional |
+
+`name`, `version` and `contract` are required. A folder with no `theme.yaml`, or one that breaks a rule, is not
+loaded, and each problem is an error naming the file and the key, as the settings file's are. A key the file does
+not have is a warning.
+
+## Options: look only, two kinds
+
+| Kind | Holds |
+|---|---|
+| a choice | One word from a list, with a default |
+| a switch | On or off, with a default |
+
+There is no option for a line of text or an address: those are content. An option's value outside its list is an
+error that names the allowed words. An option the theme does not declare is a warning, and is ignored, so a journal
+can change its theme without first cleaning its settings. An option left out has its default, so a template never
+meets an option without a value.
+
+In `theme.yaml`, a choice has exactly `choices` (a list of words: lowercase letters, digits and `-`) and `default`
+(one of them); a switch has exactly `switch`, whose value is its default. Anything else is an error. An option's
+name is lowercase letters, digits and `_`, so a template can read it as `theme.options.<name>`.
+
+## In a journal's settings
+
+```yaml
+title: The Working Draft
+language: en
+spotlight:
+  title: …
+theme:
+  style: news
+```
+
+- **`theme:`** holds the options of whichever theme the journal uses: a word for a choice, `true` or `false` for a
+  switch.
+- **`extra` goes.** Today it still works, with a warning that it goes away. In rust-16, once the vocabulary that
+  replaces it exists, a journal that still has it gets an error that says where its values belong.
+- **Which theme is used**, first match wins: `--theme <folder>` on the command line, then the journal's own theme
+  folder, then the theme built into the program. A journal does not name a theme: that comes with distributing
+  themes, in 0.4.0.
+
+## The contract, version 1
+
+What a theme must provide, and what it can rely on. This list is written from the code
+(`crates/agent-tale-render/src/pages.rs`, `pages/graph.rs`, `theme.rs`). A change to it that breaks a theme is a new
+contract version.
+
+### What a theme provides
+
+- **`theme.yaml`**, as above.
+- **Ten templates**, which the engine asks for by name: `home.html`, `tale.html`, `list.html`, `topics.html`,
+  `authors.html`, `author.html`, `series-list.html`, `series.html`, `graph.html`, `not-found.html`. A theme may have
+  any others of its own, to extend or include. Templates are minijinja, and everything they print is escaped as HTML
+  unless the engine marked it safe (a tale's body, an author's words).
+- **Three folders:** `templates/`, `assets/` (published as they are, under `/assets/`, except names starting with
+  `.`) and `generated/` (templates written once a build under `/assets/`, from data that holds no text anyone wrote).
+- **Each page has a `<head>`**, with nothing before it but the doctype, comments and `<html>`. The engine writes the
+  security header there; a page that writes its own is refused.
+- **Data and no words.** The engine gives each template its data. What is written around it, and in which language,
+  is the theme's own business.
+
+### What every page gets
+
+Every one of the ten templates gets `theme`, `site` and `readout`, and every one but `not-found.html` gets the same
+`page`.
+
+| Value | Fields |
+|---|---|
+| `theme` | `name`, `version`; `options`: every option the theme declares, by name, with the journal's choice or the default (a word, or true or false); `supports`: `spotlight`, `dark`, `languages` |
+| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `extra` (the journal's loose values, by name, until rust-16) |
+| `readout` | `tales` (how many are published), `links`, `last_tale` (a date), `build` |
+| `page` | `path`; with the site's address, `canonical` and `share` (`kind` `article` or `website`, `title`, `description`, `url`, `site_name`, `card`, and `image` and `image_alt` with a share picture; for a tale also `published_time`, `modified_time` and `author`); `feed` when there is a feed; for a tale also `description` and `markdown` (the address of its markdown copy) |
+
+A value that does not apply is missing: it prints nothing, and an `if` on it is false. A true or false value prints
+as `True` or `False`; test it with `if`. Dates are ISO 8601, written with the `date` filter: `{{ tale.date |
+date("day") }}` gives `4 Apr 2026` (patterns `day`, `day_month`, `month`, `month_full`, `year`, `ymd`, `iso`; always
+UTC; English month names for now). The `before` filter gives the text before a separator:
+`{{ tale.title | before(":") }}`.
+
+### The shapes the pages share
+
+| Shape | Fields |
+|---|---|
+| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes` or `words`) |
+| **an author** | with a file: `name`, `kind` (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (safe HTML), `lead` (the first paragraph, or the summary, as safe HTML). Without one: `name` alone, as the tale wrote it (and `kind` `agent` for a tale's `agent:`) |
+| **a revision** | `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`, `by` (`name`, and `kind`, `slug`, `href` when they have a file), `by_other` (made by someone other than the tale's author) |
+| **a topic** | `name`, `slug`, `href`, `count` |
+| **a series, in full** | `name`, `slug`, `href`, `description`, `parts` (tales, each with its `part` number), `count`, `authors` (of its parts, each once, in reading order), `first` and `last` (dates), `minutes` (added up), `start` (part 1's address) |
+| **the topics** | `href`, `all` (by name), `row` (two or more tales, most first), `count`, `groups` (each `letter`, or none for the rest; `id`; `topics`), `letters` (A to Z: `letter`, `id`, `has`), `others` (whether any name starts with something else) |
+| **a graph node** | a tale as a list shows it, and `id` (`t0`, `t1`, … most linked first), `links`, `linked`, `x` and `y` (its place on the disc, from -1 to 1; linked tales only), `angle`, and `links_to`, `linked_from`, `neighbours` (ids) |
+| **a graph link** | `id` (`e0`, …), `from`, `to`, `both`, `x1`, `y1`, `x2`, `y2` |
+
+### Each template
+
+| Template | Address | What it gets beside the above |
+|---|---|---|
+| `tale.html` | `/tales/<slug>/` | `tale`: a tale as a list shows it, and `tags` (`label`, `href`), `model`, `series` (`name`, `slug`, `href`, `part`, `count`, `previous` and `next`, each a tale with its `part`), `neighbours` (each tale it links to or is linked from, once, with `from` and `to`), `body` (safe HTML), `markdown`, `sections` (the level-2 headings: `id`, `text`), `linked_from`, `links_to`, `related`, `revisions`, `latest_revision`. A withdrawn tale has no `body`, `sections`, `neighbours` or `links_to` |
+| `list.html` | `/tales/`, and `/topics/<tag>/` | `list` (`count`, `months` (`key`, `date`, `count`, `tales`), `tales`, and `topic` on a topic's page), `all_tales` (`count`, `href`), `topics` (the topics), `side` (`series`: `name`, `slug`, `href`, `parts`, and `author` when every part has the same one; `authors`: each author with `tales`; `feed`) |
+| `topics.html` | `/topics/` | `all_tales`, `topics` |
+| `authors.html` | `/authors/` | `authors` (`href`; `all`: each author with `tales`, `latest`, `first`; `count`: `all`, `human`, `agent`) |
+| `author.html` | `/authors/<slug>/` | `author`: the author, and `tales`, `count`, `first`, `latest`, `topics` (with two or more of their tales, each with `count`), `series` (each in full), `others` (the other authors, as `authors.html` lists them); `authors` (as `authors.html`); `feed` |
+| `series-list.html` | `/series/` | `series` (`href`, `count`, `all`: each in full, latest first), `all_tales`, `topics` (`href`) |
+| `series.html` | `/series/<slug>/` | `series`: the series in full, and `topics` (across its parts, each with `count`) and `more` (the newest tales outside it); `all_series` (`href`, `count`), `all_tales` |
+| `graph.html` | `/graph/` | `graph` (`href`, `json`, `pick` (the most linked), `count` (`tales`, `links`, `linked`, `unlinked`), `nodes`, `by_id`, `linked`, `tray` (the unlinked), `links`), `all_tales` |
+| `home.html` | `/` | `home` (`newest`, `tales` (newest first), `connected` (the linked tales, most linked first, withdrawn ones left out), `graph_part(linked, unlinked)`, `json`), `topics`, `all_tales`, `authors` (`href`), `graph` (`href`) |
+| `not-found.html` | `/404.html` | `page` (`path`, `noindex`, `feed`) in place of the usual one, `all_tales`, `home` (`href`), `graph` (`href`). Served for any unknown address, so every address in it starts from the root |
+
+`graph_part(linked, unlinked)` gives a part of the graph for a page with room for only so much: the most linked
+tales up to `linked`, laid out again, and the newest unlinked ones up to `unlinked`, as `pick`, `linked`, `tray`,
+`by_id` and `links`. Withdrawn tales are left out.
+
+**A generated file** (`generated/<name>`) gets `theme`, `graph` (`nodes`: `id`, `x`, `y`, `angle`, `links`; and
+`links`) and `graph_part(linked, unlinked)` (`nodes` and `links`, the same shapes): ids, numbers and the theme's own
+words, never a journal's text.
+
+## Safety belongs to the engine
+
+A theme's templates cannot touch the machine during a build: the template language has no way to read a file or
+reach the network. The risk is in the reader's browser, so:
+
+- **The engine writes the security header** into every HTML page a build makes, itself, with one fixed policy, the
+  same for every theme: the pages from the templates, the not-found page among them, and the redirects' pages. It
+  goes at the start of `<head>`, just after `<meta charset>` when the head starts with it. So a page must have a
+  `<head>`, with nothing before it but the doctype, comments and `<html>`. A page that brings its own
+  `Content-Security-Policy` is refused, with the template's name.
+- **`check` inspects the built pages** (and `build` with it: they are the same checks). Each of these is an error,
+  with the page and the line:
+  - a `<script>` with code in it, or an event attribute (`onclick`);
+  - a `<style>` block, or a `style` attribute;
+  - a script that is not one of the theme's listed files (`.js` or `.mjs`, whatever its letters);
+  - anything loaded from another site: a stylesheet, script, frame, object, font, video or sound (`<video>`,
+    `<audio>`, `<source>`, `<track>`), a manifest (`<link rel="manifest">`), an SVG `<use>`, or a picture
+    (`<img>` with its `src` and `srcset`, `<picture>`'s `<source>`, SVG `<image>`, a video's `poster`,
+    `<link rel="icon">` and the like, `<input type="image">`);
+  - what the header cannot block, so only the check stops it: a `<meta http-equiv="refresh">` that sends the reader
+    to another site, `<link rel="dns-prefetch">` or `rel="preconnect"` to another site (it tells that site a reader
+    came), and a `ping` on an `<a>` or `<area>`;
+  - a `<base>` element, or a `javascript:` address.
+
+  A `data:` picture is the page's own, and passes. A link to another site (`<a href>`) is not a load, and passes.
+  The engine's own redirect pages send the reader where the journal's settings say, which may be another site
+  (D30). The theme's own stylesheets are read too: an `@import`, or any `url()`, that leads to another site.
+  **A picture from another site in a tale's own text** is reported against the tale, with the address, and what to
+  do: put the picture in the journal (in `public/`) and link to it there.
+- **A journal's own pages in `public/`** (`.html`, `.htm`) are its owner's: they are copied as they are, without the
+  header, and not read. `check` and `build` say how many go out so, and which, in one line. It is not a warning.
+
+The policy, the one line every page carries:
+
+```html
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'">
+```
+
+A page loads only from its own site, pictures included: nothing is loaded from another site, so neither a theme nor
+a tale can carry a tracking picture (Vashira, 20 Dec, rust-15a). So no theme can embed a video from another site or
+load an outside font. **This may be opened up in 0.4.0**, when distributing themes is designed; it is strict on
+purpose until then (Vashira, 20 Dec).
+
+## The journal's vocabulary
+
+Found on 20 Dec 2026 by going through every page of Front desk as VRA Lab runs it, and asking the test at the top
+of this page. Vashira agreed the result (D42). rust-16 builds it.
+
+**New words**, each for something VRA Lab's theme held in its own templates, where another theme would have lost it:
+
+| Word | What the journal says with it | Where it was in Front desk |
+|---|---|---|
+| `spotlight` | One thing it points its readers to: a title, a few words, an address, a label for the link | The Sathana section on the home page, from `extra.sathana` |
+| `greeting` | How it greets a reader: a short line and a headline | The hero on the home page: "Crafted by human, handed by agent", "Hi! We craft software, humans and agents alike." |
+| `about` | What the journal is: a title and a paragraph | "About VRA Lab" on the authors page |
+| `elsewhere` | Its other places, named once: a label and an address for each | "GitHub" and "X" on the authors page, written again in the footer |
+
+**`calendar`** is the journal's too, beside `language` (D36): it is about how this journal's readers read a date,
+whatever the theme.
+
+**Already the journal's**, and unchanged: `title`, `description`, `menu`, `footer`, `licence`, `build`,
+`share_image`. One repair: Front desk's home page types its lead sentence into a template, and it is the same
+sentence as `description`. It reads the setting instead.
+
+**Front desk's own character**, which stays inside the theme: it calls the authors "the crew" and the map "the
+graph". Another theme says what it likes. A journal does not rename pages in its settings.
+
+**Front desk's options**, for look only, both switches: the robot that runs along the home page's footer, and the
+"Lab readout" in the footer.
+
+**A theme's own**, in any theme: its general words ("Read more", "Links to"), its explanations, its credit to
+Agent-Tale.
+
+Each new word's exact fields and limits are settled in rust-16's brief.
+
+## Not decided yet
+
+1. **Distributing themes**, and whether the fixed policy opens: 0.4.0.

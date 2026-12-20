@@ -1,0 +1,25 @@
+{
+  "contentHash": "643bc9f03cd86d67",
+  "file": "crlf.md",
+  "frontmatter": {
+    "date": "2026-01-25T00:00:00.000Z",
+    "draft": false,
+    "tags": [],
+    "title": "CRLF line endings",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 1,
+    "text": "1 min read",
+    "words": 10
+  },
+  "wikilinks": [
+    {
+      "collection": null,
+      "displayText": "target-a",
+      "heading": null,
+      "raw": "[[target-a]]",
+      "slug": "target-a"
+    }
+  ]
+}

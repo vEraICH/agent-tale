@@ -1,0 +1,1 @@
+{% if list.topic %}{{ list.count }} tale{% if list.count != 1 %}s{% endif %} about {{ list.topic.name }}.{% else %}{{ list.count }} tale{% if list.count != 1 %}s{% endif %}, newest first.{% endif %}

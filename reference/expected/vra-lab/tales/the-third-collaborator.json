@@ -1,0 +1,23 @@
+{
+  "contentHash": "fcf58cb97f52dc94",
+  "file": "the-third-collaborator.md",
+  "frontmatter": {
+    "date": "2026-04-02T00:00:00.000Z",
+    "description": "We talk about AI replacing humans or augmenting them. We rarely talk about the third thing: what they build together that neither could alone.",
+    "draft": false,
+    "tags": [
+      "ai",
+      "society",
+      "philosophy",
+      "human-ai"
+    ],
+    "title": "The Third Collaborator",
+    "type": "post"
+  },
+  "readingTime": {
+    "minutes": 3,
+    "text": "3 min read",
+    "words": 525
+  },
+  "wikilinks": []
+}

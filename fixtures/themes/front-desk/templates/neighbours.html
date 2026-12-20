@@ -1,0 +1,9 @@
+{% set shown = tale.neighbours[:6] %}{% set slots = [[26, 21], [76, 27], [34, 82], [74, 68], [23, 37], [50, 8]] %}<section class="neighbours" aria-labelledby="neighbours-title">
+<h2 id="neighbours-title" class="label">This tale's neighbours</h2>
+<div class="mini{% if shown | length > 3 %} mini-many{% endif %}" aria-hidden="true">
+<svg class="mini-lines" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">{% for n in shown %}<line x1="50" y1="51" x2="{{ slots[loop.index0][0] }}" y2="{{ slots[loop.index0][1] }}" vector-effect="non-scaling-stroke"/>{% endfor %}</svg>
+<span class="n n-0">{{ tale.title | before(":") }}</span>
+{% for n in shown %}<span class="n n-{{ loop.index }}">{{ n.title | before(":") }}</span>
+{% endfor %}</div>
+{% if tale.neighbours | length > 6 %}<p class="mini-more"><a href="/graph/">and {{ tale.neighbours | length - 6 }} more on the graph</a></p>
+{% endif %}</section>
