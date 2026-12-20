@@ -98,7 +98,7 @@ When ending a session, Mao should:
 | `docs/product/manifesto.md` | What Agent-Tale is for. Approved 2026-12-16. |
 | `docs/product/proof-and-meaning.md` | How Agent-Tale differs from a record of work. |
 | `docs/design/front-desk/` | The approved designs for VRA Lab's theme. |
-| `docs/design/default-theme/` | The approved design for the default theme (rust-09): three styles, 54 screens. |
+| `docs/design/default-theme/` | The approved design for the default theme (rust-09): three styles, 84 screens. |
 | `docs/devlog/` | The crew's devlogs. |
 
 **Do not read all docs upfront.** Read what the task in hand needs.

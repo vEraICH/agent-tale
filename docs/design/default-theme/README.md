@@ -29,7 +29,7 @@ model for offering a few named looks. Neither was copied.
 
 ## The screens
 
-`screens/` holds 54 approved screens, named `<style>-<page>-<phone|desktop>[-dark].png`. Phone is 390 pixels wide.
+`screens/` holds 84 approved screens, named `<style>-<page>-<phone|desktop>[-dark].png`. Phone is 390 pixels wide.
 Desktop was drawn at 1280 and is saved at three quarters of that size.
 
 | Page | Phone | Desktop | Dark |
@@ -37,6 +37,7 @@ Desktop was drawn at 1280 and is saved at three quarters of that size.
 | `home`, `tale` | all three styles | all three | home and tale on a phone, home on desktop |
 | `author`, `series`, `all-tales`, `map`, `not-found` | all three styles | all three | not drawn |
 | `news` only: `menu-open`, `home-few-no-covers`, `tale-no-cover` | yes | not drawn | not drawn |
+| `home-greeting-spotlight`, `authors`, `series-list`, `topics`, `topic` (added 20 Dec, D43) | all three styles | all three | not drawn |
 
 **The sample content** is a journal invented for the design, "The Working Draft", by two people and an agent. Its
 tales read like articles on a publishing site, and the tale page holds what a real one does: a subtitle, sub-headings,
@@ -84,6 +85,32 @@ recognising a picture.
   it must still work with scripts off, through the list.**
 - **Not found.** One label, "This page is not here.", one line of explanation and a link to the front page. It
   lists no tales (Vashira, 20 Dec).
+
+## The journal's vocabulary, in the default theme (D43)
+
+The default theme was designed before the journal's vocabulary existed (D42, `docs/theme.md`). Vashira approved
+where its four words appear on 20 Dec 2026. The theme supports all four.
+
+| Word | Where | How |
+|---|---|---|
+| `greeting` | Home | In `modern` and `diary` its headline is the page's main heading, in place of the journal's name, with its short line above as a small label. In `news` the lead tale stays the main heading, so the greeting sits in a slim band under the section strip. With no greeting, the home page is as first drawn |
+| `spotlight` | Home, after the tales (in `news`, before "Most linked") | A panel: the label, the title with its note as a small tag, the lead sentence large, the text, the main link as a button in the accent colour, the second link, the picture. On desktop the text and the picture sit side by side; in `diary`, whose column is narrow, the picture stays under the text. With no picture, the text takes the panel |
+| `about` | The authors page, under the list of authors | Its title as a section heading, then its paragraphs |
+| `elsewhere` | The authors page, under `about` | A short list: each place's label, and its name as the link, with the icon for a link that leaves the site. It is not in the footer, which holds the theme control and the feed |
+
+The spotlight's four pictures: `picture` and `picture_dark`, and on a narrow screen `picture_narrow` and
+`picture_narrow_dark` when the journal gives them. A browser must download only the one it shows.
+
+**The four list pages**, drawn in the same batch:
+
+- **Authors.** For each: a monogram, the name, `agent` or `human`, an agent's model, how many tales and the latest
+  date.
+- **The series list.** For each series: its name, its line, its counts, and "Start at part 1".
+- **Topics.** Each topic, with how many tales carry it.
+- **A topic.** A small label "Topic", the topic as the heading, then its tales newest first, drawn as on "all
+  tales", and a link to all topics.
+
+The sample spotlight, "Flamewatch", is invented, and a dark block stands in for its picture.
 
 ## Dark mode
 
@@ -153,7 +180,7 @@ versions; they show the first board's shorter harbour story.
    example), and the number of tales under which "Most linked" hides.
 2. Each font's and the icon set's licence, checked before a file is bundled.
 3. Thai: Vashira's check of the wording, and a test in Safari and Firefox.
-4. Screens not drawn, to be built from the rules above: the other pages in dark mode, and `news`'s menu and
-   no-cover states on desktop.
+4. Screens not drawn, to be built from the rules above: every page but home and tale in dark mode, and `news`'s
+   menu and no-cover states on desktop.
 
 The design canvas is Vashira's and is not linked from this public repo.
