@@ -7,12 +7,14 @@
 //! 1. a `<script>` with code in it, or an event attribute (`onclick` and the rest);
 //! 2. a `<style>` block, or a `style` attribute;
 //! 3. a script that is not one of the theme's listed files;
-//! 4. a stylesheet, script, frame, object or font loaded from another site;
+//! 4. anything loaded from another site: a stylesheet, script, frame, object, font, picture,
+//!    video or sound, a manifest, an SVG `<use>`; and what the header cannot block: a refresh
+//!    that sends the reader to another site, `dns-prefetch` or `preconnect` to one, and `ping`;
 //! 5. a `<base>` element, or a `javascript:` address.
 //!
-//! A theme's stylesheets are read for rule 4 as well: an `@import`, or a font in `@font-face`,
-//! from another site. Pictures from another site are allowed over `https`, as the policy allows
-//! them.
+//! A theme's stylesheets are read for rule 4 as well: an `@import`, or any `url()`, that leads to
+//! another site. A `data:` picture is the page's own, and passes. A link to another site
+//! (`<a href>`) is not a load, and passes.
 //!
 //! It reads a page with [`crate::scan`], not a parser: what it could miss is said there and in
 //! the pull request for rust-15.
@@ -24,6 +26,9 @@ use crate::scan::{Attr, Token, line_of, scan};
 pub struct Finding {
     pub line: usize,
     pub message: String,
+    /// For a picture from another site: its address as the page writes it, so a caller can say
+    /// which tale it came from.
+    pub picture: Option<String>,
 }
 
 /// What a page is checked against.
@@ -34,6 +39,9 @@ pub struct Rules<'a> {
     /// The site's address (`https://journal.example`), or empty. An address there is the site's
     /// own.
     pub site_url: &'a str,
+    /// The page is a redirect's page the engine wrote: its refresh goes where the journal's
+    /// settings say, which may be another site (D30).
+    pub redirect: bool,
 }
 
 /// Where an address leads.
@@ -51,10 +59,12 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
     // What a `<noscript>` holds is text to a browser that runs scripts, and markup to one that
     // does not: it is read as both.
     let mut hidden: Vec<(usize, usize)> = Vec::new();
+    let mut pictures: Vec<(usize, String)> = Vec::new();
     let mut note = |at: usize, message: String| {
         found.push(Finding {
             line: line_of(html, at),
             message,
+            picture: None,
         });
     };
     for token in scan(html) {
@@ -97,6 +107,10 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
                     "<{name}> has a style attribute; a page has no style of its own: a theme's style is in its stylesheets"
                 ),
             );
+        }
+        // A picture in an old attribute: `<body background>`, `<td background>`.
+        if let Some(address) = get("background") {
+            pictures.push((at, address.to_owned()));
         }
         // 5. Addresses that run code.
         for attr in &attrs {
@@ -150,26 +164,119 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
             "link" => {
                 let rel = get("rel").unwrap_or_default().to_ascii_lowercase();
                 let rels: Vec<&str> = rel.split_ascii_whitespace().collect();
+                let has = |r: &str| rels.contains(&r);
                 let as_ = get("as").unwrap_or_default().trim().to_ascii_lowercase();
-                let what = if rels.contains(&"stylesheet") {
-                    Some("a stylesheet")
-                } else if rels.contains(&"modulepreload") {
-                    Some("a script")
-                } else if rels.contains(&"preload") || rels.contains(&"prefetch") {
-                    match as_.as_str() {
-                        "image" => None,
-                        "font" => Some("a font"),
-                        "style" => Some("a stylesheet"),
-                        "script" => Some("a script"),
-                        _ => Some("a file"),
+                let href = get("href").unwrap_or_default();
+                if has("dns-prefetch") || has("preconnect") {
+                    if away(href) {
+                        note(
+                            at,
+                            format!(
+                                "<link rel=\"{rel}\"> reaches out to another site, {href}: the header cannot stop it, and it tells that site a reader came"
+                            ),
+                        );
+                    }
+                } else if rels.iter().any(|r| r.contains("icon"))
+                    || ((has("preload") || has("prefetch")) && as_ == "image")
+                {
+                    pictures.push((at, href.to_owned()));
+                    if let Some(set) = get("imagesrcset") {
+                        pictures.extend(srcset(set).into_iter().map(|a| (at, a)));
                     }
                 } else {
-                    None
-                };
-                if let (Some(what), Some(href)) = (what, get("href"))
-                    && away(href)
+                    let what = if has("stylesheet") {
+                        Some("a stylesheet")
+                    } else if has("modulepreload") {
+                        Some("a script")
+                    } else if has("manifest") {
+                        Some("a manifest")
+                    } else if has("preload") || has("prefetch") || has("prerender") {
+                        match as_.as_str() {
+                            "font" => Some("a font"),
+                            "style" => Some("a stylesheet"),
+                            "script" => Some("a script"),
+                            "audio" | "video" | "track" => Some("a video or sound"),
+                            _ => Some("a file"),
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(what) = what
+                        && away(href)
+                    {
+                        note(at, format!("loads {what} from another site: {href}"));
+                    }
+                }
+            }
+            "img" | "image" | "feimage" => {
+                // Outside svg, a browser reads `<image>` as `<img>`.
+                for key in ["src", "href", "xlink:href", "lowsrc", "dynsrc"] {
+                    if let Some(address) = get(key) {
+                        pictures.push((at, address.to_owned()));
+                    }
+                }
+                if let Some(set) = get("srcset") {
+                    pictures.extend(srcset(set).into_iter().map(|a| (at, a)));
+                }
+            }
+            "input" => {
+                let image = get("type").is_some_and(|t| t.trim().eq_ignore_ascii_case("image"));
+                if image && let Some(address) = get("src") {
+                    pictures.push((at, address.to_owned()));
+                }
+            }
+            "video" | "audio" | "source" | "track" => {
+                if let Some(address) = get("src").filter(|a| away(a)) {
+                    note(
+                        at,
+                        format!("loads a video or sound from another site: {address}"),
+                    );
+                }
+                if let Some(address) = get("poster") {
+                    pictures.push((at, address.to_owned()));
+                }
+                // A `<picture>`'s sources.
+                if let Some(set) = get("srcset") {
+                    pictures.extend(srcset(set).into_iter().map(|a| (at, a)));
+                }
+            }
+            "use" => {
+                for key in ["href", "xlink:href"] {
+                    if let Some(address) = get(key).filter(|a| away(a)) {
+                        note(
+                            at,
+                            format!("uses a drawing from another site: {address}"),
+                        );
+                    }
+                }
+            }
+            "a" | "area" => {
+                if let Some(ping) = get("ping")
+                    && let Some(address) = ping.split_ascii_whitespace().find(|a| away(a))
                 {
-                    note(at, format!("loads {what} from another site: {href}"));
+                    note(
+                        at,
+                        format!(
+                            "<{name}> pings another site when it is followed, {address}: the header cannot stop it"
+                        ),
+                    );
+                }
+            }
+            "meta" => {
+                let refresh = get("http-equiv")
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("refresh"));
+                if refresh
+                    && !rules.redirect
+                    && let Some(to) = get("content").and_then(refresh_target)
+                    && away(&to)
+                    && !clean(&to).to_ascii_lowercase().starts_with("javascript:")
+                {
+                    note(
+                        at,
+                        format!(
+                            "a refresh sends the reader to another site, {to}: the header cannot stop it"
+                        ),
+                    );
                 }
             }
             "iframe" | "frame" => {
@@ -193,6 +300,18 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
             _ => {}
         }
     }
+    // Pictures from the site itself, and `data:` ones, pass.
+    for (at, address) in pictures {
+        if lead(&address, page_path, rules.site_url) == Lead::Away && !is_data(&address) {
+            found.push(Finding {
+                line: line_of(html, at),
+                message: format!(
+                    "shows a picture from another site, {address}; a page loads pictures only from the journal's own site"
+                ),
+                picture: Some(address),
+            });
+        }
+    }
     for (start, end) in hidden {
         let lines_before = line_of(html, start) - 1;
         found.extend(
@@ -200,7 +319,7 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
                 .into_iter()
                 .map(|f| Finding {
                     line: f.line + lines_before,
-                    message: f.message,
+                    ..f
                 }),
         );
     }
@@ -208,45 +327,142 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
     found
 }
 
-/// Every finding in a theme's stylesheet: an `@import` or a font from another site.
+/// Every finding in a theme's stylesheet: an `@import`, or any `url()`, that leads to another
+/// site (a `data:` address is the stylesheet's own). Comments are not read.
 pub fn stylesheet(css: &str, css_path: &str, rules: &Rules) -> Vec<Finding> {
+    let css = &without_comments(css);
     let mut found = Vec::new();
-    let away = |address: &str| lead(address, css_path, rules.site_url) == Lead::Away;
+    let away =
+        |address: &str| lead(address, css_path, rules.site_url) == Lead::Away && !is_data(address);
+    let mut note = |at: usize, message: String| {
+        found.push(Finding {
+            line: line_of(css, at),
+            message,
+            picture: None,
+        });
+    };
     let lower = css.to_ascii_lowercase();
-    // `@import url(x)` and `@import "x"`.
+    // `@import "x"`; `@import url(x)` is found below, as every `url()` is.
     for (at, _) in lower.match_indices("@import") {
-        if let Some(address) = first_address(&css[at + "@import".len()..])
-            && away(&address)
+        let rest = css[at + "@import".len()..].trim_start();
+        if rest.starts_with(['"', '\''])
+            && let Some(address) = first_address(rest).filter(|a| away(a))
         {
-            found.push(Finding {
-                line: line_of(css, at),
-                message: format!("imports a stylesheet from another site: {address}"),
-            });
+            note(
+                at,
+                format!("imports a stylesheet from another site: {address}"),
+            );
         }
     }
-    // A font's `url(…)` inside `@font-face { … }`.
-    for (at, _) in lower.match_indices("@font-face") {
-        let Some(open) = lower[at..].find('{') else {
+    // The `@font-face` blocks, for the message.
+    let fonts: Vec<(usize, usize)> = lower
+        .match_indices("@font-face")
+        .filter_map(|(at, _)| {
+            let start = at + lower[at..].find('{')?;
+            let end = lower[start..].find('}').map_or(css.len(), |e| start + e);
+            Some((start, end))
+        })
+        .collect();
+    for (at, _) in lower.match_indices("url(") {
+        let Some(address) = first_address(&css[at..]).filter(|a| away(a)) else {
             continue;
         };
-        let start = at + open + 1;
-        let end = lower[start..].find('}').map_or(css.len(), |e| start + e);
-        let block = &css[start..end];
-        let mut from = 0;
-        while let Some(u) = block.to_ascii_lowercase()[from..].find("url(") {
-            let here = from + u;
-            if let Some(address) = first_address(&block[here..])
-                && away(&address)
-            {
-                found.push(Finding {
-                    line: line_of(css, start + here),
-                    message: format!("loads a font from another site: {address}"),
-                });
+        let imported = lower[..at].trim_end().ends_with("@import");
+        let what = if imported {
+            "imports a stylesheet from another site"
+        } else if fonts.iter().any(|&(a, b)| a < at && at < b) {
+            "loads a font from another site"
+        } else {
+            "loads a picture or file from another site"
+        };
+        note(at, format!("{what}: {address}"));
+    }
+    found.sort_by_key(|f| f.line);
+    found
+}
+
+/// The stylesheet with its comments made spaces, line breaks kept, so lines still count.
+fn without_comments(css: &str) -> String {
+    let mut out = String::with_capacity(css.len());
+    let mut rest = css;
+    while let Some(open) = rest.find("/*") {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 2..];
+        let close = after.find("*/").map_or(after.len(), |c| c + 2);
+        let comment = &rest[open..open + 2 + close];
+        out.extend(comment.chars().map(|c| if c == '\n' { '\n' } else { ' ' }));
+        rest = &rest[open + 2 + close..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A `data:` address: a picture written into the page itself.
+fn is_data(address: &str) -> bool {
+    clean(address).to_ascii_lowercase().starts_with("data:")
+}
+
+/// The addresses in a `srcset`: each candidate's address, before its width or density.
+fn srcset(set: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = set;
+    loop {
+        rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || c == ',');
+        if rest.is_empty() {
+            return found;
+        }
+        let end = rest
+            .find(|c: char| c.is_ascii_whitespace())
+            .unwrap_or(rest.len());
+        let address = &rest[..end];
+        if let Some(trimmed) = address.strip_suffix(',') {
+            // No descriptors: the comma ends the candidate.
+            found.push(trimmed.trim_end_matches(',').to_owned());
+            rest = &rest[end..];
+            continue;
+        }
+        found.push(address.to_owned());
+        rest = &rest[end..];
+        // Skip the descriptors, up to the next comma outside brackets.
+        let mut depth = 0usize;
+        let mut cut = rest.len();
+        for (i, c) in rest.char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth = depth.saturating_sub(1),
+                ',' if depth == 0 => {
+                    cut = i + 1;
+                    break;
+                }
+                _ => {}
             }
-            from = here + 4;
+        }
+        rest = &rest[cut..];
+    }
+}
+
+/// Where a refresh's `content` sends the reader: `0; url=/x`, `5;URL='/x'`, `0, /x`.
+fn refresh_target(content: &str) -> Option<String> {
+    let rest = content.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let rest = rest.strip_prefix([';', ','])?;
+    let mut rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    if rest.len() >= 3 && rest[..3].eq_ignore_ascii_case("url") {
+        let after = rest[3..].trim_start_matches(|c: char| c.is_ascii_whitespace());
+        if let Some(value) = after.strip_prefix('=') {
+            rest = value.trim_start_matches(|c: char| c.is_ascii_whitespace());
         }
     }
-    found
+    let target = match rest.chars().next() {
+        Some(q @ ('"' | '\'')) => {
+            let inner = &rest[1..];
+            inner.find(q).map_or(inner, |e| &inner[..e])
+        }
+        _ => rest,
+    };
+    let target = target.trim();
+    (!target.is_empty()).then(|| target.to_owned())
 }
 
 /// The address at the start of `text` (after spaces): in `url(…)`, with or without quotes, or
@@ -323,10 +539,7 @@ fn runs_code(element: &str, attr: &str, value: &str) -> bool {
     }
     if element == "meta" && attr == "content" {
         // `0; url=javascript:…` in a refresh.
-        let lower = value.to_ascii_lowercase();
-        return lower
-            .find("url=")
-            .is_some_and(|at| is_js(value[at + 4..].trim_matches(['\'', '"', ' '])));
+        return refresh_target(value).is_some_and(|to| is_js(&to));
     }
     false
 }
@@ -419,6 +632,7 @@ mod tests {
             &Rules {
                 scripts: &scripts,
                 site_url: SITE,
+                redirect: false,
             },
         )
         .into_iter()
@@ -456,8 +670,47 @@ mod tests {
 
     #[test]
     fn a_clean_page_has_no_findings() {
-        let html = "<!doctype html><html><head><link rel=\"stylesheet\" href=\"/assets/style.css\"><link rel=\"preload\" as=\"font\" href=\"/assets/f.woff2\"><link rel=\"canonical\" href=\"https://elsewhere.example/a\"><script src=\"/assets/menu.js\" defer></script></head><body><a href=\"https://elsewhere.example\">x</a><img src=\"https://pictures.example/a.png\"><svg><path fill=\"red\"/></svg><p>onclick=\"x\" style=\"y\" &lt;script&gt;</p></body></html>";
+        let html = "<!doctype html><html><head><link rel=\"stylesheet\" href=\"/assets/style.css\"><link rel=\"preload\" as=\"font\" href=\"/assets/f.woff2\"><link rel=\"canonical\" href=\"https://elsewhere.example/a\"><script src=\"/assets/menu.js\" defer></script></head><body><a href=\"https://elsewhere.example\">x</a><img src=\"/images/a.png\" srcset=\"/images/a-2x.png 2x, data:image/png;base64,iVBOR= 3x\"><img src=\"data:image/gif;base64,R0lGOD==\"><link rel=\"icon\" href=\"/assets/favicon.svg\"><meta http-equiv=\"refresh\" content=\"30; url=/tales/\"><a href=\"/a\" ping=\"/count\">a</a><svg><use href=\"#mark\"/><path fill=\"red\"/></svg><p>onclick=\"x\" style=\"y\" &lt;script&gt;</p></body></html>";
         assert_eq!(messages(html), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_preloaded_picture_and_its_srcset_are_pictures() {
+        assert_eq!(
+            messages(
+                "<link rel=\"preload\" as=\"image\" href=\"/a.png\" imagesrcset=\"https://cdn.example/a.png 2x\">"
+            ),
+            [
+                "shows a picture from another site, https://cdn.example/a.png; a page loads pictures only from the journal's own site"
+            ]
+        );
+        assert_eq!(
+            messages("<link rel=\"apple-touch-icon\" href=\"//cdn.example/i.png\">").len(),
+            1
+        );
+    }
+
+    #[test]
+    fn the_addresses_of_a_srcset_and_of_a_refresh() {
+        // An address is everything up to a space, commas included, as a browser reads it.
+        assert_eq!(
+            srcset(" /a.png 1x,https://x.example/b,c.png 2x , data:image/png;base64,AA== 3x"),
+            [
+                "/a.png",
+                "https://x.example/b,c.png",
+                "data:image/png;base64,AA=="
+            ]
+        );
+        assert_eq!(srcset("a.png, b.png 2x"), ["a.png", "b.png"]);
+        for (content, to) in [
+            ("0; url=https://x.example/", Some("https://x.example/")),
+            ("5;URL='/a'", Some("/a")),
+            ("0 , https://x.example", Some("https://x.example")),
+            ("0;url = \"//x.example\"", Some("//x.example")),
+            ("30", None),
+        ] {
+            assert_eq!(refresh_target(content).as_deref(), to, "{content}");
+        }
     }
 
     #[test]
@@ -469,6 +722,7 @@ mod tests {
             &Rules {
                 scripts: &scripts,
                 site_url: "",
+                redirect: false,
             },
         );
         assert_eq!(found.len(), 1);
@@ -493,6 +747,7 @@ mod tests {
             &Rules {
                 scripts: &[],
                 site_url: SITE,
+                redirect: false,
             },
         );
         let lines: Vec<usize> = found.iter().map(|f| f.line).collect();
@@ -532,13 +787,18 @@ mod tests {
                 &Rules {
                     scripts: &[],
                     site_url: SITE,
+                    redirect: false,
                 },
             )
             .into_iter()
             .map(|f| f.message)
             .collect::<Vec<_>>()
         };
-        assert!(check("@font-face { src: url(\"figtree.woff2\") format(\"woff2\"); }\n.a { background: url(https://pictures.example/a.png) }").is_empty());
+        assert!(check("@font-face { src: url(\"figtree.woff2\") format(\"woff2\"); }\n.a { background: url(/images/a.png), url(data:image/png;base64,iVBOR=) }\n/* url(https://pictures.example/old.png) */").is_empty());
+        assert_eq!(
+            check(".a {\n  background: url( 'https://pictures.example/a.png' );\n}"),
+            ["loads a picture or file from another site: https://pictures.example/a.png"]
+        );
         assert_eq!(
             check(
                 "@import url(\"https://fonts.example/css\");\n@import 'https://fonts.example/b';\n@import \"own.css\";"

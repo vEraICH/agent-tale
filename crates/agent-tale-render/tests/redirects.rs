@@ -101,7 +101,7 @@ const SETTINGS: &str = "redirects:
     to: /tales/next/#top
 ";
 
-const POLICY: &str = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
+const POLICY: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
 
 #[test]
 fn the_page_for_a_tale_s_old_address() {

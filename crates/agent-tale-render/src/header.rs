@@ -10,9 +10,11 @@
 
 use crate::scan::{Attr, Token, scan};
 
-/// The policy: a page may load only from its own site, with pictures also over `https` (and as
-/// `data:`); no inline script or style; no `<base>` elsewhere; no form sends anything.
-pub const SECURITY_POLICY: &str = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
+/// The policy: a page loads only from its own site, pictures included (and `data:` pictures,
+/// written into the page); no inline script or style; no `<base>` elsewhere; no form sends
+/// anything. Nothing is loaded from another site, so a theme or a tale cannot carry a tracking
+/// picture (rust-15a).
+pub const SECURITY_POLICY: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
 
 /// The header as the engine writes it.
 pub(crate) fn header_tag() -> String {

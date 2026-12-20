@@ -345,9 +345,11 @@ fn is_language_tag(text: &str) -> bool {
             .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-/// A script's path under `assets/`: plain parts joined by `/`, ending in `.js` or `.mjs`.
+/// A script's path under `assets/`: plain parts joined by `/`, ending in `.js` or `.mjs`,
+/// whatever its letters (`EVIL.JS`).
 fn is_script_path(text: &str) -> bool {
-    (text.ends_with(".js") || text.ends_with(".mjs"))
+    let lower = text.to_ascii_lowercase();
+    (lower.ends_with(".js") || lower.ends_with(".mjs"))
         && !text.contains('\\')
         && text
             .split('/')

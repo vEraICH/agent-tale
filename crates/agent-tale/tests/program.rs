@@ -699,3 +699,32 @@ share_image: /share.png
     assert_eq!(run(&["build", s(&j.0)]).code, 0);
     assert!(j.read("_site/index.html").contains("image=||\n"));
 }
+
+#[test]
+fn build_and_check_name_the_journal_s_own_pages_that_go_out_without_the_header() {
+    let j = journal("own-pages");
+    let r = run(&["check", s(&j.0)]);
+    assert!(!r.stderr.contains("own pages"), "{}", r.stderr);
+    j.write("public/google1234.html", "google-site-verification\n");
+    for command in ["check", "build"] {
+        let r = run(&[command, s(&j.0)]);
+        assert_eq!(r.code, 0, "{}", r.stderr);
+        assert!(
+            r.stderr.contains(
+                "1 of the journal's own pages in public/ goes out as it is, without the security header: google1234.html.\n"
+            ),
+            "{}",
+            r.stderr
+        );
+    }
+    j.write("public/b/c.html", "x\n");
+    let r = run(&["check", "--strict", s(&j.0)]);
+    assert_eq!(
+        r.code, 0,
+        "not a warning, so --strict lets it pass: {}",
+        r.stderr
+    );
+    assert!(r.stderr.contains(
+        "2 of the journal's own pages in public/ go out as they are, without the security header: b/c.html, google1234.html.\n"
+    ));
+}
