@@ -98,7 +98,8 @@ impl<'a> Published<'a> {
 /// What `tale.html` gets:
 ///
 /// - `site`: `title`, `url`, `language`, `menu` (`label`, `href`, `current`), `groups` (`label`,
-///   `links`), `licence`, `build`, `extra` (the journal's own values, by name);
+///   `links`), `licence`, `build`, `description`, `calendar`, and the journal's vocabulary:
+///   `spotlight`, `greeting`, `about`, `elsewhere` (see [`site_value`]);
 /// - `readout`: `tales`, `links`, `last_tale` (a date), `build`;
 /// - `page`: `path`, `canonical`, `description`;
 /// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`,
@@ -967,7 +968,42 @@ fn site_value(site: &Site, path: &str) -> Value {
         groups => groups,
         licence => site.licence.clone(),
         build => maybe(site.build.clone()),
-        extra => site.extra.clone(),
+        description => maybe((!site.description.trim().is_empty()).then(|| site.description.clone())),
+        calendar => site.calendar.as_str(),
+        spotlight => maybe(site.spotlight.as_ref().map(spotlight_value)),
+        greeting => maybe(site.greeting.as_ref().map(|g| context! {
+            headline => g.headline.clone(),
+            line => maybe(g.line.clone()),
+        })),
+        about => maybe(site.about.as_ref().map(|a| context! {
+            title => a.title.clone(),
+            text => a.text.clone(),
+            paragraphs => a.paragraphs(),
+        })),
+        elsewhere => site
+            .elsewhere
+            .iter()
+            .map(|p| context! { label => p.label.clone(), name => maybe(p.name.clone()), href => p.to.clone() })
+            .collect::<Vec<_>>(),
+    }
+}
+
+/// The spotlight as a template gets it: `title`, `link` and `more` (each `label`, `href`),
+/// `label`, `note`, `lead`, `text`, `picture`, `picture_dark`, `picture_alt`. A field not set is
+/// missing.
+fn spotlight_value(s: &agent_tale_core::Spotlight) -> Value {
+    let link = |l: &agent_tale_core::SettingsLink| context! { label => l.label.clone(), href => l.to.clone() };
+    context! {
+        title => s.title.clone(),
+        link => link(&s.link),
+        more => maybe(s.more.as_ref().map(link)),
+        label => maybe(s.label.clone()),
+        note => maybe(s.note.clone()),
+        lead => maybe(s.lead.clone()),
+        text => maybe(s.text.clone()),
+        picture => maybe(s.picture.clone()),
+        picture_dark => maybe(s.picture_dark.clone()),
+        picture_alt => maybe(s.picture_alt.clone()),
     }
 }
 

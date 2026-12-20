@@ -22,8 +22,12 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::{Chosen, Date, OptionValue, THEME_FILE, ThemeDescription, parse_theme_file};
-use minijinja::{AutoEscape, Environment, UndefinedBehavior, Value, context};
+use agent_tale_core::{
+    Calendar, Chosen, Date, OptionValue, THEME_FILE, ThemeDescription, parse_theme_file,
+};
+use minijinja::{AutoEscape, Environment, State, UndefinedBehavior, Value, context};
+
+use crate::dates::{self, Dates};
 
 use crate::header::with_header;
 
@@ -368,28 +372,35 @@ fn new_environment() -> Environment<'static> {
     env
 }
 
-/// `{{ value | date("day") }}`: a date the engine gave (ISO 8601) in one of a few fixed forms.
-///
-/// | Pattern | Example |
-/// |---|---|
-/// | `day` | `4 Apr 2026` |
-/// | `day_month` | `4 Apr` |
-/// | `month` | `Apr 2026` |
-/// | `month_full` | `April 2026` |
-/// | `year` | `2026` |
-/// | `ymd` | `2026-04-04` |
-/// | `iso` | `2026-04-04T00:00:00.000Z` |
-///
-/// Always in UTC. Month names are English: a limit for now.
-fn date_filter(value: String, pattern: String) -> Result<String, minijinja::Error> {
+/// `{{ value | date("day") }}`: a date the engine gave (ISO 8601) in one of a few fixed forms,
+/// in the journal's calendar and with month names in its language, read from the page's `site`
+/// (`calendar`, `language`). See [`crate::dates::format`] for the patterns. Always in UTC.
+fn date_filter(state: &State, value: String, pattern: String) -> Result<String, minijinja::Error> {
     let bad =
         |message: String| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, message);
     let date = Date::parse(&value).ok_or_else(|| bad(format!("date: not a date: {value:?}")))?;
-    format_date(date, &pattern).ok_or_else(|| {
+    dates::format(date, &pattern, page_dates(state)).ok_or_else(|| {
         bad(format!(
             "date: unknown pattern {pattern:?} (use day, day_month, month, month_full, year, ymd or iso)"
         ))
     })
+}
+
+/// How the page being written shows dates: from its `site`, or the common era in English.
+fn page_dates(state: &State) -> Dates {
+    let Some(site) = state.lookup("site") else {
+        return Dates::default();
+    };
+    let text = |key: &str| {
+        site.get_attr(key)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+    };
+    let calendar = match text("calendar").as_deref() {
+        Some("buddhist") => Calendar::Buddhist,
+        _ => Calendar::Gregorian,
+    };
+    Dates::new(calendar, &text("language").unwrap_or_default())
 }
 
 /// `{{ title | before(":") }}`: the text up to the first `separator`, without the spaces around
@@ -403,48 +414,10 @@ fn before_filter(value: String, separator: String) -> String {
     }
 }
 
-const FULL_MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/// A date in one of the `date` filter's patterns, or `None` for an unknown pattern.
+/// A date in one of the `date` filter's patterns, in the common era and in English; `None` for an
+/// unknown pattern.
 pub fn format_date(date: Date, pattern: &str) -> Option<String> {
-    let (year, month, day) = date.ymd();
-    let name = usize::try_from(month - 1)
-        .ok()
-        .and_then(|m| MONTHS.get(m))
-        .copied()
-        .unwrap_or("?");
-    let full = usize::try_from(month - 1)
-        .ok()
-        .and_then(|m| FULL_MONTHS.get(m))
-        .copied()
-        .unwrap_or("?");
-    Some(match pattern {
-        "day" => format!("{day} {name} {year}"),
-        "day_month" => format!("{day} {name}"),
-        "month" => format!("{name} {year}"),
-        "month_full" => format!("{full} {year}"),
-        "year" => year.to_string(),
-        "ymd" => format!("{year:04}-{month:02}-{day:02}"),
-        "iso" => date.to_string(),
-        _ => return None,
-    })
+    dates::format(date, pattern, Dates::default())
 }
 
 /// `&`, `<`, `>`, `"` and `'` as entities.

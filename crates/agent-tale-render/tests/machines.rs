@@ -25,7 +25,11 @@ fn site(url: &str) -> Site {
         build: None,
         share_image: None,
         share_image_alt: None,
-        extra: BTreeMap::new(),
+        spotlight: None,
+        greeting: None,
+        about: None,
+        elsewhere: Vec::new(),
+        calendar: agent_tale_core::Calendar::Gregorian,
     }
 }
 

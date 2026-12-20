@@ -55,7 +55,8 @@ fn vra_lab_builds_with_the_real_program() {
     let out = std::env::temp_dir().join(format!("agent-tale-vra-lab-{}", std::process::id()));
     let messages = build(&out);
     assert!(
-        messages.contains("Built 10 tales into 42 pages (82 files)"),
+        // 84: the two pictures of the spotlight's board came in rust-16.
+        messages.contains("Built 10 tales into 42 pages (84 files)"),
         "{messages}"
     );
     let first = files(&out);
@@ -84,8 +85,17 @@ fn vra_lab_builds_with_the_real_program() {
     }
     assert!(first.iter().any(|(p, _)| p == "share.png"));
     assert_eq!(text("rss.xml").matches("<item>").count(), 10);
-    // The settings reach the pages: the placeholder, never Sathana's real address.
-    assert!(text("index.html").contains("<a class=\"btn-main\" href=\"#sathana\">See Sathana</a>"));
+    // The settings reach the pages: the placeholder, never Sathana's real address; and the
+    // spotlight's pictures, from the journal's own files.
+    assert!(
+        text("index.html").contains("<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a>")
+    );
+    assert!(first.iter().any(|(p, _)| p == "images/sathana-board.png"));
+    assert!(
+        first
+            .iter()
+            .any(|(p, _)| p == "images/sathana-board-night.png")
+    );
     // Built again: the same bytes.
     build(&out);
     assert_eq!(first, files(&out));

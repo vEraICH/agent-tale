@@ -35,6 +35,7 @@
 
 #![forbid(unsafe_code)]
 
+mod dates;
 pub mod dev;
 mod header;
 mod html;

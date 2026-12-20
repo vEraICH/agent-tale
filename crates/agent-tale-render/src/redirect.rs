@@ -68,7 +68,11 @@ mod tests {
             build: None,
             share_image: None,
             share_image_alt: None,
-            extra: std::collections::BTreeMap::new(),
+            spotlight: None,
+            greeting: None,
+            about: None,
+            elsewhere: Vec::new(),
+            calendar: agent_tale_core::Calendar::Gregorian,
         }
     }
 
