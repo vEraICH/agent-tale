@@ -55,8 +55,9 @@ pub use series_file::{
     SeriesFile, SeriesFileProblem, SeriesFiles, parse_series_file, read_series_files,
 };
 pub use settings::{
-    Folders, REDIRECTS_LIMIT, Redirect, SETTINGS_FILE, Settings, SettingsGroup, SettingsLink,
-    SettingsRead, parse_settings,
+    About, Calendar, ELSEWHERE_LIMIT, Folders, Greeting, Place, REDIRECTS_LIMIT, Redirect,
+    SETTINGS_FILE, Settings, SettingsGroup, SettingsLink, SettingsRead, Spotlight, parse_settings,
+    primary_language,
 };
 pub use tale::{
     Body, Tale, body_of, find_tales, parse_options, parse_tale, read_body, read_tales,

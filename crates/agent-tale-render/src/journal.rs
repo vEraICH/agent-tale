@@ -223,6 +223,7 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
                         .warnings
                         .push(Problem::new(format!("{}/{warning}", theme_dir.display())));
                 }
+                said_but_not_shown(&theme, settings, &mut report);
                 let chosen = theme.choose(&settings.theme);
                 for (list, issues) in [
                     (&mut report.errors, &chosen.errors),
@@ -331,6 +332,30 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         ));
     }
 
+    // The spotlight's pictures are files of the journal.
+    if let Some(spot) = &settings.spotlight {
+        for (key, picture) in [
+            ("picture", &spot.picture),
+            ("picture_dark", &spot.picture_dark),
+            ("picture_narrow", &spot.picture_narrow),
+            ("picture_narrow_dark", &spot.picture_narrow_dark),
+        ] {
+            if let Some(picture) = picture
+                && !public
+                    .iter()
+                    .any(|(p, _)| *p == picture.trim_start_matches('/'))
+            {
+                report.errors.push(Problem::at(
+                    SETTINGS_FILE,
+                    format!(
+                        "spotlight.{key}: {picture} is not a file in {}/; put the picture there",
+                        folders.public
+                    ),
+                ));
+            }
+        }
+    }
+
     // The share picture must be in the site.
     if let Some(image) = &settings.share_image {
         let path = image.trim_start_matches('/');
@@ -346,7 +371,7 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     let redirects = redirect_pages(settings, &site, &files, &public, &mut report);
 
     // What the header would block in a reader's browser, said to the owner first.
-    let shown_text = tale_texts(&tales, &graph, settings, options);
+    let shown_text = own_texts(&tales, &graph, &authors, settings, options);
     inspect_built(&files, &redirects, &shown_text, &theme, &site, &mut report);
 
     if options.strict {
@@ -376,23 +401,25 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     })
 }
 
-/// A tale whose text is built, with that text as HTML: its file as the journal names it
-/// (`tales/a.md`), and its page's path in the site.
-struct TaleText {
+/// Text a journal wrote that its pages show, as HTML: its file as the journal names it
+/// (`tales/a.md`, `authors/ann.md`), and the page that shows it (a tale's own), or `None` for
+/// text many pages show (an author's words).
+struct OwnText {
     file: String,
-    page: String,
+    page: Option<String>,
     html: String,
 }
 
-/// Every tale whose text a page shows: published (or a draft, when drafts are shown), the one
+/// Every tale whose text a page shows, and every author's words. A tale: published (or a draft, when drafts are shown), the one
 /// file the graph took for its slug, and not withdrawn.
-fn tale_texts(
+fn own_texts(
     tales: &[agent_tale_core::Tale],
     graph: &agent_tale_core::Graph,
+    authors: &agent_tale_core::Authors,
     settings: &Settings,
     options: &Options,
-) -> Vec<TaleText> {
-    tales
+) -> Vec<OwnText> {
+    let mut texts: Vec<OwnText> = tales
         .iter()
         .filter_map(|tale| {
             let fm = tale.frontmatter.as_ref().ok()?;
@@ -403,13 +430,80 @@ fn tale_texts(
             let body = tale.body.as_ref()?;
             // Wikilinks do not change a picture's address, so none is resolved.
             let html = crate::render(body, &|_| None, &crate::Options::default()).html;
-            Some(TaleText {
+            Some(OwnText {
                 file: format!("{}/{}", settings.folders.tales, tale.file),
-                page: format!("tales/{}/index.html", tale.slug),
+                page: Some(format!("tales/{}/index.html", tale.slug)),
                 html,
             })
         })
-        .collect()
+        .collect();
+    // An author's words show on their page, the authors page and beside their tales.
+    texts.extend(authors.all().iter().map(|a| OwnText {
+        file: format!("{}/{}", settings.folders.authors, a.file),
+        page: None,
+        html: crate::render(&a.body, &|_| None, &crate::Options::default()).html,
+    }));
+    texts
+}
+
+/// A warning for each word the journal says that its theme does not show (D42: a journal can
+/// change its theme and lose nothing but the showing), and for a language the theme has no words
+/// in, when it names its languages.
+fn said_but_not_shown(theme: &Theme, settings: &Settings, report: &mut Report) {
+    let d = theme.description();
+    let supports = &d.supports;
+    let name = &d.name;
+    for (key, said, shown, what) in [
+        (
+            "spotlight",
+            settings.spotlight.is_some(),
+            supports.spotlight,
+            "a spotlight",
+        ),
+        (
+            "greeting",
+            settings.greeting.is_some(),
+            supports.greeting,
+            "a greeting",
+        ),
+        (
+            "about",
+            settings.about.is_some(),
+            supports.about,
+            "what a journal is (about)",
+        ),
+        (
+            "elsewhere",
+            !settings.elsewhere.is_empty(),
+            supports.elsewhere,
+            "a journal's other places (elsewhere)",
+        ),
+    ] {
+        if said && !shown {
+            report.warnings.push(Problem::at(
+                SETTINGS_FILE,
+                format!(
+                    "{key}: the theme {name} does not show {what}, so readers will not see it; it is kept for a theme that does"
+                ),
+            ));
+        }
+    }
+    let language = agent_tale_core::primary_language(&settings.language);
+    let languages = &supports.languages;
+    if !languages.is_empty()
+        && !languages
+            .iter()
+            .any(|l| *l == settings.language || agent_tale_core::primary_language(l) == language)
+    {
+        report.warnings.push(Problem::at(
+            SETTINGS_FILE,
+            format!(
+                "language: the theme {name} has its own words in {} only, not in {}; its pages show its words in those",
+                languages.join(", "),
+                settings.language
+            ),
+        ));
+    }
 }
 
 /// A finding of the checks: in a page or a stylesheet, at a line, and what it is.
@@ -421,7 +515,7 @@ type Found = (&'static str, usize, String);
 fn inspect_built(
     files: &[OutputFile],
     redirects: &[OutputFile],
-    tales: &[TaleText],
+    texts: &[OwnText],
     theme: &Theme,
     site: &Site,
     report: &mut Report,
@@ -432,27 +526,25 @@ fn inspect_built(
         site_url: &site.url,
         redirect: false,
     };
-    // A picture from another site in a tale's own text is the tale's to fix: said once, naming
-    // the tale, and not again for its page.
-    let mut from_tales: Vec<(&str, String)> = Vec::new();
-    for tale in tales {
-        for f in inspect::page(&tale.html, &tale.page, &rules) {
+    // A picture from another site in a tale's or an author's own text is that file's to fix:
+    // said once, naming the file, and not again for the pages that show it.
+    let mut from_texts: Vec<(Option<&str>, String)> = Vec::new();
+    for text in texts {
+        let page = text.page.as_deref();
+        for f in inspect::page(&text.html, page.unwrap_or("index.html"), &rules) {
             let Some(address) = f.picture else {
                 continue;
             };
-            if from_tales
-                .iter()
-                .any(|(p, a)| *p == tale.page && *a == address)
-            {
+            if from_texts.iter().any(|(p, a)| *p == page && *a == address) {
                 continue;
             }
             report.errors.push(Problem::at(
-                tale.file.clone(),
+                text.file.clone(),
                 format!(
                     "shows a picture from another site, {address}; a page loads pictures only from the journal's own site, so put the picture in the journal (in public/) and link to it there"
                 ),
             ));
-            from_tales.push((&tale.page, address));
+            from_texts.push((page, address));
         }
     }
     let redirect_rules = Rules {
@@ -479,9 +571,9 @@ fn inspect_built(
         };
         let found = found.into_iter().filter(|f| {
             !f.picture.as_ref().is_some_and(|address| {
-                from_tales
+                from_texts
                     .iter()
-                    .any(|(p, a)| *p == file.path && a == address)
+                    .any(|(p, a)| p.is_none_or(|p| p == file.path) && a == address)
             })
         });
         let what = if is_page { "page" } else { "stylesheet" };
@@ -641,7 +733,11 @@ fn site_from(settings: &Settings) -> Site {
         build: settings.build.clone(),
         share_image: settings.share_image.clone(),
         share_image_alt: settings.share_image_alt.clone(),
-        extra: settings.extra.clone(),
+        spotlight: settings.spotlight.clone(),
+        greeting: settings.greeting.clone(),
+        about: settings.about.clone(),
+        elsewhere: settings.elsewhere.clone(),
+        calendar: settings.calendar,
     }
 }
 

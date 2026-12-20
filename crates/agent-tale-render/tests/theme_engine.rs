@@ -227,7 +227,7 @@ fn every_template_gets_the_theme_s_name_version_options_and_supports() {
     for (path, html) in &pages {
         assert_eq!(
             theme_line(html),
-            "test-theme|0.1.0|plain|False|False|False|en",
+            "test-theme|0.1.0|plain|False|False|False|en,th",
             "{path}"
         );
     }
@@ -243,7 +243,7 @@ fn a_good_value_reaches_every_template() {
     for (path, html) in template_pages(&s) {
         assert_eq!(
             theme_line(&html),
-            "test-theme|0.1.0|loud|True|False|False|en",
+            "test-theme|0.1.0|loud|True|False|False|en,th",
             "{path}"
         );
     }
@@ -273,7 +273,7 @@ fn an_option_the_theme_does_not_have_is_a_warning_and_is_ignored() {
     );
     assert_eq!(
         theme_line(&text(&s, "index.html")),
-        "test-theme|0.1.0|plain|False|False|False|en"
+        "test-theme|0.1.0|plain|False|False|False|en,th"
     );
 }
 
@@ -283,24 +283,20 @@ fn an_option_left_out_gets_its_default() {
     let s = site(&j);
     assert_eq!(
         theme_line(&text(&s, "tales/welcome/index.html")),
-        "test-theme|0.1.0|loud|False|False|False|en"
+        "test-theme|0.1.0|loud|False|False|False|en,th"
     );
 }
 
 #[test]
-fn extra_still_works_with_a_warning_that_it_goes() {
-    let j = journal("extra", "extra:\n  note: still here\n");
-    let s = site(&j);
-    let warnings = warnings(&s);
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
+fn extra_is_an_error_that_says_where_its_values_go() {
+    let j = journal("extra", "extra:\n  note: gone\n");
+    let errors = errors(&j);
+    assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
-        warnings[0].starts_with("agent-tale.yaml: extra: goes away in a coming version"),
-        "{warnings:?}"
+        errors[0].starts_with("agent-tale.yaml: extra: is no longer a setting. What the journal says goes to one of spotlight, greeting, about or elsewhere; how its theme looks goes to theme:"),
+        "{errors:?}"
     );
-    assert!(text(&s, "tales/welcome/index.html").contains("\nextra=still here\n"));
 }
-
-// ─── 3. Every script is listed ───
 
 #[test]
 fn a_script_the_description_does_not_list_is_an_error() {

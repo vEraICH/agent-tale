@@ -26,7 +26,19 @@ fn front_desk() -> Theme {
     Theme::load(&repo_root().join("fixtures/themes/front-desk")).unwrap_or_else(|e| panic!("{e}"))
 }
 
+/// VRA Lab's settings file, read: the journal's vocabulary comes from it.
+fn vra_lab_settings() -> agent_tale_core::Settings {
+    let raw =
+        std::fs::read_to_string(repo_root().join("fixtures/journals/vra-lab/agent-tale.yaml"))
+            .unwrap_or_else(|e| panic!("{e}"));
+    let read = agent_tale_core::parse_settings(&raw);
+    assert!(read.errors.is_empty(), "{:?}", read.errors);
+    read.settings.unwrap_or_else(|| unreachable!())
+}
+
+/// VRA Lab's site as these tests build it: its words from its settings file.
 fn site(build: Option<&str>) -> Site {
+    let vra_lab = vra_lab_settings();
     Site {
         title: "VRA Lab".into(),
         url: "https://www.vra-lab.tech".into(),
@@ -45,7 +57,11 @@ fn site(build: Option<&str>) -> Site {
         build: build.map(str::to_owned),
         share_image: None,
         share_image_alt: None,
-        extra: [("sathana".to_owned(), "#sathana".to_owned())].into(),
+        spotlight: vra_lab.spotlight,
+        greeting: vra_lab.greeting,
+        about: vra_lab.about,
+        elsewhere: vra_lab.elsewhere,
+        calendar: vra_lab.calendar,
     }
 }
 
@@ -61,6 +77,11 @@ fn vra_lab_series() -> SeriesFiles {
 }
 
 fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
+    build_with(tales, site, &front_desk())
+}
+
+/// With Front desk's options set: `theme` holds the journal's choices.
+fn build_with(tales: &[Tale], site: &Site, theme: &Theme) -> BTreeMap<String, Vec<u8>> {
     let graph = Graph::from_tales(tales, "posts");
     let journal = Journal {
         tales,
@@ -70,7 +91,7 @@ fn build(tales: &[Tale], site: &Site) -> BTreeMap<String, Vec<u8>> {
         public: &[],
         drafts: false,
     };
-    build_pages(journal, site, &front_desk())
+    build_pages(journal, site, theme)
         .unwrap_or_else(|e| panic!("{e}"))
         .files
         .into_iter()
@@ -1037,26 +1058,197 @@ fn the_home_page_has_the_hero_the_newest_tales_and_the_most_connected() {
 }
 
 #[test]
-fn the_sathana_section_takes_its_addresses_from_the_settings() {
+fn the_spotlight_comes_from_the_settings_word_for_word() {
     let tales = corpus(VRA_LAB_TALES);
     let home = page_of(&build(&tales, &site(None)), "index.html");
-    assert!(home.contains("<a class=\"btn-main\" href=\"#sathana\">See Sathana</a>"));
+    assert!(home.contains("<p class=\"sat-label\">Also from this lab</p>"));
+    assert!(home.contains("<span class=\"sat-name\">sathana</span></div>"));
+    assert!(home.contains("<h2 id=\"sat-h\" class=\"sat-h2\">AI-native project management. The roadmap computes itself.</h2>"));
+    assert!(home.contains("<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a>"));
+    // Four pictures, each its own image; the stylesheet shows one.
+    assert!(home.contains("<div class=\"px px-m1 sat-mock sat-pic sat-pic-both sat-pic-narrow\">"));
+    for (class, src) in [
+        ("sat-pic-day sat-pic-wide", "sathana-board.png"),
+        ("sat-pic-day sat-pic-small", "sathana-board-narrow.png"),
+        ("sat-pic-night sat-pic-wide", "sathana-board-night.png"),
+        (
+            "sat-pic-night sat-pic-small",
+            "sathana-board-narrow-night.png",
+        ),
+    ] {
+        assert!(
+            home.contains(&format!("<img class=\"{class}\" src=\"/images/{src}\"")),
+            "{class}"
+        );
+    }
+    assert!(!home.contains("<picture") && !home.contains("<source"));
     assert!(!home.contains("sat-chip"));
     assert!(!home.contains("Read how we built it"));
+    // Every field, a note and a second link among them.
     let mut full = site(None);
-    full.extra
-        .insert("sathana_version".into(), "Alpha · v0".into());
-    full.extra
-        .insert("sathana_story".into(), "/tales/how-we-built-it/".into());
+    if let Some(spot) = full.spotlight.as_mut() {
+        spot.note = Some("Alpha · v0".into());
+        spot.more = Some(agent_tale_core::SettingsLink {
+            label: "Read how we built it".into(),
+            to: "/tales/how-we-built-it/".into(),
+        });
+    }
     let home = page_of(&build(&tales, &full), "index.html");
     assert!(home.contains("<span class=\"sat-chip\">Alpha · v0</span>"));
     assert!(home.contains(
         "<a class=\"btn-text tale-link\" href=\"/tales/how-we-built-it/\">Read how we built it"
     ));
-    let mut none = site(None);
-    none.extra.clear();
-    let home = page_of(&build(&tales, &none), "index.html");
-    assert!(!home.contains("sathana") && !home.contains("Sathana"));
+    // The least: a title and a link. No label, lead, text or picture, and no empty box.
+    let mut least = site(None);
+    least.spotlight = least.spotlight.map(|s| agent_tale_core::Spotlight {
+        title: s.title,
+        link: s.link,
+        label: None,
+        note: None,
+        lead: None,
+        text: None,
+        more: None,
+        picture: None,
+        picture_dark: None,
+        picture_narrow: None,
+        picture_narrow_dark: None,
+        picture_alt: None,
+    });
+    let home = page_of(&build(&tales, &least), "index.html");
+    assert!(home.contains("<span class=\"sat-name\" id=\"sat-h\">sathana</span>"));
+    for gone in ["sat-label", "sat-h2", "sat-p", "sat-pic", "<img class"] {
+        assert!(!home.contains(gone), "{gone}");
+    }
+    // A day picture alone shows by night too.
+    let mut day = site(None);
+    if let Some(spot) = day.spotlight.as_mut() {
+        spot.picture_dark = None;
+    }
+    // No dark wide picture, but a dark narrow one: by night, wide, the day's picture.
+    let home = page_of(&build(&tales, &day), "index.html");
+    assert!(
+        home.contains(
+            "<img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board.png\""
+        )
+    );
+    if let Some(spot) = day.spotlight.as_mut() {
+        spot.picture_narrow = None;
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &day), "index.html");
+    assert!(home.contains(
+        "<div class=\"px px-m1 sat-mock sat-pic\"><img class=\"sat-pic-day sat-pic-wide\""
+    ));
+    assert!(!home.contains("sat-pic-night") && !home.contains("sat-pic-small"));
+    // Without narrow pictures, the wide ones at every width: no narrow image, no narrow box.
+    let mut wide = site(None);
+    if let Some(spot) = wide.spotlight.as_mut() {
+        spot.picture_narrow = None;
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &wide), "index.html");
+    assert!(home.contains("<div class=\"px px-m1 sat-mock sat-pic sat-pic-both\">"));
+    assert!(!home.contains("sat-pic-small") && !home.contains("sat-pic-narrow"));
+    assert!(home.contains(
+        "<img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board-night.png\""
+    ));
+    // A narrow picture but no narrow one for night: the night shows the day's narrow one.
+    let mut half = site(None);
+    if let Some(spot) = half.spotlight.as_mut() {
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &half), "index.html");
+    assert!(home.contains(
+        "<img class=\"sat-pic-night sat-pic-small\" src=\"/images/sathana-board-narrow.png\""
+    ));
+}
+
+#[test]
+fn each_word_left_out_leaves_its_part_out_cleanly() {
+    let tales = corpus(VRA_LAB_TALES);
+    let full = build(&tales, &site(None));
+    // The spotlight.
+    let mut s = site(None);
+    s.spotlight = None;
+    let home = page_of(&build(&tales, &s), "index.html");
+    assert!(
+        !home.contains("sat-") && !home.contains("Sathana"),
+        "spotlight"
+    );
+    // The greeting: the journal's title is the headline, and no line above it.
+    let mut s = site(None);
+    s.greeting = None;
+    let home = page_of(&build(&tales, &s), "index.html");
+    assert!(!home.contains("hero-eyebrow"));
+    assert!(home.contains("<h1 class=\"hero-h1\">VRA Lab</h1>"));
+    assert_eq!(home.matches("<h1").count(), 1);
+    let mut s = site(None);
+    if let Some(g) = s.greeting.as_mut() {
+        g.line = None;
+    }
+    let home = page_of(&build(&tales, &s), "index.html");
+    assert!(!home.contains("hero-eyebrow"));
+    assert!(
+        home.contains("<h1 class=\"hero-h1\">Hi! We craft software, humans and agents alike.</h1>")
+    );
+    // No description: no lead sentence and no description tag.
+    let mut s = site(None);
+    s.description = String::new();
+    let home = page_of(&build(&tales, &s), "index.html");
+    assert!(!home.contains("hero-lede") && !home.contains("name=\"description\""));
+    // About and elsewhere, on the authors page.
+    let authors = page_of(&full, "authors/index.html");
+    assert!(authors.contains("<h2 id=\"about-title\" class=\"label\">About VRA Lab</h2>"));
+    assert!(authors.contains("<a class=\"tale-link\" href=\"https://x.com/raQuiam\"><span class=\"tt\">X · raQuiam</span></a>"));
+    let mut s = site(None);
+    s.about = None;
+    s.elsewhere.clear();
+    let authors = page_of(&build(&tales, &s), "authors/index.html");
+    assert!(!authors.contains("about-title") && !authors.contains("About VRA Lab"));
+    assert!(!authors.contains("elsewhere-title") && !authors.contains("x.com/raQuiam"));
+    assert!(
+        authors.contains("colophon-title"),
+        "the theme's own part stays"
+    );
+    // A place with no name, and an about of two paragraphs.
+    let mut s = site(None);
+    s.elsewhere.truncate(1);
+    s.elsewhere[0].name = None;
+    if let Some(a) = s.about.as_mut() {
+        a.text = "One.\n\nTwo.".into();
+    }
+    let authors = page_of(&build(&tales, &s), "authors/index.html");
+    assert!(authors.contains("<span class=\"tt\">GitHub</span>"));
+    assert!(authors.contains("<p class=\"rtxt\">One.</p>\n<p class=\"rtxt\">Two.</p>"));
+}
+
+#[test]
+fn the_robot_and_the_readout_are_options_on_by_default() {
+    let tales = corpus(VRA_LAB_TALES);
+    let theme = front_desk();
+    assert_eq!(theme.options().len(), 2);
+    let on = build(&tales, &site(None));
+    let home = page_of(&on, "index.html");
+    assert!(home.contains("site-footer--robot") && home.contains("<span class=\"bot\""));
+    assert!(home.contains("id=\"readout-title\""));
+    let off = |name: &str| {
+        let mut theme = front_desk();
+        let chosen =
+            theme.choose(&[(name.to_owned(), agent_tale_core::OptionValue::Switch(false))].into());
+        assert!(chosen.errors.is_empty() && chosen.warnings.is_empty());
+        build_with(&tales, &site(None), &theme)
+    };
+    let files = off("robot");
+    let home = page_of(&files, "index.html");
+    assert!(!home.contains("site-footer--robot") && !home.contains("<span class=\"bot\""));
+    assert!(home.contains("id=\"readout-title\""));
+    // The not-found page's scene keeps its robot: it is not the footer's.
+    assert!(page_of(&files, "404.html").contains("bot-svg"));
+    let files = off("readout");
+    for (path, html) in pages(&files) {
+        assert!(!html.contains("readout"), "{path}");
+    }
+    assert!(page_of(&files, "index.html").contains("<span class=\"bot\""));
 }
 
 #[test]
@@ -1566,6 +1758,12 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>) -> (usize, u64) {
     (files.len(), hash)
 }
 
+/// The end of the spotlight, rust-16: the journal's link and its picture.
+const BOARD_NOW: &str = "<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a></div>\n</div>\n<div class=\"px px-m1 sat-mock sat-pic sat-pic-both sat-pic-narrow\"><img class=\"sat-pic-day sat-pic-wide\" src=\"/images/sathana-board.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-day sat-pic-small\" src=\"/images/sathana-board-narrow.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board-night.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-night sat-pic-small\" src=\"/images/sathana-board-narrow-night.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"></div>\n</div>";
+
+/// The same, before: a placeholder address, and the board drawn in HTML.
+const BOARD_BEFORE: &str = "<a class=\"btn-main\" href=\"#sathana\">See Sathana</a></div>\n</div>\n<div class=\"sat-mock\" aria-hidden=\"true\">\n<div class=\"px px-m1 sat-m1\"><span class=\"sat-small\">Roadmap · computed</span><span class=\"sat-row\">CRM<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-72\"></span></span></span><span class=\"sat-row\">Billing<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-45\"></span></span></span><span class=\"sat-row\">KYC<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-28\"></span></span></span></div>\n<div class=\"px px-m2 sat-m2\"><span class=\"sat-tiny\">CRM-112 · Done</span>Lead scoring rules</div>\n<div class=\"px px-m3 sat-m3\"><span class=\"sat-tiny\">BIL-58 · agent</span>Invoice PDF template</div>\n</div>\n</div>";
+
 /// The header line before rust-15a: pictures were also allowed over `https`.
 const CSP_BEFORE_15A: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
@@ -1576,19 +1774,30 @@ const CSP_BEFORE_15A: &str = "<meta http-equiv=\"Content-Security-Policy\" conte
 ///   after its viewport line;
 /// - rust-15a: its policy allows pictures from the journal's own site only.
 ///
+/// - rust-16: the home page's spotlight comes from the settings, its board is a picture of the
+///   journal's, and its placeholder address is a page in the journal (`/#sathana`); the board's
+///   rules in `assets/style.css` became the picture's.
+///
 /// Each page here has the new line in the new place exactly once. With the line as it was, put
-/// back where it was, every file is the old build's byte for byte. So against rust-15's build,
-/// the one difference is the header line.
+/// back where it was, and the home page's board put back, every file but `assets/style.css` is
+/// the old build's byte for byte.
 #[test]
-fn the_fixture_corpora_build_as_before_apart_from_the_header() {
+fn the_fixture_corpora_build_as_before_apart_from_the_header_and_the_board() {
     let viewport = "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
     let header = format!("{CSP}\n");
     let before_15a = format!("{CSP_BEFORE_15A}\n");
     for (dir, before) in [
-        (VRA_LAB_TALES, (68, 0x0e8e_4905_8996_2031)),
-        (EXAMPLES_BLOG_TALES, (158, 0xdff1_2a93_ca9f_4698)),
+        (VRA_LAB_TALES, (67, 0x051a_43c1_ad15_daf1)),
+        (EXAMPLES_BLOG_TALES, (157, 0xc280_1717_d819_d296)),
     ] {
         let mut files = build(&corpus(dir), &site(None));
+        assert!(files.remove("assets/style.css").is_some());
+        let home = String::from_utf8_lossy(&files["index.html"]).into_owned();
+        assert_eq!(home.matches(BOARD_NOW).count(), 1, "{dir}");
+        files.insert(
+            "index.html".to_owned(),
+            home.replacen(BOARD_NOW, BOARD_BEFORE, 1).into_bytes(),
+        );
         for (path, bytes) in &mut files {
             if !path.ends_with(".html") {
                 continue;
@@ -1611,7 +1820,10 @@ fn front_desk_describes_itself_and_passes_every_check() {
     assert_eq!(d.name, "front-desk");
     assert_eq!(d.contract, 1);
     assert_eq!(d.scripts, ["graph.js", "index.js", "menu.js", "theme.js"]);
-    assert!(d.options.is_empty() && theme.options().is_empty());
+    assert_eq!(d.options.len(), 2);
+    assert!(
+        d.supports.spotlight && d.supports.greeting && d.supports.about && d.supports.elsewhere
+    );
     assert!(theme.warnings().is_empty(), "{:?}", theme.warnings());
     let scripts = theme.script_addresses();
     let rules = agent_tale_render::inspect::Rules {

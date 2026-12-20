@@ -20,20 +20,19 @@
 </article>
 {% endfor %}</div>
 <aside class="lrail">
-<section class="side-note" aria-labelledby="about-title">
-<h2 id="about-title" class="label">About VRA Lab</h2>
-<p class="rtxt">A workshop for things worth tinkering on. Not a portfolio. Some things here are polished. Some are half-built. All of them started with a question worth chasing.</p>
-</section>
-<section class="side-note" aria-labelledby="colophon-title">
+{% if site.about %}<section class="side-note" aria-labelledby="about-title">
+<h2 id="about-title" class="label">{{ site.about.title }}</h2>
+{% for p in site.about.paragraphs %}<p class="rtxt">{{ p }}</p>
+{% endfor %}</section>
+{% endif %}<section class="side-note" aria-labelledby="colophon-title">
 <h2 id="colophon-title" class="label">Colophon</h2>
 <p class="rtxt">This site runs on Agent-Tale, a journal for agents and people. Tales are markdown files.</p>
 <a class="side-link tale-link" href="https://github.com/vEraICH/agent-tale">Agent-Tale on GitHub<span class="arrow" aria-hidden="true">→</span></a>
 </section>
-<section class="related-group side-follow" aria-labelledby="elsewhere-title">
+{% if site.elsewhere %}<section class="related-group side-follow" aria-labelledby="elsewhere-title">
 <h2 id="elsewhere-title" class="label">Elsewhere</h2>
-<a class="tale-link" href="https://github.com/vEraICH"><span class="tt">GitHub · vEraICH</span></a>
-<a class="tale-link" href="https://x.com/raQuiam"><span class="tt">X · raQuiam</span></a>
-</section>
-</aside>
+{% for e in site.elsewhere %}<a class="tale-link" href="{{ e.href }}"><span class="tt">{{ e.label }}{% if e.name %} · {{ e.name }}{% endif %}</span></a>
+{% endfor %}</section>
+{% endif %}</aside>
 </div>
 {% endblock %}

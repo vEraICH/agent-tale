@@ -62,6 +62,12 @@ pub struct ThemeDescription {
 pub struct Supports {
     /// It shows the journal's spotlight.
     pub spotlight: bool,
+    /// It shows the journal's greeting.
+    pub greeting: bool,
+    /// It shows what the journal says it is (`about`).
+    pub about: bool,
+    /// It shows the journal's other places (`elsewhere`).
+    pub elsewhere: bool,
     /// It has a dark mode.
     pub dark: bool,
     /// The languages it has its own words in, as language tags (`en`, `th`).
@@ -198,7 +204,14 @@ const KEYS: [&str; 7] = [
     "supports",
     "options",
 ];
-const SUPPORTS_KEYS: [&str; 3] = ["spotlight", "dark", "languages"];
+const SUPPORTS_KEYS: [&str; 6] = [
+    "spotlight",
+    "greeting",
+    "about",
+    "elsewhere",
+    "dark",
+    "languages",
+];
 
 /// Read and check `theme.yaml`'s text.
 pub fn parse_theme_file(raw: &str) -> ThemeFileRead {
@@ -465,7 +478,7 @@ impl Reader {
         let Some(map) = value.as_mapping() else {
             self.error(
                 &["supports"],
-                "must be a list of what the theme shows: spotlight, dark and languages",
+                "must be a list of what the theme shows: spotlight, greeting, about, elsewhere, dark and languages",
             );
             return supports;
         };
@@ -479,8 +492,15 @@ impl Reader {
                 None => self.warn(&["supports"], "has a key that is not text; it is ignored"),
             }
         }
-        if let Some(v) = value.as_mapping_get("spotlight") {
-            supports.spotlight = self.switch(&["supports", "spotlight"], v);
+        for (key, field) in [
+            ("spotlight", &mut supports.spotlight),
+            ("greeting", &mut supports.greeting),
+            ("about", &mut supports.about),
+            ("elsewhere", &mut supports.elsewhere),
+        ] {
+            if let Some(v) = value.as_mapping_get(key) {
+                *field = self.switch(&["supports", key], v);
+            }
         }
         if let Some(v) = value.as_mapping_get("dark") {
             supports.dark = self.switch(&["supports", "dark"], v);
@@ -698,6 +718,9 @@ mod tests {
             d.supports,
             Supports {
                 spotlight: true,
+                greeting: false,
+                about: false,
+                elsewhere: false,
                 dark: true,
                 languages: vec!["en".into(), "th".into()],
             }

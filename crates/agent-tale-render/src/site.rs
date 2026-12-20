@@ -1,6 +1,6 @@
-//! A journal's settings. Filled by the caller for now; a settings file comes in stage 4.
+//! What every page of a journal shares, from its settings.
 
-use std::collections::BTreeMap;
+use agent_tale_core::{About, Calendar, Greeting, Place, Spotlight};
 
 /// A link in the menu or the footer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,7 +51,11 @@ pub struct Site {
     pub share_image: Option<String>,
     /// What the share picture shows, in words.
     pub share_image_alt: Option<String>,
-    /// The journal's own values, by name, for its theme to read as `site.extra.<name>`. The
-    /// engine gives them as they are and knows nothing of what they mean.
-    pub extra: BTreeMap<String, String>,
+    /// The journal's vocabulary (D42), for every theme to show as it likes.
+    pub spotlight: Option<Spotlight>,
+    pub greeting: Option<Greeting>,
+    pub about: Option<About>,
+    pub elsewhere: Vec<Place>,
+    /// The era a page shows a date in.
+    pub calendar: Calendar,
 }

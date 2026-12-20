@@ -1,4 +1,4 @@
-{% set variant = footer_variant or "full" %}<footer class="site-footer site-footer--{{ variant }}{% if footer_robot %} site-footer--robot{% endif %}">
+{% set variant = footer_variant or "full" %}{% set footer_robot = footer_robot and theme.options.robot %}<footer class="site-footer site-footer--{{ variant }}{% if footer_robot %} site-footer--robot{% endif %}">
 <div class="shell foot">
 {% if variant == "full" %}<div class="foot-track">{% if footer_robot %}<span class="bot" aria-hidden="true">{% include "robot.html" %}</span>
 {% endif %}<svg class="foot-wave" aria-hidden="true" focusable="false" width="100%" height="12">
@@ -6,7 +6,7 @@
 <rect width="100%" height="12" fill="url(#foot-wave)"/>
 </svg></div>
 <div class="foot-grid">
-<section class="readout" aria-labelledby="readout-title">
+{% if theme.options.readout %}<section class="readout" aria-labelledby="readout-title">
 <h2 id="readout-title" class="label">Lab readout</h2>
 <dl>
 {% if readout.build %}<dt>Build</dt><dd>{{ readout.build }}</dd>
@@ -16,7 +16,7 @@
 {% endif %}</dl>
 <p class="readout-note">Counted when the site was last built.</p>
 </section>
-{% for group in site.groups %}<nav class="foot-col" aria-label="{{ group.label }}">
+{% endif %}{% for group in site.groups %}<nav class="foot-col" aria-label="{{ group.label }}">
 <h2 class="label">{{ group.label }}</h2>
 {% for link in group.links %}<a href="{{ link.href }}">{{ link.label }}</a>
 {% endfor %}</nav>

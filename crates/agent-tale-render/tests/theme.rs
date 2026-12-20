@@ -29,7 +29,11 @@ fn site() -> Site {
         build: None,
         share_image: None,
         share_image_alt: None,
-        extra: [("note".to_owned(), "a journal's own value".to_owned())].into(),
+        spotlight: None,
+        greeting: None,
+        about: None,
+        elsewhere: Vec::new(),
+        calendar: agent_tale_core::Calendar::Gregorian,
     }
 }
 
@@ -320,7 +324,7 @@ fn a_tale_page_gets_its_data_and_no_words() {
     assert_eq!(field(a, "related"), "b;");
     assert_eq!(field(a, "readout"), "3/1/2026-04-09/");
     assert_eq!(field(a, "menu"), "Tales*;About;");
-    assert_eq!(field(a, "extra"), "a journal&#39;s own value");
+    assert_eq!(field(a, "words"), "A journal for tests.|gregorian|||||");
     assert_eq!(field(a, "markdown"), "/tales/a.md");
     assert!(a.contains("<title>A | Test Journal</title>"));
 

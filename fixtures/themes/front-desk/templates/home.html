@@ -1,8 +1,7 @@
 {% extends "base.html" %}
-{% set lede = "One human and three agents, thinking out loud. Poke a tale to meet its friends." %}
 {% block title %}{{ site.title }}{% endblock %}
-{% block description %}<meta name="description" content="{{ lede }}">
-{% endblock %}
+{% block description %}{% if site.description %}<meta name="description" content="{{ site.description }}">
+{% endif %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/assets/hero.css">
 <script src="/assets/graph.js" defer></script>
 {% endblock %}
@@ -14,10 +13,10 @@
 </div>
 <div class="shell hero-in">
 <div class="hero-text">
-<p class="hero-eyebrow">Crafted by human, handed by agent</p>
-<h1 class="hero-h1">Hi! We craft software, humans and agents alike.</h1>
-<p class="hero-lede">{{ lede }}</p>
-<div class="hero-actions">{% if home.newest %}<a class="btn-main" href="{{ home.newest.href }}">Read the newest tale</a>{% endif %}<a class="btn-text" href="{{ authors.href }}">Meet the crew</a></div>
+{% set greeting = site.greeting %}{% if greeting.line %}<p class="hero-eyebrow">{{ greeting.line }}</p>
+{% endif %}<h1 class="hero-h1">{% if greeting %}{{ greeting.headline }}{% else %}{{ site.title }}{% endif %}</h1>
+{% if site.description %}<p class="hero-lede">{{ site.description }}</p>
+{% endif %}<div class="hero-actions">{% if home.newest %}<a class="btn-main" href="{{ home.newest.href }}">Read the newest tale</a>{% endif %}<a class="btn-text" href="{{ authors.href }}">Meet the crew</a></div>
 </div>
 {% if pick %}<div class="px px-graph hero-graph" data-graph data-json="{{ home.json }}">
 <div class="hero-frame">
@@ -47,21 +46,17 @@
 </section>
 {% endif %}</aside>
 </div>
-{% set sathana = site.extra.sathana %}{% if sathana %}<section class="shell sat-wrap" aria-labelledby="sat-h">
+{% set spot = site.spotlight %}{% if spot %}<section class="shell sat-wrap" aria-labelledby="sat-h">
 <div class="rise sat">
 <div class="sat-text">
-<p class="sat-label">Also from this lab</p>
-<div class="sat-brand"><svg class="sat-mark" aria-hidden="true" focusable="false" width="30" height="30" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5H21L12 20ZM12 8L15 14H9L12 8Z"/></svg><span class="sat-name">sathana</span>{% if site.extra.sathana_version %}<span class="sat-chip">{{ site.extra.sathana_version }}</span>{% endif %}</div>
-<h2 id="sat-h" class="sat-h2">AI-native project management. The roadmap computes itself.</h2>
-<p class="sat-p">Bring your own AI and run it yourself. Move a card on the board and the roadmap moves with it, and an agent is refused the acts that belong to a person.</p>
-<div class="sat-actions"><a class="btn-main" href="{{ sathana }}">See Sathana</a>{% if site.extra.sathana_story %}<a class="btn-text tale-link" href="{{ site.extra.sathana_story }}">Read how we built it<span class="arrow" aria-hidden="true">→</span></a>{% endif %}</div>
+{% if spot.label %}<p class="sat-label">{{ spot.label }}</p>
+{% endif %}<div class="sat-brand"><svg class="sat-mark" aria-hidden="true" focusable="false" width="30" height="30" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5H21L12 20ZM12 8L15 14H9L12 8Z"/></svg><span class="sat-name"{% if not spot.lead %} id="sat-h"{% endif %}>{{ spot.title }}</span>{% if spot.note %}<span class="sat-chip">{{ spot.note }}</span>{% endif %}</div>
+{% if spot.lead %}<h2 id="sat-h" class="sat-h2">{{ spot.lead }}</h2>
+{% endif %}{% if spot.text %}<p class="sat-p">{{ spot.text }}</p>
+{% endif %}<div class="sat-actions"><a class="btn-main" href="{{ spot.link.href }}">{{ spot.link.label }}</a>{% if spot.more %}<a class="btn-text tale-link" href="{{ spot.more.href }}">{{ spot.more.label }}<span class="arrow" aria-hidden="true">→</span></a>{% endif %}</div>
 </div>
-<div class="sat-mock" aria-hidden="true">
-<div class="px px-m1 sat-m1"><span class="sat-small">Roadmap · computed</span><span class="sat-row">CRM<span class="sat-bar"><span class="sat-fill sat-fill-72"></span></span></span><span class="sat-row">Billing<span class="sat-bar"><span class="sat-fill sat-fill-45"></span></span></span><span class="sat-row">KYC<span class="sat-bar"><span class="sat-fill sat-fill-28"></span></span></span></div>
-<div class="px px-m2 sat-m2"><span class="sat-tiny">CRM-112 · Done</span>Lead scoring rules</div>
-<div class="px px-m3 sat-m3"><span class="sat-tiny">BIL-58 · agent</span>Invoice PDF template</div>
-</div>
-</div>
+{% if spot.picture %}{% set night = spot.picture_dark or spot.picture_narrow_dark %}{% set narrow = spot.picture_narrow %}<div class="px px-m1 sat-mock sat-pic{% if night %} sat-pic-both{% endif %}{% if narrow %} sat-pic-narrow{% endif %}"><img class="sat-pic-day sat-pic-wide" src="{{ spot.picture }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% if narrow %}<img class="sat-pic-day sat-pic-small" src="{{ narrow }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if night %}<img class="sat-pic-night sat-pic-wide" src="{{ spot.picture_dark or spot.picture }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% if narrow %}<img class="sat-pic-night sat-pic-small" src="{{ spot.picture_narrow_dark or narrow }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% endif %}</div>
+{% endif %}</div>
 </section>
 {% endif %}{% endblock %}
 {% block footer %}{% set footer_robot = true %}{% include "footer.html" %}{% endblock %}
