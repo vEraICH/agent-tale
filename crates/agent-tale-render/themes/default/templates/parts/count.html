@@ -1,0 +1,4 @@
+{#- A number in words: the entry `key` of the words table, for `count`. An entry with two forms
+    takes the first for one and the second for any other number. -#}
+{%- set w = t[key] -%}
+{%- if w is string -%}{{ w | replace("{n}", count) }}{%- else -%}{{ (w[0] if count == 1 else w[1]) | replace("{n}", count) }}{%- endif -%}

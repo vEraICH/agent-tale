@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{#- Every series: its name, its line, its counts, and the way in. -#}
+{% block title %}{{ t.series_title }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+<header class="page-head">
+<h1 class="page-title">{{ t.series_title }}</h1>
+<p class="lede">{{ t.series_lede }}</p>
+<p class="counts">{% set key = "series_count" %}{% set count = series.count %}{% include "parts/count.html" %}</p>
+</header>
+<div class="rows">
+{% for sr in series.all %}<article class="row series-row">
+<h2 class="row-title"><a href="{{ sr.href }}">{{ sr.name }}</a></h2>
+{% if sr.description %}<p class="row-desc">{{ sr.description }}</p>
+{% endif %}{% include "parts/series-counts.html" %}
+{% if sr.start %}<p><a class="more" href="{{ sr.start }}">{{ t.start_at_part_1 }}{% include "icons/arrow-right.html" %}</a></p>
+{% endif %}</article>
+{% endfor %}</div>
+{% endblock %}

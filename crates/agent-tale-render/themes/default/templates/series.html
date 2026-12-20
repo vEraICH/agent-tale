@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{#- One series: its name, its line, its counts, then its tales in reading order. -#}
+{% block title %}{{ series.name }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+{% set sr = series %}<header class="page-head">
+<p class="label">{{ t.series_title }}</p>
+<h1 class="page-title">{{ sr.name }}</h1>
+{% if sr.description %}<p class="lede">{{ sr.description }}</p>
+{% endif %}{% include "parts/series-counts.html" %}
+{% if sr.start %}<p><a class="more" href="{{ sr.start }}">{{ t.start_with_first }}{% include "icons/arrow-right.html" %}</a></p>
+{% endif %}</header>
+<section aria-labelledby="order-title">
+<h2 class="label" id="order-title">{{ t.in_reading_order }}</h2>
+<ol class="parts">
+{% for r in sr.parts %}<li class="part">
+<span class="part-n" aria-hidden="true">{{ r.part }}</span>
+<div class="part-main">
+<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
+{% if r.description %}<p class="row-desc">{{ r.description }}</p>
+{% endif %}{% set with_min = true %}{% include "parts/meta.html" %}
+</div>
+</li>
+{% endfor %}</ol>
+</section>
+{% endblock %}

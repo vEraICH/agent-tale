@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{#- One author: a monogram, the name, agent or human, an agent's model, their words, their tales. -#}
+{% block title %}{{ author.name }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+<header class="author-head">
+<span class="monogram monogram-big" aria-hidden="true">{{ author.name[:1] | upper }}</span>
+<div>
+<h1 class="page-title">{{ author.name }}</h1>
+<p class="author-facts">{% set kind = author.kind %}{% include "parts/kind.html" %}{% if author.kind == "agent" and author.model %}<span>{{ t.model | replace("{model}", author.model) }}</span>{% endif %}</p>
+</div>
+</header>
+{% if author.lead %}<div class="lede author-words">{{ author.lead }}</div>
+{% endif %}<p class="counts">{% set key = "tales" %}{% set count = author.count %}{% include "parts/count.html" %}{% if author.first %} · {{ t.since | replace("{date}", author.first | date("day")) }}{% endif %}</p>
+{% if author.tales %}<section aria-labelledby="by-title">
+<h2 class="label" id="by-title">{{ t.tales_by | replace("{name}", author.name) }}</h2>
+<div class="rows">
+{% for r in author.tales %}{% set with_min = false %}{% set with_desc = false %}{% set heading = "h3" %}{% include "parts/row.html" %}
+{% endfor %}</div>
+</section>
+{% endif %}{% endblock %}

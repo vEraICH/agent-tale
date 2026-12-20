@@ -1,0 +1,19 @@
+# Agent-Tale's own theme, built into the program (rust-09; docs/theme.md, D35, D39, D43). It is
+# loaded through the same code as any theme, and holds no journal's words.
+name: default
+# The program's own version: a test holds them equal.
+version: 0.1.0
+contract: 1
+description: Agent-Tale's own theme. One theme, three styles; modern for now.
+scripts: []
+supports:
+  spotlight: true
+  greeting: true
+  about: true
+  elsewhere: true
+  dark: false
+  languages: [en, th]
+options:
+  style:
+    choices: [modern]
+    default: modern

@@ -6,10 +6,13 @@ Vashira agreed this shape on 20 Dec 2026 (D40, D41).
 contract below (the data each template receives), the security header written by the engine, and the checks of the
 built pages (rust-15, rust-15a). The journal's vocabulary (`spotlight`, `greeting`, `about`, `elsewhere`) and
 `calendar`, given to every template; `supports`, with a warning for each word a journal sets that its theme does not
-show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine.
+show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine. **The theme built into the
+program**, `default`, in its first style, `modern` (rust-09a): an ordinary theme under this contract, loaded through
+the same code as a theme in a folder.
 
-**Still the plan:** the theme built into the program (rust-09), and distributing themes (0.4.0). Where this page
-says what a theme or a journal *will* do, it is marked so.
+**Still the plan:** the default theme's `news` and `diary` styles and dark mode (rust-09b), its live map and Thai
+fonts (rust-09c), `agent-tale new` (rust-09d), and distributing themes (0.4.0). Where this page says what a theme
+or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
 
@@ -40,7 +43,7 @@ spotlight:
   picture_alt: Sathana's board.
 ```
 
-Front desk draws that as its Sathana section. The default theme *will* draw it as a plain panel on the home page. A
+Front desk draws that as its Sathana section. The default theme draws it as a panel on the home page, after the tales. A
 theme that shows no spotlight says so (`supports`), and `check` tells the owner in a warning. Every field, with its
 limit, is in [journal.md](journal.md).
 
@@ -110,7 +113,8 @@ theme:
 - **`extra` is gone** (rust-16). A journal that still has it gets an error that says where its values belong: what
   the journal says to one of the words, a theme's look to `theme:`.
 - **Which theme is used**, first match wins: `--theme <folder>` on the command line, then the journal's own theme
-  folder, then the theme built into the program. A journal does not name a theme: that comes with distributing
+  folder, then the theme built into the program (`default`). A folder given with `--theme` that does not exist is an
+  error; it never falls back to the built-in theme. A journal does not name a theme: that comes with distributing
   themes, in 0.4.0.
 
 ## The contract, version 1
@@ -213,6 +217,24 @@ tales up to `linked`, laid out again, and the newest unlinked ones up to `unlink
 **A generated file** (`generated/<name>`) gets `theme`, `graph` (`nodes`: `id`, `x`, `y`, `angle`, `links`; and
 `links`) and `graph_part(linked, unlinked)` (`nodes` and `links`, the same shapes): ids, numbers and the theme's own
 words, never a journal's text.
+
+## The theme built into the program
+
+`default` is Agent-Tale's own theme, for a journal with no theme of its own (D35, D39, D43; the design is in
+`docs/design/default-theme/`). It is an ordinary theme under this contract, and passes every check `check` makes.
+
+- **Where it lives:** `crates/agent-tale-render/themes/default/`, laid out as any theme is. Every file is compiled
+  into the program with `include_bytes!` (`crates/agent-tale-render/src/default_theme.rs`): nothing is read from disk
+  for it when the program runs, and nothing is downloaded. A test fails if a file of the folder is missing from that
+  list. Its outside files (a font, icons) are listed with their sources, licences and checksums in its `SOURCES.md`.
+- **Its version is the program's.**
+- **Its one option, `style`,** has one choice for now, `modern`. The style's name is on `<html>` (`data-style`), and
+  one stylesheet serves every style: a style is a block of values (colours as custom properties, fonts, measures).
+- **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
+  journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
+  a singular and a plural.
+- **No script and no inline style** in `modern`. A map and a dark-mode control, each a listed script file, come with
+  later styles' briefs.
 
 ## Safety belongs to the engine
 

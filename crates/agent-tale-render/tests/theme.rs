@@ -153,12 +153,9 @@ fn the_assets_are_published_as_they_are() {
 }
 
 #[test]
-fn with_no_theme_building_is_an_error_with_a_plain_message() {
-    let e = Theme::require(None).err().map(|e| e.to_string());
-    assert_eq!(
-        e.as_deref(),
-        Some("no theme: Agent-Tale has no default theme yet, so pass a theme folder")
-    );
+fn with_no_theme_folder_the_theme_is_the_built_in_one() {
+    let theme = Theme::require(None).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(theme.description().name, "default");
 }
 
 #[test]

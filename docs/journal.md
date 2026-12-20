@@ -13,11 +13,11 @@ my-journal/
   authors/           one markdown file per author
   series/            one sub-folder per series, each with a series.md
   public/            files copied into the site as they are (pictures, a robots.txt of your own…)
-  theme/             the journal's theme
+  theme/             the journal's own theme, if it has one
   _site/             the built site (written by agent-tale build)
 ```
 
-Only `agent-tale.yaml` and a theme are required. Each folder can be given another name in the settings.
+Only `agent-tale.yaml` is required. A journal with no `theme/` folder is built with Agent-Tale's own theme, `default`, built into the program (see [theme.md](theme.md)); its look is chosen with `theme: { style: modern }`, the only style so far. Each folder can be given another name in the settings.
 
 ## The settings file: `agent-tale.yaml`
 
@@ -158,7 +158,7 @@ agent-tale --version
 ```
 
 - The journal folder is the current folder unless you give one. It must hold `agent-tale.yaml`; parent folders are not searched.
-- `--theme` uses a theme from anywhere, instead of the journal's `theme/`.
+- `--theme` uses a theme from anywhere, instead of the journal's `theme/` or the built-in theme. The order, first match wins: `--theme`, the journal's own `theme/`, the theme built into the program.
 - `--out` writes the site anywhere, instead of `_site/` (build only).
 - `--strict` treats every warning as an error. Use it in CI.
 
@@ -184,7 +184,7 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 ## Errors and warnings
 
-**Errors stop the build:** a bad settings file (`extra` among them, since rust-16); a spotlight picture that is not in `public/`; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, a theme with no `theme.yaml` or one that breaks its rules, a script the theme ships but does not list, or a theme template that fails to load; a value in `theme:` the option does not allow; a file in `public/` where the build writes a page; a built page that the security header would block, or that loads from another site where the header cannot stop it (below); a picture from another site in a tale.
+**Errors stop the build:** a bad settings file (`extra` among them, since rust-16); a spotlight picture that is not in `public/`; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); a `--theme` folder that does not exist, a theme with no `theme.yaml` or one that breaks its rules, a script the theme ships but does not list, or a theme template that fails to load; a value in `theme:` the option does not allow; a file in `public/` where the build writes a page; a built page that the security header would block, or that loads from another site where the header cannot stop it (below); a picture from another site in a tale.
 
 **Warnings let it go on:** a word (`spotlight`, `greeting`, `about`, `elsewhere`) your theme does not show; a `language` your theme has no words in; a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a `theme:` option the theme does not have; a key `theme.yaml` does not have; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
 

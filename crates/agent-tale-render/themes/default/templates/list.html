@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{#- All tales, by month; or one topic's tales, newest first. -#}
+{% block title %}{% if list.topic %}{{ list.topic.name }}{% else %}{{ t.all_tales }}{% endif %} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+{% if list.topic %}<header class="page-head">
+<p class="label">{{ t.topic }}</p>
+<h1 class="page-title">{{ list.topic.name }}</h1>
+{% set key = "tales" %}{% set count = list.count %}{% set n_tales %}{% include "parts/count.html" %}{% endset %}<p class="counts">{{ t.newest_first | replace("{tales}", n_tales) }}</p>
+</header>
+<div class="rows">
+{% for r in list.tales %}{% set with_min = false %}{% set with_desc = true %}{% set heading = "h2" %}{% include "parts/row.html" %}
+{% endfor %}</div>
+<p class="after"><a class="more" href="{{ topics.href }}">{{ t.all_topics }}{% include "icons/arrow-right.html" %}</a></p>
+{% else %}<header class="page-head">
+<h1 class="page-title">{{ t.all_tales }}</h1>
+{% set writers = side.authors | selectattr("tales") | list %}<p class="counts">{% set key = "tales" %}{% set count = list.count %}{% include "parts/count.html" %}{% if writers %} · {% set key = "authors" %}{% set count = writers | length %}{% include "parts/count.html" %}{% endif %}</p>
+</header>
+{% if topics.all %}<p class="topics"><span class="topics-label">{{ t.topics }}</span>{% for tag in topics.all | sort(attribute="count", reverse=true) %}<a class="pill" href="{{ tag.href }}">{{ tag.name }}</a>{% endfor %}</p>
+{% endif %}{% for month in list.months %}<section class="month" aria-labelledby="m-{{ month.key }}">
+<h2 class="label month-label" id="m-{{ month.key }}">{{ month.date | date("month_full") }}</h2>
+<ol class="compact">
+{% for r in month.tales %}<li class="compact-row"><span class="compact-date"><time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day_month") }}</time></span><div class="compact-main"><h3 class="compact-title"><a href="{{ r.href }}">{{ r.title }}</a></h3><p class="meta">{% if r.author %}<span class="who">{% if r.author.href %}<a href="{{ r.author.href }}">{{ r.author.name }}</a>{% else %}{{ r.author.name }}{% endif %}</span>{% set kind = r.author.kind %}{% include "parts/kind.html" %}{% endif %}{% if r.minutes %}<span class="when">{% set key = "min" %}{% set count = r.minutes %}{% include "parts/count.html" %}</span>{% endif %}{% if r.draft %}<span class="mark">{{ t.draft }}</span>{% endif %}{% if r.withdrawn %}<span class="mark">{{ t.withdrawn }}</span>{% endif %}</p></div></li>
+{% endfor %}</ol>
+</section>
+{% endfor %}{% endif %}{% endblock %}

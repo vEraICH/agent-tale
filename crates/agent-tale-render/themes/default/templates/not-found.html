@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{#- /404.html, served for any unknown address: every address in it starts from the root. It lists
+    no tales. -#}
+{% block title %}{{ t.not_here }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+<header class="page-head">
+<p class="label">{{ t.not_found }}</p>
+<h1 class="page-title">{{ t.not_here }}</h1>
+<p class="lede">{{ t.not_here_why }}</p>
+<p><a class="more" href="{{ home.href }}">{{ t.front_page }}{% include "icons/arrow-right.html" %}</a></p>
+</header>
+{% endblock %}

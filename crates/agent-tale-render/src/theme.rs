@@ -73,6 +73,22 @@ impl From<minijinja::Error> for LoadError {
     }
 }
 
+/// A theme's files, read from a folder or from the program: what [`Theme`] is built from.
+pub(crate) struct Files {
+    /// How messages name the theme: its folder, or the built-in theme.
+    pub(crate) label: String,
+    /// `theme.yaml`, if the theme has one.
+    pub(crate) description: Option<Vec<u8>>,
+    /// Each template by its path under `templates/`, and its text.
+    pub(crate) templates: Vec<(String, String)>,
+    /// Each generated file's template by its path under `generated/`.
+    pub(crate) generated: Vec<(String, String)>,
+    /// Each asset by its path under `assets/`, and its bytes.
+    pub(crate) assets: Vec<(String, Vec<u8>)>,
+    /// Files not read because they lead outside the theme's folder.
+    pub(crate) skipped: Vec<String>,
+}
+
 /// What a site is written with: the theme's description, the templates, and the assets to
 /// publish.
 pub struct Theme {
@@ -91,13 +107,11 @@ pub struct Theme {
 }
 
 impl Theme {
-    /// The theme in `dir`, or, with no folder, the error a builder should show.
+    /// The theme in `dir`, or, with no folder, the theme built into the program.
     pub fn require(dir: Option<&Path>) -> Result<Self, LoadError> {
         match dir {
             Some(dir) => Self::load(dir),
-            None => Err(LoadError(vec![
-                "no theme: Agent-Tale has no default theme yet, so pass a theme folder".to_owned(),
-            ])),
+            None => Self::built_in(),
         }
     }
 
@@ -106,46 +120,91 @@ impl Theme {
     /// description, and every script listed must be there.
     pub fn load(dir: &Path) -> Result<Self, LoadError> {
         let root = real(dir)?;
-        let (description, warnings) = read_description(dir, &root)?;
-        let mut env = new_environment();
+        let label = dir.display().to_string();
         let mut skipped = Vec::new();
-        let templates = root.join("templates");
-        if !templates.is_dir() {
-            return Err(Error(format!(
-                "{}: a theme needs a templates/ folder",
-                dir.display()
-            ))
-            .into());
-        }
-        for (name, path) in files_inside(&templates, "templates/", &mut skipped)? {
-            let source = read_text(&path)?;
-            env.add_template_owned(name, source)?;
-        }
-        let mut generated = Vec::new();
-        let generated_dir = root.join("generated");
-        if generated_dir.is_dir() {
-            for (name, path) in files_inside(&generated_dir, "generated/", &mut skipped)? {
-                if name.split('/').any(|part| part.starts_with('.')) {
-                    continue;
-                }
-                generated_path(&name)?;
-                let source = read_text(&path)?;
-                env.add_template_owned(format!("generated/{name}"), source)?;
-                generated.push(name);
+        let path = root.join(THEME_FILE);
+        let description = if path.is_file() {
+            let real_path = real(&path)?;
+            if !real_path.starts_with(&root) {
+                return Err(LoadError(vec![format!(
+                    "{label}/{THEME_FILE}: is a link that leads outside the theme's folder, so it is not read"
+                )]));
             }
+            Some(fs::read(&real_path).map_err(|e| Error(format!("{label}/{THEME_FILE}: {e}")))?)
+        } else {
+            None
+        };
+        let templates_dir = root.join("templates");
+        if description.is_some() && !templates_dir.is_dir() {
+            return Err(Error(format!("{label}: a theme needs a templates/ folder")).into());
         }
+        let text = |dir: &Path, prefix: &str, skipped: &mut Vec<String>| {
+            let mut out = Vec::new();
+            if dir.is_dir() {
+                for (name, path) in files_inside(dir, prefix, skipped)? {
+                    out.push((name, read_text(&path)?));
+                }
+            }
+            Ok::<_, Error>(out)
+        };
+        let templates = text(&templates_dir, "templates/", &mut skipped)?;
+        let generated = text(&root.join("generated"), "generated/", &mut skipped)?;
         let mut assets = Vec::new();
         let assets_dir = root.join("assets");
         if assets_dir.is_dir() {
             for (name, path) in files_inside(&assets_dir, "assets/", &mut skipped)? {
-                if name.split('/').any(|part| part.starts_with('.')) {
-                    continue;
-                }
                 let bytes =
                     fs::read(&path).map_err(|e| Error(format!("{}: {e}", path.display())))?;
-                assets.push((format!("assets/{name}"), bytes));
+                assets.push((name, bytes));
             }
         }
+        Self::from_files(Files {
+            label,
+            description,
+            templates,
+            generated,
+            assets,
+            skipped,
+        })
+    }
+
+    /// Agent-Tale's own theme, `default`, compiled into the program (rust-09). It is loaded by
+    /// the same rules as a theme in a folder: nothing about it is taken on trust.
+    pub fn built_in() -> Result<Self, LoadError> {
+        Self::from_files(crate::default_theme::files()?)
+    }
+
+    /// A theme from its files, read: every rule a theme must keep is checked here, the same for
+    /// a folder and for the theme built into the program.
+    fn from_files(files: Files) -> Result<Self, LoadError> {
+        let Files {
+            label,
+            description,
+            templates,
+            generated: generated_files,
+            assets: asset_files,
+            skipped,
+        } = files;
+        let (description, warnings) = read_description(&label, description.as_deref())?;
+        let mut env = new_environment();
+        for (name, source) in templates {
+            env.add_template_owned(name, source)?;
+        }
+        let hidden = |name: &str| name.split('/').any(|part| part.starts_with('.'));
+        let mut generated = Vec::new();
+        for (name, source) in generated_files {
+            if hidden(&name) {
+                continue;
+            }
+            generated_path(&name)?;
+            env.add_template_owned(format!("generated/{name}"), source)?;
+            generated.push(name);
+        }
+        let assets: Vec<(String, Vec<u8>)> = asset_files
+            .into_iter()
+            .filter(|(name, _)| !hidden(name))
+            .map(|(name, bytes)| (format!("assets/{name}"), bytes))
+            .collect();
         for name in &generated {
             let path = generated_path(name)?;
             if assets.iter().any(|(p, _)| *p == path) {
@@ -165,16 +224,14 @@ impl Theme {
         for (name, folder) in &shipped {
             if !description.scripts.contains(name) {
                 problems.push(format!(
-                    "{}/{folder}/{name}: is a script, and theme.yaml does not list it; every script a theme ships is listed in its scripts",
-                    dir.display()
+                    "{label}/{folder}/{name}: is a script, and theme.yaml does not list it; every script a theme ships is listed in its scripts"
                 ));
             }
         }
         for name in &description.scripts {
             if !shipped.iter().any(|(n, _)| n == name) {
                 problems.push(format!(
-                    "{}/{THEME_FILE}: scripts: {name} is listed, but the theme has no assets/{name}",
-                    dir.display()
+                    "{label}/{THEME_FILE}: scripts: {name} is listed, but the theme has no assets/{name}"
                 ));
             }
         }
@@ -443,22 +500,17 @@ fn is_script(name: &str) -> bool {
 }
 
 /// The theme's description, from `theme.yaml` at the top of its folder, and what it warns of.
-fn read_description(dir: &Path, root: &Path) -> Result<(ThemeDescription, Vec<String>), LoadError> {
-    let shown = format!("{}/{THEME_FILE}", dir.display());
-    let path = root.join(THEME_FILE);
-    if !path.is_file() {
+fn read_description(
+    label: &str,
+    raw: Option<&[u8]>,
+) -> Result<(ThemeDescription, Vec<String>), LoadError> {
+    let shown = format!("{label}/{THEME_FILE}");
+    let Some(raw) = raw else {
         return Err(LoadError(vec![format!(
             "{shown}: is missing; a theme describes itself in {THEME_FILE}, at the top of its folder, with at least its name, its version and `contract: 1` (see docs/theme.md)"
         )]));
-    }
-    let real_path = real(&path)?;
-    if !real_path.starts_with(root) {
-        return Err(LoadError(vec![format!(
-            "{shown}: is a link that leads outside the theme's folder, so it is not read"
-        )]));
-    }
-    let raw = fs::read(&real_path).map_err(|e| Error(format!("{shown}: {e}")))?;
-    let read = parse_theme_file(&String::from_utf8_lossy(&raw));
+    };
+    let read = parse_theme_file(&String::from_utf8_lossy(raw));
     let errors: Vec<String> = read
         .errors
         .iter()

@@ -306,10 +306,23 @@ fn two_tales_with_one_slug_stop_the_build() {
 }
 
 #[test]
-fn no_theme_stops_the_build() {
+fn with_no_theme_folder_the_built_in_theme_builds_the_journal() {
     let j = journal("no-theme");
     fs::remove_dir_all(j.path("theme")).unwrap_or_else(|e| panic!("{e}"));
-    fails(&j, &["build", s(&j.0)], "error: no theme:");
+    let r = run(&["check", s(&j.0)]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    assert!(
+        r.stderr
+            .contains("Theme: default 0.1.0, which runs no script files."),
+        "{}",
+        r.stderr
+    );
+    // A folder given with --theme must be one: it never falls back to the built-in theme.
+    fails(
+        &j,
+        &["build", s(&j.0), "--theme", s(&j.path("nowhere"))],
+        "error: no theme:",
+    );
 }
 
 #[test]
