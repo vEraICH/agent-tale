@@ -96,7 +96,8 @@ The full list is in [docs/architecture-to-be.md](docs/architecture-to-be.md#safe
 Rust's `unsafe`.
 
 **Agent-Tale collects nothing about you or your readers.** It is a program you run, not a service we run: there is
-no account with us, no usage reporting, and its default theme sets no cookies and shows no cookie banner.
+no account with us, no usage reporting, and its default theme sets no cookies and shows no cookie banner. If a reader
+chooses light or dark, that one choice is kept on their own device and sent nowhere.
 
 ## Why Rust?
 
