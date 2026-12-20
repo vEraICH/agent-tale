@@ -1,0 +1,34 @@
+# "The Working Draft": the sample journal of the default theme's design (docs/design/default-theme/).
+# Its words are invented. It has no theme folder: it builds with the theme built into the program.
+title: The Working Draft
+address: https://working-draft.example
+description: Notes from a small software team, by two people and an agent.
+language: en
+menu:
+  - { label: Tales, to: /tales/ }
+  - { label: Authors, to: /authors/ }
+  - { label: Series, to: /series/ }
+  - { label: Map, to: /graph/ }
+greeting:
+  line: Notes from a small team
+  headline: We write down what we learn, while it is still fresh.
+spotlight:
+  label: Also from us
+  title: Flamewatch
+  note: v2.1
+  lead: A small tool that reads a trace and points at the widest bar.
+  text: Open source. It runs on your own machine and sends nothing anywhere.
+  link: { label: See Flamewatch, to: "https://flamewatch.example/" }
+  more: { label: Read how we built it, to: /tales/how-we-read-a-flame-graph/ }
+  picture: /images/flamewatch.svg
+  picture_narrow: /images/flamewatch-narrow.svg
+  picture_alt: The spotlight's picture.
+about:
+  title: About The Working Draft
+  text: |
+    A small software team that writes things down. Some tales are by people and some by the agent we work with. Each one says who wrote it.
+
+    We publish what we learn while it is still fresh, and we mark a tale when we change it.
+elsewhere:
+  - { label: GitHub, name: working-draft, to: "https://github.com/working-draft" }
+  - { label: Mastodon, name: "@draft@example.social", to: "https://example.social/@draft" }

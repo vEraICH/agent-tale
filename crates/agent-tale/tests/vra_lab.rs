@@ -99,8 +99,25 @@ fn vra_lab_builds_with_the_real_program() {
         let path = format!("images/{picture}.png");
         assert!(first.iter().any(|(p, _)| *p == path), "{path}");
     }
+    // A journal with its own theme builds as it did before the theme built into the program
+    // (rust-09a): a fingerprint of `develop`'s build of this journal, by the same program.
+    assert_eq!(fingerprint(&first), (86, 0xfe1c_2396_1274_ca08));
     // Built again: the same bytes.
     build(&out);
     assert_eq!(first, files(&out));
     let _ = fs::remove_dir_all(&out);
+}
+
+/// FNV-1a, 64 bits, over each file's path and bytes, in order: a fingerprint of a whole build.
+fn fingerprint(files: &[(String, Vec<u8>)]) -> (usize, u64) {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for (path, bytes) in files {
+        for chunk in [path.as_bytes(), b"\0", bytes, b"\0"] {
+            for b in chunk {
+                hash ^= u64::from(*b);
+                hash = hash.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+    }
+    (files.len(), hash)
 }
