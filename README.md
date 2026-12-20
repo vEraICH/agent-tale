@@ -95,6 +95,9 @@ Agent-Tale is meant to be a safe toy for a casual user. The rules, in short:
 The full list is in [docs/architecture-to-be.md](docs/architecture-to-be.md#safe-by-default). Our own code forbids
 Rust's `unsafe`.
 
+**Agent-Tale collects nothing about you or your readers.** It is a program you run, not a service we run: there is
+no account with us, no usage reporting, and its default theme sets no cookies and shows no cookie banner.
+
 ## Why Rust?
 
 Agent-Tale began in TypeScript, on Astro. In December 2026 it was rebuilt in Rust. The purpose did not change, and

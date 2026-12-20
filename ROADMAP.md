@@ -36,6 +36,9 @@ A stranger starts a journal in five minutes, and a tale written from a phone rea
 The order is 1, 2, 3, 4. While part 1 is designed and built, parts 2 and 3 are researched, so their briefs are
 ready when it is done.
 
+**Agent-Tale stays a program, not a service** (D38). Each journal's owner runs their own remote door, and we host
+nothing for anyone else.
+
 Two questions about the remote door are open, and both come before its brief: **where it runs** (a container is
 the leading answer) and **how people sign in** (the safety rules say sign-in cannot be switched off; they do not
 yet say with what).
