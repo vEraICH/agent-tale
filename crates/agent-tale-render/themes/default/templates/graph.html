@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{#- The map. For now its plain list only, which works without scripts: the live map is rust-09c. -#}
+{% block title %}{{ t.map_title }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+<header class="page-head">
+<h1 class="page-title">{{ t.map_title }}</h1>
+</header>
+<section aria-labelledby="map-list-title">
+<h2 class="label" id="map-list-title">{{ t.map_list }}</h2>
+<p class="section-line">{{ t.map_list_line }}</p>
+<ol class="parts map-list">
+{% for n in graph.nodes %}<li class="part">
+<span class="part-n map-n" aria-hidden="true">{{ loop.index }}</span>
+<div class="part-main">
+<h3 class="row-title"><a href="{{ n.href }}">{{ n.title }}</a></h3>
+<p class="meta">{% if n.author %}{% set kind = n.author.kind %}{% include "parts/kind.html" %}{% endif %}<span class="when">{% set key = "links" %}{% set count = n.links %}{% include "parts/count.html" %}</span></p>
+</div>
+</li>
+{% endfor %}</ol>
+</section>
+{% endblock %}

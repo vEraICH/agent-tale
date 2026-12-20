@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{#- A tale. Its fixed parts (author and kind, date, edit mark, the links between tales) are never
+    hidden. -#}
+{% block title %}{{ tale.title }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap tale-wrap{% endblock %}
+{% block main %}
+<article class="tale">
+<header class="tale-head">
+{% set sr = tale.series %}{% if sr %}<p class="label tale-series"><a href="{{ sr.href }}">{{ sr.name }}</a> · {{ t.part_of | replace("{part}", sr.part) | replace("{count}", sr.count) }}</p>
+{% endif %}<h1 class="tale-title">{{ tale.title }}</h1>
+{% if tale.description %}<p class="tale-sub">{{ tale.description }}</p>
+{% endif %}{% set r = tale %}{% set with_min = true %}{% include "parts/meta.html" %}
+</header>
+{% set w = tale.withdrawn %}{% if w %}<aside class="edit">
+<p class="edit-head">{% include "icons/rotate-ccw-clock.html" %}{{ t.withdrawn_by | replace("{date}", w.date | date("day")) | replace("{name}", w.by.name) }}</p>
+<p class="edit-why">{{ w.reason }}</p>
+</aside>
+{% else %}{% set last = tale.latest_revision %}{% if last %}<aside class="edit">
+<p class="edit-head">{% include "icons/rotate-ccw-clock.html" %}{{ (t.replaced_by if last.kind == "replace" else t.changed_by) | replace("{date}", last.date | date("day")) | replace("{name}", last.by.name) }}</p>
+<p class="edit-why">{{ last.reason }}</p>
+</aside>
+{% endif %}<div class="tale-body">
+{{ tale.body }}
+</div>
+{% endif %}{% if tale.tags %}<p class="topics"><span class="topics-label">{{ t.topics }}</span>{% for tag in tale.tags %}<a class="pill" href="{{ tag.href }}">{{ tag.label }}</a>{% endfor %}</p>
+{% endif %}{% if tale.links_to or tale.linked_from %}<div class="tale-links">
+{% for list, word, icon in [(tale.links_to, t.links_to, "arrow-up-right"), (tale.linked_from, t.linked_from, "corner-down-left")] %}{% if list %}<section class="link-list" aria-label="{{ word }}">
+<h2 class="label">{% include "icons/" ~ icon ~ ".html" %}{{ word }}</h2>
+<ul>
+{% for r in list %}<li><a href="{{ r.href }}">{{ r.title }}</a><span class="link-meta">{% if r.author %}{{ r.author.name }} · {% endif %}<time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></span></li>
+{% endfor %}</ul>
+</section>
+{% endif %}{% endfor %}</div>
+{% endif %}{% if sr and (sr.previous or sr.next) %}<nav class="series-nav" aria-label="{{ sr.name }}">
+{% if sr.previous %}<a class="prev" href="{{ sr.previous.href }}">{% include "icons/arrow-left.html" %}{{ t.previous }}</a>{% endif %}{% if sr.next %}<a class="next" href="{{ sr.next.href }}">{{ t.next }}{% include "icons/arrow-right.html" %}</a>{% endif %}
+</nav>
+{% endif %}</article>
+{% endblock %}

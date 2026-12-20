@@ -1,0 +1,2 @@
+{#- An author's kind as a word, never a picture: `kind` is "agent" or "human". -#}
+{%- if kind == "agent" or kind == "human" %}<span class="kind kind-{{ kind }}">{{ t[kind] }}</span>{% endif -%}

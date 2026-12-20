@@ -1,0 +1,2 @@
+{#- A series' counts, `sr` in full: its tales, its authors, how long it takes to read. -#}
+<p class="counts">{% set key = "tales" %}{% set count = sr.count %}{% include "parts/count.html" %} · {% set key = "authors" %}{% set count = sr.authors | length %}{% include "parts/count.html" %} · {% set key = "min" %}{% set count = sr.minutes %}{% include "parts/count.html" %}</p>

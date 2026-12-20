@@ -208,50 +208,60 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         &opened.out_real,
     );
 
-    // The theme, and the journal's choices for its options.
-    let theme = if theme_dir.is_dir() {
-        match Theme::load(theme_dir) {
-            Ok(mut theme) => {
-                for skipped in theme.skipped() {
-                    report.warnings.push(Problem::at(
-                        format!("{}/{skipped}", theme_dir.display()),
-                        "is a link that leads outside the theme's folder; it was skipped",
-                    ));
-                }
-                for warning in theme.warnings() {
-                    report
-                        .warnings
-                        .push(Problem::new(format!("{}/{warning}", theme_dir.display())));
-                }
-                said_but_not_shown(&theme, settings, &mut report);
-                let chosen = theme.choose(&settings.theme);
-                for (list, issues) in [
-                    (&mut report.errors, &chosen.errors),
-                    (&mut report.warnings, &chosen.warnings),
-                ] {
-                    list.extend(
-                        issues
-                            .iter()
-                            .map(|i| Problem::at(SETTINGS_FILE, i.describe())),
-                    );
-                }
-                Some(theme)
-            }
-            Err(e) => {
-                report.errors.extend(
-                    e.0.iter()
-                        .map(|why| Problem::new(format!("the theme could not be loaded: {why}"))),
-                );
-                None
-            }
-        }
-    } else {
+    // The theme, first match wins: --theme, the journal's own folder, the one built into the
+    // program. Then the journal's choices for its options.
+    let (loaded, shown) = if theme_dir.is_dir() {
+        (
+            Some(Theme::load(theme_dir)),
+            theme_dir.display().to_string(),
+        )
+    } else if options.theme.is_some() {
         report.errors.push(Problem::new(format!(
-            "no theme: {} is not a folder; give one with --theme, or put the journal's theme in {}/",
-            theme_dir.display(),
-            folders.theme
+            "no theme: {} (given with --theme) is not a folder",
+            theme_dir.display()
         )));
-        None
+        (None, String::new())
+    } else {
+        (
+            Some(Theme::built_in()),
+            crate::default_theme::LABEL.to_owned(),
+        )
+    };
+    let theme = match loaded {
+        Some(Ok(mut theme)) => {
+            for skipped in theme.skipped() {
+                report.warnings.push(Problem::at(
+                    format!("{shown}/{skipped}"),
+                    "is a link that leads outside the theme's folder; it was skipped",
+                ));
+            }
+            for warning in theme.warnings() {
+                report
+                    .warnings
+                    .push(Problem::new(format!("{shown}/{warning}")));
+            }
+            said_but_not_shown(&theme, settings, &mut report);
+            let chosen = theme.choose(&settings.theme);
+            for (list, issues) in [
+                (&mut report.errors, &chosen.errors),
+                (&mut report.warnings, &chosen.warnings),
+            ] {
+                list.extend(
+                    issues
+                        .iter()
+                        .map(|i| Problem::at(SETTINGS_FILE, i.describe())),
+                );
+            }
+            Some(theme)
+        }
+        Some(Err(e)) => {
+            report.errors.extend(
+                e.0.iter()
+                    .map(|why| Problem::new(format!("the theme could not be loaded: {why}"))),
+            );
+            None
+        }
+        None => None,
     };
 
     // The tales, the authors and the series.

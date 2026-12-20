@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{#- Every topic, with how many tales carry it. -#}
+{% block title %}{{ t.topics }} · {{ site.title }}{% endblock %}
+{% block main_class %}wrap list-wrap{% endblock %}
+{% block main %}
+<header class="page-head">
+<h1 class="page-title">{{ t.topics }}</h1>
+{% set key = "topics_count" %}{% set count = topics.count %}{% set n_topics %}{% include "parts/count.html" %}{% endset %}{% set key = "tales" %}{% set count = all_tales.count %}{% set n_tales %}{% include "parts/count.html" %}{% endset %}<p class="counts">{{ t.topics_across | replace("{topics}", n_topics) | replace("{tales}", n_tales) }}</p>
+</header>
+<ul class="topic-list">
+{% for tag in topics.all | sort(attribute="count", reverse=true) %}<li><a class="topic-name" href="{{ tag.href }}">{{ tag.name }}</a><span class="topic-count">{% set key = "tales" %}{% set count = tag.count %}{% include "parts/count.html" %}</span></li>
+{% endfor %}</ul>
+{% endblock %}
