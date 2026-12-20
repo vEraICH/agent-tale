@@ -64,7 +64,7 @@ versions.
 
 ## Desktop width
 
-`screens/<style>-home-desktop.png`, at 1280 pixels, shown to Vashira on 20 Dec 2026. **Not approved yet.** `modern`
+`screens/<style>-home-desktop.png`, at 1280 pixels, **approved by Vashira on 20 Dec 2026.** `modern`
 puts the latest tale in a wide panel and the rest in two columns. `news` gives the lead tale two thirds of the width
 beside a "Latest" rail, then a row of three and "Most linked" as a band. `diary` moves the name, the navigation and
 the counts into a side column and has no top bar.
@@ -93,7 +93,7 @@ Three things about `news`:
 
 ## What is still to design, before a brief
 
-1. Desktop width: the home pages are drawn and wait for approval; the tale page is not drawn.
+1. Desktop width: the home pages are approved; the tale page is not drawn.
 2. The other pages: an author, a series, the map, the list of all tales, "not found".
 3. Dark mode for each style.
 4. A tale without a cover, and a journal with only a few tales, above all in `news`.

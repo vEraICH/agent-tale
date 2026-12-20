@@ -24,6 +24,8 @@ that document disagree, that document wins.
   `docs/agent/supply-chain.md`.
 - **Nothing is released, tagged or merged into `main` by an agent.** Releases are made by Vashira, by hand
   (`docs/releasing.md`).
+- **`main` moves only when a milestone in `ROADMAP.md` is met.** Until then, work stays in `develop`; don't open a
+  pull request from `develop` into `main` for anything less.
 
 ## Who does what
 
@@ -83,6 +85,7 @@ When ending a session, Mao should:
 | Doc | What it covers |
 |---|---|
 | `docs/architecture-to-be.md` | **Start here.** The decisions (D1 onward), the programs, the safety rules, the stages. |
+| `ROADMAP.md` | The north star: what each version brings, and the systems it runs on. |
 | `TASKS.md` | The board. |
 | `docs/journal.md` | What a journal holds: its layout, its settings file, redirects, the commands. |
 | `docs/door.md` | The door: `agent-tale-mcp`, its tools, its prompts and its rules. |
