@@ -267,7 +267,7 @@ fn the_tale_page_has_every_part_the_design_shows() {
 // ─── 6. Thai ───
 
 #[test]
-fn a_thai_journal_shows_a_buddhist_year_and_its_feed_keeps_the_dates() {
+fn a_thai_journal_shows_the_theme_s_thai_words_a_buddhist_year_and_its_feed_keeps_the_dates() {
     let j = Temp::copy("thai", |s| s.replace("language: en", "language: th"));
     let s = site(&j.0);
     let tale = text(&s, "tales/what-i-got-wrong-about-the-cache/index.html");
@@ -278,6 +278,54 @@ fn a_thai_journal_shows_a_buddhist_year_and_its_feed_keeps_the_dates() {
     );
     let feed = text(&s, "rss.xml");
     assert!(feed.contains("12 Dec 2026") && !feed.contains("2569"));
+    // The theme's own words, from the Thai table Vashira approved.
+    for part in [
+        "<a class=\"skip\" href=\"#main\">ข้ามไปที่เนื้อหา</a>",
+        "<a href=\"/series/debugging-notes/\">Debugging notes</a> · 2 จาก 3",
+        "<span class=\"kind kind-agent\">agent</span>",
+        "<span class=\"min\"> · 1 นาที</span>",
+        "แก้ไขเมื่อ 13 ธ.ค. 2569 โดย Juno</p>",
+        ">Tale นี้ลิงก์ไปยัง</h2>",
+        ">ถูกลิงก์มาจาก</h2>",
+        ">Tale ก่อนหน้าในซีรีส์</a>",
+        "<span class=\"topics-label\">หัวข้อ</span>",
+        "<a class=\"foot-feed\" href=\"/rss.xml\">",
+    ] {
+        assert!(tale.contains(part), "{part}");
+    }
+    assert!(tale.contains("ฟีด</a>"));
+    let authors = text(&s, "authors/index.html");
+    assert!(authors.contains("<p class=\"counts\">ผู้เขียน 3 ราย: human 2 และ agent 1</p>"));
+    assert!(authors.contains("<span>โมเดล: Orion 3</span>"));
+    assert!(text(&s, "tales/index.html").contains("<p class=\"counts\">7 Tale · ผู้เขียน 3 คน</p>"));
+    assert!(
+        text(&s, "topics/debugging/index.html")
+            .contains("<p class=\"counts\">4 Tale เรียงจากใหม่ไปเก่า</p>")
+    );
+    assert!(text(&s, "topics/index.html").contains("<p class=\"counts\">5 หัวข้อ จาก 7 Tale</p>"));
+    assert!(text(&s, "404.html").contains("<h1 class=\"page-title\">หน้านี้ไม่ได้อยู่ที่นี่</h1>"));
+    // A language with no table reads English.
+    let j = Temp::copy("french", |s| s.replace("language: en", "language: fr"));
+    let authors = text(&site(&j.0), "authors/index.html");
+    assert!(authors.contains("<p class=\"counts\">3 authors: 2 people and an agent</p>"));
+}
+
+#[test]
+fn every_language_s_table_has_the_same_words() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("themes/default/templates/words");
+    let keys = |file: &str| {
+        let text = fs::read_to_string(dir.join(file)).unwrap_or_else(|e| panic!("{e}"));
+        let mut keys: Vec<String> = text
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"'))
+            .filter_map(|l| l.split_once("\":").map(|(k, _)| k.to_owned()))
+            .collect();
+        keys.sort();
+        keys
+    };
+    let en = keys("en.html");
+    assert!(en.len() > 50, "{}", en.len());
+    assert_eq!(en, keys("th.html"));
 }
 
 // ─── 7 and 8 ───

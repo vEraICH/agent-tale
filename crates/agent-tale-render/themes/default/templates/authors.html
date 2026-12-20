@@ -5,7 +5,7 @@
 {% block main %}
 <header class="page-head">
 <h1 class="page-title">{{ t.authors_title }}</h1>
-{% set c = authors.count %}{% set key = "authors" %}{% set count = c.all %}{% set n_all %}{% include "parts/count.html" %}{% endset %}{% set key = "people" %}{% set count = c.human %}{% set n_people %}{% include "parts/count.html" %}{% endset %}{% set key = "agents" %}{% set count = c.agent %}{% set n_agents %}{% include "parts/count.html" %}{% endset %}<p class="counts">{{ n_all }}{% if c.human and c.agent %}: {{ n_people }}{{ t.and }}{{ n_agents }}{% elif c.human %}: {{ n_people }}{% elif c.agent %}: {{ n_agents }}{% endif %}</p>
+{% set c = authors.count %}{% set key = "authors" %}{% set count = c.all %}{% set n_all %}{% include "parts/count.html" %}{% endset %}{% set key = "people" %}{% set count = c.human %}{% set n_people %}{% include "parts/count.html" %}{% endset %}{% set key = "agents" %}{% set count = c.agent %}{% set n_agents %}{% include "parts/count.html" %}{% endset %}{% set line = t.authors_line_both if (c.human and c.agent) else (t.authors_line_people if c.human else (t.authors_line_agents if c.agent else "{all}")) %}<p class="counts">{{ line | replace("{all}", n_all) | replace("{people}", n_people) | replace("{agents}", n_agents) | replace("{n}", c.all) | replace("{h}", c.human) | replace("{a}", c.agent) }}</p>
 </header>
 <ul class="author-list">
 {% for a in authors.all %}<li class="author-row">

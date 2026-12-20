@@ -19,7 +19,8 @@
 
 ## Open
 
-1. The Thai words: waiting for Merlin's complete file. `templates/words/th.html` is the English table for now.
+1. The Thai words are in (Vashira's approved table). One row is missing: "Replaced {date} by {name}". It reads in English
+   until he gives it.
 2. Each style's fonts only in its own site: a proposal is in the pull request, not built.
 
 ## Next

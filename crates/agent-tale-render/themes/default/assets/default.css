@@ -1034,3 +1034,10 @@ section > .label {
 .tale-series a {
   padding-block: 1rem;
 }
+
+/* Thai: "agent" and "human" stay in English, in lower case (Vashira, 20 Dec). Thai's fonts and
+   spacing are rust-09c. */
+:root:lang(th) .kind {
+  text-transform: none;
+  letter-spacing: 0;
+}
