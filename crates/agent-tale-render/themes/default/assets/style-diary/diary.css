@@ -405,7 +405,7 @@
   .side-parts a,
   .side-parts span {
     display: block;
-    padding-block: 0.6875rem;
+    padding-block: 0.875rem;
     line-height: 1.3;
   }
   .side-parts a {

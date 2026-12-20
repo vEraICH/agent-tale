@@ -353,6 +353,12 @@ section > .label + .rows > .row:first-child {
 .card .row-title a {
   text-decoration: none;
 }
+/* The lead's title is a link at least 44 pixels high, even on one line. */
+.lead-title a {
+  display: inline-block;
+  padding-block: 0.4375rem;
+  margin-block: -0.4375rem;
+}
 .lead-title a:hover,
 .feed-row .row-title a:hover,
 .card .row-title a:hover {

@@ -3,7 +3,11 @@
     cards on desktop; then the spotlight. "Most linked" follows, under the page
     (parts/most-linked.html). -#}
 <div class="news-top">
-{% set r = home.newest %}{% if r %}<article class="lead{% if r.cover %} with-cover{% endif %}">
+{% set r = home.newest %}{% if not r and not site.greeting %}<section class="intro">
+<h1 class="page-title">{{ site.title }}</h1>
+{% if site.description %}<p class="lede">{{ site.description }}</p>
+{% endif %}</section>
+{% endif %}{% if r %}<article class="lead{% if r.cover %} with-cover{% endif %}">
 {% set cover_class = "lead-cover" %}{% set lazy = false %}{% include "parts/cover.html" %}{% include "parts/section-label.html" %}<h1 class="lead-title"><a href="{{ r.href }}">{{ r.title }}</a></h1>
 {% if r.description %}<p class="lead-desc">{{ r.description }}</p>
 {% endif %}{% set with_min = true %}{% include "parts/meta.html" %}

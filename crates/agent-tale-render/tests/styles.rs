@@ -203,12 +203,40 @@ fn news_has_its_bar_its_phone_menu_with_no_script_and_its_section_strip() {
     // The phone menu is a <details>: it opens and closes with no script.
     assert!(home.contains("<details class=\"menu\">\n<summary>"));
     assert!(home.contains("Menu</summary>\n<nav class=\"menu-nav\" aria-label=\"Main\">"));
-    assert!(home.contains("<a href=\"/tales/\">All tales</a>"));
+    // The journal's menu as written, all of it, in the bar and behind "Menu": nothing renamed,
+    // nothing left out.
+    let menu = home.find("<details class=\"menu\">").unwrap_or(0);
+    for (part, name) in [(&home[..menu], "the bar"), (&home[menu..], "the menu")] {
+        for link in [
+            "<a href=\"/tales/\">Tales</a>",
+            "<a href=\"/authors/\">Authors</a>",
+            "<a href=\"/series/\">Series</a>",
+        ] {
+            assert!(part.contains(link), "{name}: {link}");
+        }
+    }
+    assert!(!home.contains(">All tales</a>\n<a href=\"/authors/\">"));
     // The section strip: Latest, then the series, in the order /series/ lists them.
     assert!(home.contains("<nav class=\"sections\" aria-label=\"Sections\">"));
-    assert!(home.contains("<a href=\"/tales/\" class=\"on\">Latest</a>\n<a href=\"/series/debugging-notes/\">Debugging notes</a>"));
+    // Latest is the front page, marked there only.
+    assert!(home.contains("<a href=\"/\" aria-current=\"page\" class=\"on\">Latest</a>\n<a href=\"/series/debugging-notes/\">Debugging notes</a>"));
     let tale = text(&s, "tales/what-i-got-wrong-about-the-cache/index.html");
-    assert!(tale.contains("<a href=\"/tales/\">Latest</a>"));
+    assert!(tale.contains("<a href=\"/\">Latest</a>"));
+    // A page in no series, not the front page: nothing in the strip is marked.
+    for path in [
+        "tales/index.html",
+        "authors/index.html",
+        "404.html",
+        "tales/what-the-logs-said-while-everyone-slept/index.html",
+    ] {
+        let page = text(&s, path);
+        let strip = &page[page.find("<nav class=\"sections\"").unwrap_or(0)..];
+        let strip = &strip[..strip.find("</nav>").unwrap_or(0)];
+        assert!(
+            !strip.contains("class=\"on\"") && !strip.contains("aria-current"),
+            "{path}: {strip}"
+        );
+    }
     assert!(tale.contains("<a href=\"/series/debugging-notes/\" class=\"on\">Debugging notes</a>"));
     let series = text(&s, "series/debugging-notes/index.html");
     assert!(series.contains(
@@ -564,4 +592,63 @@ fn a_thai_journal_keeps_its_approved_words_in_news() {
     let home = text(&site(&j.0), "index.html");
     assert!(home.contains("เมนู</summary>"));
     assert!(home.contains(">ล่าสุด</a>"));
+}
+
+#[test]
+fn a_news_journal_with_no_tales_has_its_name_or_greeting_as_the_main_heading() {
+    for (name, greeting) in [("empty-greeting", true), ("empty", false)] {
+        let j = Temp::copy(name, "news", |s| {
+            if greeting { s } else { without(s, "greeting") }
+        });
+        // No tales, and so no series files either: a series no tale names is a warning.
+        for entry in fs::read_dir(j.0.join("tales"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+        let _ = fs::remove_dir_all(j.0.join("series"));
+        let strict = Options {
+            strict: true,
+            ..Options::default()
+        };
+        let summary = journal::check(&j.0, &strict).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert!(
+            summary.warnings.is_empty(),
+            "{name}: {:?}",
+            summary.warnings
+        );
+        let home = text(&site(&j.0), "index.html");
+        assert_eq!(home.matches("<h1").count(), 1, "{name}");
+        if greeting {
+            assert!(home.contains("<h1 class=\"band-headline\">We write down what we learn, while it is still fresh.</h1>"), "{name}");
+        } else {
+            assert!(
+                home.contains("<h1 class=\"page-title\">The Working Draft</h1>"),
+                "{name}"
+            );
+        }
+        assert!(
+            !home.contains("class=\"lead") && !home.contains("class=\"feed\""),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_thai_table_has_news_and_diary_s_words() {
+    let j = Temp::copy("thai-words", "news", |s| {
+        s.replace("language: en", "language: th")
+    });
+    let home = text(&site(&j.0), "index.html");
+    assert!(home.contains("<nav class=\"sections\" aria-label=\"หมวด\">"));
+    let j = Temp::copy("thai-words", "diary", |s| {
+        s.replace("language: en", "language: th")
+    });
+    let tale = text(
+        &site(&j.0),
+        "tales/what-i-got-wrong-about-the-cache/index.html",
+    );
+    assert!(tale.contains("<h2 class=\"label\">ในซีรีส์นี้</h2>"));
 }
