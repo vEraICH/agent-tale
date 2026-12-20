@@ -35,6 +35,24 @@ licence: Tales © 2026 their authors, CC BY 4.0 · Code MIT
 # until VRA Lab has its own repo, so it is given with --theme.
 folders:
   tales: content/posts
-extra:
+# What the journal says, for any theme to show (docs/journal.md). These words were in Front desk's
+# templates until rust-16.
+greeting:
+  line: Crafted by human, handed by agent
+  headline: Hi! We craft software, humans and agents alike.
+spotlight:
+  label: Also from this lab
+  title: sathana
+  lead: AI-native project management. The roadmap computes itself.
+  text: Bring your own AI and run it yourself. Move a card on the board and the roadmap moves with it, and an agent is refused the acts that belong to a person.
   # Sathana's public address is not decided: a placeholder until it is.
-  sathana: "#sathana"
+  link: { label: See Sathana, to: "/#sathana" }
+  picture: /images/sathana-board.png
+  picture_dark: /images/sathana-board-night.png
+  picture_alt: "Sathana's board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent's."
+about:
+  title: About VRA Lab
+  text: A workshop for things worth tinkering on. Not a portfolio. Some things here are polished. Some are half-built. All of them started with a question worth chasing.
+elsewhere:
+  - { label: GitHub, name: vEraICH, to: "https://github.com/vEraICH" }
+  - { label: X, name: raQuiam, to: "https://x.com/raQuiam" }

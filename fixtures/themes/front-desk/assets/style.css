@@ -2898,12 +2898,6 @@ a.azl:hover {
 .px-m1 {
   --d: -30px;
 }
-.px-m2 {
-  --d: 50px;
-}
-.px-m3 {
-  --d: 110px;
-}
 .hero-in {
   position: relative;
   display: flex;
@@ -3228,81 +3222,35 @@ a.azl:hover {
   font-size: 15px;
   font-weight: 600;
 }
-.sat-m1,
-.sat-m2,
-.sat-m3 {
+/* The spotlight's picture: the journal's own file, one for day and one for night. It sits in
+   the board's box, 440 by 340, and reaches 20px past it on each side (the picture is 480 by
+   380), as the cards it shows tilt out of the box. */
+.sat-pic img {
   position: absolute;
-  box-sizing: border-box;
+  top: -20px;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  max-width: none;
+  object-fit: contain;
+  object-position: left top;
 }
-.sat-m1 {
-  left: 0;
-  top: 40px;
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 18px;
-  border: 2px solid var(--text);
-  background: var(--bg);
+.sat-pic-night {
+  display: none;
 }
-.sat-small {
-  font-size: 13px;
-  color: var(--text2);
+:root[data-theme="dark"] .sat-pic-both .sat-pic-day {
+  display: none;
 }
-.sat-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sat-bar {
-  height: 12px;
-  border-radius: 6px;
-  background: var(--border);
-}
-.sat-fill {
+:root[data-theme="dark"] .sat-pic-both .sat-pic-night {
   display: block;
-  height: 12px;
-  border-radius: 6px;
-  background: var(--accent);
 }
-.sat-fill-72 {
-  width: 72%;
-}
-.sat-fill-45 {
-  width: 45%;
-}
-.sat-fill-28 {
-  width: 28%;
-}
-.sat-m2 {
-  right: 0;
-  top: 0;
-  width: 210px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 2px solid var(--accent);
-  background: var(--bg);
-  rotate: 4deg;
-}
-.sat-m3 {
-  right: 24px;
-  top: 190px;
-  width: 210px;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--btn);
-  color: var(--btnfg);
-  rotate: -5deg;
-}
-.sat-tiny {
-  display: block;
-  font-size: 12px;
-  color: var(--text2);
-}
-.sat-m3 .sat-tiny {
-  color: inherit;
-  opacity: 0.85;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sat-pic-both .sat-pic-day {
+    display: none;
+  }
+  :root:not([data-theme]) .sat-pic-both .sat-pic-night {
+    display: block;
+  }
 }
 
 /* The robot, home page only: runs along the wavy line, drops off the end, climbs back with a
@@ -3591,20 +3539,8 @@ a.azl:hover {
   }
   .sat-mock {
     flex-basis: 100%;
-    height: 270px;
-  }
-  .sat-m1 {
-    width: 210px;
-    top: 30px;
-  }
-  .sat-m2,
-  .sat-m3 {
-    width: 164px;
-    font-size: 14px;
-  }
-  .sat-m3 {
-    right: 0;
-    top: 170px;
+    height: auto;
+    aspect-ratio: 440 / 340;
   }
 }
 
