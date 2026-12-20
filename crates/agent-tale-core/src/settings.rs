@@ -14,6 +14,12 @@ use crate::frontmatter::{Issue, PathSegment};
 use crate::js::utf16_len;
 use crate::theme_file::OptionValue;
 
+mod vocabulary;
+
+pub use vocabulary::{
+    About, Calendar, ELSEWHERE_LIMIT, Greeting, Place, Spotlight, primary_language,
+};
+
 /// The settings file's name.
 pub const SETTINGS_FILE: &str = "agent-tale.yaml";
 
@@ -35,8 +41,13 @@ pub struct Settings {
     pub footer: Vec<SettingsGroup>,
     pub licence: Option<String>,
     pub folders: Folders,
-    /// Loose values for a theme, by name. Going away (rust-16): reading it is a warning.
-    pub extra: BTreeMap<String, String>,
+    /// The journal's vocabulary (D42): what it says, for every theme to show.
+    pub spotlight: Option<Spotlight>,
+    pub greeting: Option<Greeting>,
+    pub about: Option<About>,
+    pub elsewhere: Vec<Place>,
+    /// The era a date is shown in: as set, or Buddhist for Thai and the common era otherwise.
+    pub calendar: Calendar,
     /// The journal's choices for its theme's options (`theme:`), by name, as written: a word or
     /// on/off. Checked against the theme when it is loaded ([`crate::ThemeDescription::choose`]).
     pub theme: BTreeMap<String, OptionValue>,
@@ -130,7 +141,7 @@ pub struct SettingsRead {
     pub warnings: Vec<Issue>,
 }
 
-const KEYS: [&str; 14] = [
+const KEYS: [&str; 19] = [
     "title",
     "address",
     "description",
@@ -145,11 +156,16 @@ const KEYS: [&str; 14] = [
     "extra",
     "redirects",
     "theme",
+    "spotlight",
+    "greeting",
+    "about",
+    "elsewhere",
+    "calendar",
 ];
 const FOLDER_KEYS: [&str; 6] = ["tales", "authors", "series", "public", "theme", "out"];
 
-/// The warning `extra` gives while it still works (D40: it goes, in rust-16).
-const EXTRA_GOES: &str = "goes away in a coming version: its values will move to the settings that replace it (a theme's look to theme:, what the journal says to settings of its own). It still works for now";
+/// The error `extra` gives since rust-16 (D40, D42).
+const EXTRA_GONE: &str = "is no longer a setting. What the journal says goes to one of spotlight, greeting, about or elsewhere; how its theme looks goes to theme:, if the theme has the option (see docs/journal.md)";
 
 /// Read and check `agent-tale.yaml`'s text.
 pub fn parse_settings(raw: &str) -> SettingsRead {
@@ -231,10 +247,16 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
     let footer = get("footer").map_or_else(Vec::new, |v| r.groups(v));
     let licence = get("licence").map(|v| r.text(&["licence"], v, 300));
     let folders = get("folders").map_or_else(Folders::default, |v| r.folders(v));
-    let extra = get("extra").map_or_else(BTreeMap::new, |v| {
-        r.warn(&["extra"], EXTRA_GOES);
-        r.extra(v)
-    });
+    if get("extra").is_some() {
+        r.error(&["extra"], EXTRA_GONE);
+    }
+    let spotlight = get("spotlight").and_then(|v| r.spotlight(v));
+    let greeting = get("greeting").and_then(|v| r.greeting(v));
+    let about = get("about").and_then(|v| r.about(v));
+    let elsewhere = get("elsewhere").map_or_else(Vec::new, |v| r.elsewhere(v));
+    let calendar = get("calendar")
+        .and_then(|v| r.calendar(v))
+        .unwrap_or_else(|| Calendar::for_language(&language));
     let theme = get("theme").map_or_else(BTreeMap::new, |v| r.theme(v));
     let redirects = get("redirects").map_or_else(Vec::new, |v| r.redirects(v, address.as_deref()));
 
@@ -250,7 +272,11 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
         footer,
         licence,
         folders,
-        extra,
+        spotlight,
+        greeting,
+        about,
+        elsewhere,
+        calendar,
         theme,
         redirects,
     };
@@ -740,23 +766,6 @@ impl Reader {
         }
         chosen
     }
-
-    fn extra(&mut self, value: &YamlOwned) -> BTreeMap<String, String> {
-        let mut extra = BTreeMap::new();
-        let Some(map) = value.as_mapping() else {
-            self.error(&["extra"], "must be a list of names and text values");
-            return extra;
-        };
-        for (k, v) in map {
-            let Some(key) = k.as_str() else {
-                self.error(&["extra"], "has a name that is not text");
-                continue;
-            };
-            let text = self.text(&["extra", key], v, 2048);
-            extra.insert(key.to_owned(), text);
-        }
-        extra
-    }
 }
 
 #[cfg(test)]
@@ -774,13 +783,9 @@ mod tests {
     #[test]
     fn a_full_settings_file_reads() {
         let r = read(
-            "title: My Journal\naddress: https://journal.example/\ndescription: Notes.\nlanguage: th\nbuild: \"20261217.1\"\nshare_image: /share.png\nshare_image_alt: A picture.\nmenu:\n  - {label: Tales, to: /tales/}\nfooter:\n  - title: Read\n    links:\n      - {label: GitHub, to: \"https://github.com/x\"}\nlicence: CC BY 4.0\nfolders:\n  tales: content/posts\n  out: build/\nextra:\n  shop: \"#shop\"\ntheme:\n  style: news\n  robot: false\n",
+            "title: My Journal\naddress: https://journal.example/\ndescription: Notes.\nlanguage: th\nbuild: \"20261217.1\"\nshare_image: /share.png\nshare_image_alt: A picture.\nmenu:\n  - {label: Tales, to: /tales/}\nfooter:\n  - title: Read\n    links:\n      - {label: GitHub, to: \"https://github.com/x\"}\nlicence: CC BY 4.0\nfolders:\n  tales: content/posts\n  out: build/\ntheme:\n  style: news\n  robot: false\n",
         );
-        assert!(r.errors.is_empty(), "{r:?}");
-        assert_eq!(
-            r.warnings.iter().map(Issue::describe).collect::<Vec<_>>(),
-            [format!("extra: {EXTRA_GOES}")]
-        );
+        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
         let s = r.settings.unwrap_or_else(|| unreachable!());
         assert_eq!(s.title, "My Journal");
         assert_eq!(s.address.as_deref(), Some("https://journal.example"));
@@ -797,7 +802,7 @@ mod tests {
         assert_eq!(s.folders.tales, "content/posts");
         assert_eq!(s.folders.out, "build");
         assert_eq!(s.folders.authors, "authors");
-        assert_eq!(s.extra["shop"], "#shop");
+        assert_eq!(s.calendar, Calendar::Buddhist);
         assert_eq!(s.theme["style"], OptionValue::Word("news".into()));
         assert_eq!(s.theme["robot"], OptionValue::Switch(false));
     }
@@ -830,16 +835,13 @@ mod tests {
     }
 
     #[test]
-    fn extra_still_works_with_a_warning_that_it_goes() {
-        let r = read("title: t\nextra: {shop: \"#shop\"}\n");
-        assert!(r.errors.is_empty());
-        let warnings: Vec<String> = r.warnings.iter().map(Issue::describe).collect();
-        assert_eq!(warnings, [format!("extra: {EXTRA_GOES}")]);
-        assert!(warnings[0].starts_with("extra: goes away in a coming version"));
+    fn extra_is_an_error_that_says_where_its_values_go() {
         assert_eq!(
-            r.settings.unwrap_or_else(|| unreachable!()).extra["shop"],
-            "#shop"
+            errors("title: t\nextra: {shop: \"#shop\"}\n"),
+            [format!("extra: {EXTRA_GONE}")]
         );
+        assert!(EXTRA_GONE.contains("spotlight, greeting, about or elsewhere"));
+        assert!(EXTRA_GONE.contains("theme:"));
     }
 
     #[test]
@@ -894,7 +896,6 @@ mod tests {
             errors("title: t\nfooter: [{title: R}]\n"),
             ["footer.0.links: is required"]
         );
-        assert_eq!(errors("title: t\nextra: {a: [1]}\n").len(), 1);
         assert_eq!(errors("title: [t\n").len(), 1);
         assert_eq!(errors("- a\n- b\n").len(), 1);
     }
