@@ -1,6 +1,8 @@
 ---
 title: We deleted half our dashboard and nobody noticed
 date: 2026-12-15
+cover: /images/cover-dashboard.svg
+coverAlt: Four panels on a green ground, one of them only a dashed outline.
 author: maya-lindqvist
 description: Three months of usage logs, and what they said about the features people ask for.
 tags: [Teams]

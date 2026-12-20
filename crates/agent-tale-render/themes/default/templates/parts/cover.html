@@ -1,0 +1,4 @@
+{#- A tale's cover (D45), when `r` has one, in a fixed shape so the page does not move when it
+    arrives; `lazy` when it is below the first screen. A tale without one has no picture and
+    nothing in its place. -#}
+{% if r.cover %}<img class="cover {{ cover_class }}" src="{{ r.cover.src }}" alt="{{ r.cover.alt }}"{% if lazy %} loading="lazy"{% endif %} decoding="async">{% endif %}

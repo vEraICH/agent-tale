@@ -1,8 +1,8 @@
 # Where the default theme's outside files came from
 
 Every file in this theme that Agent-Tale did not write, where it came from, under which licence, and its SHA-256.
-Each was downloaded with Vashira's permission (rust-09a, 20 Dec 2026), pinned by full commit ID, and checked
-against the checksums Merlin read from those commits. A file is changed only with a new permission and a new line
+Each was downloaded with Vashira's permission (rust-09a and rust-09c, 20 Dec 2026), pinned by full commit ID, and
+checked against the checksums Merlin read from those commits. A file is changed only with a new permission and a new line
 here.
 
 This file and `sources/` are not part of the theme: they are not compiled into the program and not published.
@@ -23,6 +23,46 @@ This file and `sources/` are not part of the theme: they are not compiled into t
 
 Each font file is a variable font: one file holds every weight from 400 to 700. The italic is fetched by a browser
 only for a page that has italic text.
+
+## The fonts of `news`: Archivo
+
+- **Source:** `github.com/Omnibus-Type/Archivo`, commit `211127690e8ff106c36c935f7e5e697114cff103` (2 Sep 2026).
+- **Licence:** SIL Open Font License 1.1. Its text is `assets/style-news/OFL.txt`, unchanged, published beside the
+  fonts.
+- **As published:** each file is the upstream file, byte for byte, under its upstream name. One file for each weight,
+  each declared on its own in `assets/style-news/news.css`, so a browser fetches only the weights a page uses; the
+  running text's, Regular, is preloaded.
+
+| In this theme | Upstream file | Bytes | SHA-256 |
+|---|---|---|---|
+| `assets/style-news/Archivo-Regular.woff2` | `fonts/webfonts/Archivo-Regular.woff2` | 52,348 | `b315af549bc79d980abe0bca0a648ecfa0106be1bf205bf9ed809e6381f24d0a` |
+| `assets/style-news/Archivo-Medium.woff2` | `fonts/webfonts/Archivo-Medium.woff2` | 52,204 | `15a9502c5af2e23747c2e32bd739b1c86ed4b88d6b9f5a5dd9c57cb6625eb51b` |
+| `assets/style-news/Archivo-SemiBold.woff2` | `fonts/webfonts/Archivo-SemiBold.woff2` | 51,104 | `5eb4dd14550d2c8771c20a8907fb17f0e9bcf57aa017fbc2cf571897b23a4135` |
+| `assets/style-news/Archivo-Bold.woff2` | `fonts/webfonts/Archivo-Bold.woff2` | 53,360 | `e289950dd907735e2d22f91b3af387fb5bf235f26dc45fb1b9133875d4b4b23d` |
+| `assets/style-news/Archivo-ExtraBold.woff2` | `fonts/webfonts/Archivo-ExtraBold.woff2` | 52,836 | `8cc0e60eef220aac8cbd4835928eb7bb89514f2e1458d130004a9f0283ad1c79` |
+| `assets/style-news/Archivo-Italic.woff2` | `fonts/webfonts/Archivo-Italic.woff2` | 54,516 | `84377d8fd063525351f583e315bf665c8af931ffe47bae7dc53c920b1adb2625` |
+| `assets/style-news/OFL.txt` | `OFL.txt` | 4,388 | `108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b` |
+
+## The fonts of `diary`: IBM Plex Sans and IBM Plex Mono
+
+- **Source:** `github.com/IBM/plex`, commit `ba3013d72a8419a22c758cc51c44e04ac7ea565b` (24 Nov 2026), the "complete"
+  files (not the "split" ones, which leave out letters other languages need).
+- **Licence:** SIL Open Font License 1.1, **with the Reserved Font Name "Plex"**. So every file is used exactly as IBM
+  publishes it: no subsetting, no converting, no merging; a changed file could not carry the name. Its text is
+  `assets/style-diary/LICENSE.txt`, unchanged, published beside the fonts. plex-sans and plex-mono ship the same
+  licence, byte for byte (checked: the same SHA-256), so one copy is kept.
+- **As published:** each file under its upstream name, one for each weight, each declared on its own in
+  `assets/style-diary/diary.css`; Sans Regular, the running text's, is preloaded.
+
+| In this theme | Upstream file | Bytes | SHA-256 |
+|---|---|---|---|
+| `assets/style-diary/IBMPlexSans-Regular.woff2` | `packages/plex-sans/fonts/complete/woff2/IBMPlexSans-Regular.woff2` | 65,080 | `78efbe80177406a1b80d5925e706e3366290bf0d5309d7b0bd2d7f0d607f3c4c` |
+| `assets/style-diary/IBMPlexSans-Medium.woff2` | `…/IBMPlexSans-Medium.woff2` | 69,148 | `0497fab52b9c10f9efbec00be509b16d449a1e277098f03af929ef1e7cbddb54` |
+| `assets/style-diary/IBMPlexSans-SemiBold.woff2` | `…/IBMPlexSans-SemiBold.woff2` | 69,388 | `0fe2655c3c88b0b4c578b0046333fde7fb60d18419b9d07b4a1e115ac893e7f6` |
+| `assets/style-diary/IBMPlexSans-Italic.woff2` | `…/IBMPlexSans-Italic.woff2` | 69,544 | `5eeffbe5e6de923ce1ae2d1fa4d3986cfeb2433770b3cb44ad31fdbaf6443c62` |
+| `assets/style-diary/IBMPlexMono-Regular.woff2` | `packages/plex-mono/fonts/complete/woff2/IBMPlexMono-Regular.woff2` | 49,248 | `ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350` |
+| `assets/style-diary/IBMPlexMono-Medium.woff2` | `…/IBMPlexMono-Medium.woff2` | 50,400 | `33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25` |
+| `assets/style-diary/LICENSE.txt` | `packages/plex-sans/LICENSE.txt` | 4,456 | `7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da` |
 
 ## The icons: Lucide
 
@@ -46,3 +86,10 @@ only for a page that has italic text.
 | `arrow-up-right` | "This tale links to", and a link that leaves the site | 260 | `50b2503b9d11881142255466b7e3461d022b919735841c321d72003ac9959fe1` |
 | `corner-down-left` | "Linked from" | 276 | `1e6eef07c5f63c794acbacd48067681e2ef81fc74a84cec619d6c567dd799679` |
 | `LICENSE` | | 3,208 | `b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57` |
+
+### One icon drawn here: "menu"
+
+`news`'s phone menu needs the eighth icon of the design, "the menu". Lucide's `menu` was not among the files
+approved, and no other outside file may be fetched without asking, so `templates/icons/menu.html` is three lines
+drawn for this theme in the manner of the others (24 by 24, a 2 pixel stroke, round ends). It is not a Lucide file.
+If Lucide's `menu` is approved, it can take its place.

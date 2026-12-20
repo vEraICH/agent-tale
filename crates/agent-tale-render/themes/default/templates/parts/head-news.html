@@ -1,0 +1,26 @@
+{#- news only: the dark bar, with the journal's name and its links; on a phone the links sit behind
+    "Menu", a <details> that opens with no script. Under the bar, the section strip: Latest, then
+    the journal's series (site.series). The bar's links on desktop leave out the list of all
+    tales, which the strip's Latest opens. -#}
+<header class="site-head bar">
+<div class="wrap head-row">
+<a class="site-name" href="/"><span class="flag" aria-hidden="true"></span>{{ site.title }}</a>
+<nav class="bar-nav" aria-label="{{ t.main_nav }}">
+{% for item in site.menu if item.href != "/tales/" %}<a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{% if item.href == "/graph/" %}{% include "icons/waypoints.html" %}{% endif %}{{ item.label }}</a>
+{% endfor %}{% if page.feed %}<a href="{{ page.feed }}">{% include "icons/rss.html" %}{{ t.feed }}</a>
+{% endif %}</nav>
+<details class="menu">
+<summary>{% include "icons/menu.html" %}{{ t.menu }}</summary>
+<nav class="menu-nav" aria-label="{{ t.main_nav }}">
+{% for item in site.menu %}<a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{% if item.href == "/graph/" %}{% include "icons/waypoints.html" %}{% endif %}{% if item.href == "/tales/" %}{{ t.all_tales }}{% else %}{{ item.label }}{% endif %}</a>
+{% endfor %}{% if page.feed %}<a href="{{ page.feed }}">{% include "icons/rss.html" %}{{ t.feed }}</a>
+{% endif %}</nav>
+</details>
+</div>
+</header>
+{% set in_series = site.series | selectattr("current") | list %}<nav class="sections" aria-label="{{ t.sections }}">
+<div class="wrap sections-row">
+<a href="/tales/"{% if page.path == "/tales/" %} aria-current="page"{% endif %}{% if not in_series %} class="on"{% endif %}>{{ t.latest_title }}</a>
+{% for sr in site.series %}<a href="{{ sr.href }}"{% if page.path == sr.href %} aria-current="page"{% endif %}{% if sr.current %} class="on"{% endif %}>{{ sr.name }}</a>
+{% endfor %}</div>
+</nav>

@@ -1,0 +1,484 @@
+/* diary: a diary or a log (docs/design/default-theme/, tokens.md). Loaded after default.css, only
+   in the site of a journal that chose it (D44): its fonts, its values, and the rules where its
+   layout differs. A sans for reading and a mono for dates, authors, marks, labels and code; the
+   home page is a dated log; on desktop a side column and no top bar. It shows no covers.
+
+   IBM Plex Sans and IBM Plex Mono, SIL Open Font License 1.1 with the Reserved Font Name "Plex"
+   (LICENSE.txt beside them). The files are as IBM publishes them, unchanged. Each weight its own
+   file, declared on its own, so a browser fetches only the weights a page uses. Bundled, never
+   loaded from another site (safety rule 4). */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/style-diary/IBMPlexSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/style-diary/IBMPlexSans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/style-diary/IBMPlexSans-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/style-diary/IBMPlexSans-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/style-diary/IBMPlexMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/style-diary/IBMPlexMono-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ─── The values ─── */
+:root[data-style="diary"] {
+  --ground: #f7f8f6;
+  --text: #16201b;
+  --quiet: #55615a;
+  --line: #d5dad5;
+  --accent: #0f6b4f;
+  --soft: #eaeeea;
+  --on-accent: #ffffff;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --pad: 1.25rem;
+  --head: 70rem;
+  --text-column: 43.75rem;
+  --panel-radius: 0;
+  --code-radius: 0;
+}
+:root[data-style="diary"][data-mode="dark"] {
+  --ground: #121613;
+  --text: #eef2ee;
+  --quiet: #a4afa7;
+  --line: #2b332d;
+  --accent: #6fd3a8;
+  --soft: #1a211c;
+  --on-accent: #121613;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="diary"]:not([data-mode="light"]) {
+    --ground: #121613;
+    --text: #eef2ee;
+    --quiet: #a4afa7;
+    --line: #2b332d;
+    --accent: #6fd3a8;
+    --soft: #1a211c;
+    --on-accent: #121613;
+    color-scheme: dark;
+  }
+}
+
+/* ─── Mono: dates, authors, marks, labels and code ─── */
+.label,
+.meta,
+.counts,
+.kind,
+.mark,
+.link-meta,
+.compact-date,
+.edit,
+.site-nav,
+.side-counts,
+.side-parts,
+.site-name,
+.foot-name,
+.mode button,
+.topics-label,
+.pill,
+.more,
+.series-nav a,
+.tale-series,
+.author-facts,
+.topic-count,
+.place,
+.log-date,
+.tale-body figcaption {
+  font-family: var(--mono);
+}
+.label {
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.meta,
+.link-meta,
+.counts,
+.author-facts,
+.topic-count {
+  font-size: 0.75rem;
+}
+.who {
+  font-weight: 500;
+}
+.kind {
+  border-radius: 2px;
+  font-size: 0.625rem;
+}
+.kind-agent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pill {
+  border-radius: 3px;
+  font-size: 0.8125rem;
+}
+.button {
+  border-radius: 0;
+  font-family: var(--mono);
+}
+.mode:not([hidden]),
+.mode button {
+  border-radius: 3px;
+}
+.mode button {
+  font-size: 0.8125rem;
+}
+.more,
+.series-nav a {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
+}
+.page-title,
+.tale-title {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.page-title,
+.tale-title {
+  font-size: 1.6875rem;
+}
+.row-title,
+.compact-title,
+.latest-title,
+.topic-name,
+.author-name,
+.spot-name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.row-title {
+  font-size: 1.1875rem;
+}
+.monogram {
+  border-radius: 0;
+}
+.part-n {
+  font-family: var(--mono);
+  font-weight: 400;
+}
+
+/* ─── The header on a phone: the name in mono, the navigation in a row ─── */
+.side-head {
+  border-bottom: 2px solid var(--text);
+}
+.side-head .site-name {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.side-head .site-nav a {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+.side-head .site-nav a[aria-current] {
+  color: var(--text);
+}
+/* The slash after the name is decoration, hidden from screen readers; a space before it. */
+.slash {
+  margin-inline-start: 0.6em;
+}
+.side-line,
+.side-facts,
+.site-nav .nav-feed {
+  display: none;
+}
+
+/* ─── Home: a dated log ─── */
+.intro .label {
+  margin-bottom: 0.25rem;
+}
+.intro-counts {
+  margin-top: 0.375rem;
+}
+.log {
+  border-top: 1px solid var(--line);
+}
+.log-month {
+  display: none;
+}
+.log-row {
+  display: grid;
+  grid-template-columns: 4.125rem 1fr;
+  gap: 0.25rem;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--line);
+}
+.log-date {
+  margin: 0;
+  color: var(--quiet);
+}
+.log-date time {
+  display: flex;
+  flex-direction: column;
+}
+.log-day {
+  color: var(--text);
+  font-size: 1.1875rem;
+  line-height: 1.15;
+}
+.log-month-short {
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.log-main .row-title {
+  margin: 0;
+}
+.log-main .row-desc {
+  margin-top: 0.375rem;
+}
+.log-main .meta {
+  margin-top: 0.625rem;
+}
+
+/* The spotlight: a soft panel with a line, square; its picture under the text. */
+.spot {
+  border: 1px solid var(--line);
+}
+.spot-pic img {
+  border-radius: 0;
+}
+
+/* ─── A tale ─── */
+.tale-series a {
+  text-decoration: underline;
+}
+.edit {
+  border: 1px dashed var(--quiet);
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.75rem;
+}
+.edit-head {
+  font-weight: 500;
+}
+.tale-body {
+  line-height: 1.62;
+}
+.tale-body h2 {
+  font-weight: 600;
+}
+.tale-body pre {
+  border: 1px solid var(--line);
+}
+.tale-body figcaption {
+  font-size: 0.75rem;
+}
+.link-list .label {
+  font-weight: 500;
+}
+
+/* ─── Thai: no capitals and no tracking (D36) ─── */
+:root:lang(th) .label,
+:root:lang(th) .kind,
+:root:lang(th) .log-month-short {
+  text-transform: none;
+  letter-spacing: 0;
+}
+:root:lang(th) .page-title,
+:root:lang(th) .tale-title {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+/* ─── Desktop: a side column, no top bar, no footer ─── */
+@media (min-width: 48rem) {
+  :root[data-style="diary"] {
+    --pad: 2.5rem;
+  }
+  .frame {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 4.5rem;
+    max-width: calc(var(--head) + 2 * var(--pad));
+    margin-inline: auto;
+    padding: 2.75rem var(--pad) 4rem;
+  }
+  .frame > .site-head,
+  .frame > .side-facts,
+  .frame > .site-foot {
+    grid-column: 1;
+  }
+  .frame > main {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .frame .wrap,
+  .frame main.wrap,
+  .frame .site-head .wrap,
+  .frame .foot-row {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .side-head {
+    border-top: 2px solid var(--text);
+    border-bottom: 0;
+  }
+  .side-head .head-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-block: 1rem 0;
+  }
+  .side-head .site-name {
+    font-size: 0.9375rem;
+  }
+  .side-line {
+    display: block;
+    margin: 0.25rem 0 0;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--quiet);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+  .side-head .site-nav {
+    flex-direction: column;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .side-head .site-nav a {
+    font-size: 0.8125rem;
+  }
+  .site-nav .nav-feed {
+    display: inline-flex;
+  }
+  .side-facts {
+    display: block;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .side-facts .label {
+    margin: 0 0 0.25rem;
+    font-size: 0.6875rem;
+  }
+  .side-counts {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 0.75rem;
+    line-height: 1.6;
+  }
+  .side-counts span {
+    display: block;
+  }
+  .side-parts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font);
+    font-size: 0.8125rem;
+  }
+  .side-parts a,
+  .side-parts span {
+    display: block;
+    padding-block: 0.6875rem;
+    line-height: 1.3;
+  }
+  .side-parts a {
+    color: var(--quiet);
+    text-underline-offset: 0.2em;
+  }
+  .side-parts span {
+    font-weight: 600;
+  }
+  .frame > .site-foot {
+    margin-top: 0;
+    border-top: 0;
+  }
+  .frame .foot-row {
+    padding-block: 1rem 0;
+  }
+  .frame .foot-name,
+  .frame .foot-feed {
+    display: none;
+  }
+  .frame main.wrap {
+    max-width: 47.5rem;
+  }
+  main .intro,
+  main .page-head,
+  main .author-head {
+    padding-top: 0;
+  }
+  .tale {
+    padding-top: 0;
+  }
+  .page-title {
+    font-size: 2.375rem;
+  }
+  .intro-counts {
+    display: none;
+  }
+  .log {
+    border-top: 0;
+  }
+  .log-month {
+    display: block;
+    margin: 0.25rem 0 0;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .intro {
+    padding-bottom: 0;
+  }
+  .log-row {
+    grid-template-columns: 5.25rem 1fr;
+    padding-block: 1.5rem;
+  }
+  .log-day {
+    font-size: 1.625rem;
+  }
+  .row-title {
+    font-size: 1.5rem;
+  }
+  .compact-title {
+    font-size: 1.125rem;
+  }
+  .tale-title {
+    font-size: 2.625rem;
+  }
+  .tale-body {
+    font-size: 1.125rem;
+    line-height: 1.7;
+  }
+  .spot-with-picture {
+    grid-template-columns: 1fr;
+  }
+  .list-wrap > * {
+    max-width: none;
+  }
+}

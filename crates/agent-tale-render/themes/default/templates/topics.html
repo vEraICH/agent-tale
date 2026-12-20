@@ -2,6 +2,7 @@
 {#- Every topic, with how many tales carry it. -#}
 {% block title %}{{ t.topics }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 <header class="page-head">
 <h1 class="page-title">{{ t.topics }}</h1>

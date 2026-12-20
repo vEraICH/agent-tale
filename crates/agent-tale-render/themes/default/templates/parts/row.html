@@ -1,7 +1,8 @@
 {#- A tale in a list: who and when, its title as the link, and with `with_desc` its description.
-    `heading` is the title's element (h2, h3). -#}
+    `heading` is the title's element (h2, h3). In news, its section first (news.css puts who and
+    when last). -#}
 <article class="row">
-{% include "parts/meta.html" %}
+{% include "parts/section-label.html" %}{% include "parts/meta.html" %}
 <{{ heading }} class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></{{ heading }}>
 {% if with_desc and r.description %}<p class="row-desc">{{ r.description }}</p>
 {% endif %}</article>

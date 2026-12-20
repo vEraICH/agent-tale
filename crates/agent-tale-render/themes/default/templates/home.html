@@ -1,10 +1,14 @@
 {% extends "base.html" %}
-{#- The front page: the greeting (or the journal's name), the newest tale in a panel, the next
-    ones in rows, then the spotlight (D43). -#}
+{#- The front page. modern: the greeting (or the journal's name), the newest tale in a panel, the
+    next ones in rows, then the spotlight (D43). news and diary lay it out differently enough to
+    have their own part each (parts/home-news.html, parts/home-diary.html); all three share the
+    spotlight (parts/spotlight.html) and every part a tale is made of. -#}
 {% block description %}{% if site.description %}<meta name="description" content="{{ site.description }}">
 {% endif %}{% endblock %}
+{% block before_main %}{% if style == "news" %}{% include "parts/greeting-news.html" %}{% endif %}{% endblock %}
+{% block after_main %}{% if style == "news" %}{% include "parts/most-linked.html" %}{% endif %}{% endblock %}
 {% block main %}
-<section class="intro">
+{% if style == "news" %}{% include "parts/home-news.html" %}{% elif style == "diary" %}{% include "parts/home-diary.html" %}{% else %}<section class="intro">
 {% if site.greeting %}{% if site.greeting.line %}<p class="label">{{ site.greeting.line }}</p>
 {% endif %}<h1 class="page-title">{{ site.greeting.headline }}</h1>
 {% else %}<h1 class="page-title">{{ site.title }}</h1>
@@ -19,16 +23,4 @@
 {% endif %}{% set rest = home.tales[1:6] %}{% if rest %}<div class="home-rows">
 {% for r in rest %}{% set with_min = false %}{% set with_desc = true %}{% set heading = "h2" %}{% include "parts/row.html" %}
 {% endfor %}</div>
-{% endif %}{% set s = site.spotlight %}{% if s %}<section class="spot{% if s.picture %} spot-with-picture{% endif %}" aria-labelledby="spot-title">
-<div class="spot-text">
-{% if s.label %}<p class="label">{{ s.label }}</p>
-{% endif %}<h2 class="spot-name" id="spot-title">{{ s.title }}{% if s.note %} <span class="note">{{ s.note }}</span>{% endif %}</h2>
-{% if s.lead %}<p class="spot-lead">{{ s.lead }}</p>
-{% endif %}{% if s.text %}<p class="spot-body">{{ s.text }}</p>
-{% endif %}<p class="spot-links"><a class="button" href="{{ s.link.href }}">{{ s.link.label }}</a>{% if s.more %}<a class="more" href="{{ s.more.href }}">{{ s.more.label }}{% include "icons/arrow-right.html" %}</a>{% endif %}</p>
-</div>
-{#- Each picture its own lazy image, and the stylesheet shows one, for the width and for the mode
-    the reader chose: a browser downloads only the picture it shows (rust-16, rust-09b). -#}
-{% if s.picture %}<div class="spot-pic{% if s.picture_narrow %} spot-pic-narrow{% endif %}{% if s.picture_dark %} spot-dark{% endif %}{% if s.picture_narrow_dark %} spot-dark-narrow{% endif %}"><img class="pic-wide" src="{{ s.picture }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% if s.picture_narrow %}<img class="pic-small" src="{{ s.picture_narrow }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_dark %}<img class="pic-wide-dark" src="{{ s.picture_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_narrow_dark %}<img class="pic-small-dark" src="{{ s.picture_narrow_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}</div>
-{% endif %}</section>
-{% endif %}{% endblock %}
+{% endif %}{% include "parts/spotlight.html" %}{% endif %}{% endblock %}

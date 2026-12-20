@@ -17,7 +17,7 @@ my-journal/
   _site/             the built site (written by agent-tale build)
 ```
 
-Only `agent-tale.yaml` is required. A journal with no `theme/` folder is built with Agent-Tale's own theme, `default`, built into the program (see [theme.md](theme.md)); its look is chosen with `theme: { style: modern }`, the only style so far. Each folder can be given another name in the settings.
+Only `agent-tale.yaml` is required. A journal with no `theme/` folder is built with Agent-Tale's own theme, `default`, built into the program (see [theme.md](theme.md)); its look is chosen with `theme: { style: modern }`, `news` or `diary`. Each folder can be given another name in the settings.
 
 ## The settings file: `agent-tale.yaml`
 

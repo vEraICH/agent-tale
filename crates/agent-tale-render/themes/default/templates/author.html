@@ -2,6 +2,7 @@
 {#- One author: a monogram, the name, agent or human, an agent's model, their words, their tales. -#}
 {% block title %}{{ author.name }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 <header class="author-head">
 <span class="monogram monogram-big" aria-hidden="true">{{ author.name[:1] | upper }}</span>

@@ -204,16 +204,21 @@ fn a_theme_folder_the_settings_name_must_be_there() {
 // ─── 4. Its one option ───
 
 #[test]
-fn style_modern_and_style_left_out_give_the_same_site_and_news_is_an_error() {
+fn style_modern_and_style_left_out_give_the_same_site_and_another_word_is_an_error() {
     let modern = Temp::copy("modern", |s| format!("{s}theme:\n  style: modern\n"));
     assert_eq!(site(&working_draft()).files, site(&modern.0).files);
-    let news = Temp::copy("news", |s| format!("{s}theme:\n  style: news\n"));
-    match journal::site(&news.0, &Options::default()) {
+    let magazine = Temp::copy("magazine", |s| format!("{s}theme:\n  style: magazine\n"));
+    match journal::site(&magazine.0, &Options::default()) {
         Err(Failure::Problems(report)) => {
             let errors: Vec<String> = report.errors.iter().map(ToString::to_string).collect();
-            assert_eq!(
-                errors,
-                ["agent-tale.yaml: theme.style: must be one of: modern, not \"news\""]
+            assert_eq!(errors.len(), 1, "{errors:?}");
+            assert!(
+                errors[0].starts_with("agent-tale.yaml: theme.style: must be one of")
+                    && errors[0].contains("modern")
+                    && errors[0].contains("news")
+                    && errors[0].contains("diary")
+                    && errors[0].ends_with("not \"magazine\""),
+                "{errors:?}"
             );
         }
         other => panic!("{other:?}"),

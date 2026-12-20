@@ -1,8 +1,9 @@
 /* Agent-Tale's own theme (rust-09; docs/design/default-theme/).
 
    One stylesheet for every style. A style is a word on <html> (data-style) and sets the values
-   below: colours, fonts, measures. The rules use only the values, so a new style (news, diary)
-   or dark mode (rust-09b) is a block of values, not a second set of rules.
+   below: colours, fonts, measures. modern's values are here; news and diary each have their own
+   stylesheet beside their fonts (assets/style-news/news.css, assets/style-diary/diary.css),
+   loaded after this one, with their values and the rules where their layout differs (D44).
 
    Sizes are in rem, so a reader's own setting scales them: 1rem is 16 pixels as drawn. */
 
@@ -1033,6 +1034,13 @@ section > .label {
 .latest .more {
   position: relative;
   z-index: 1;
+}
+/* An author's name, where it is a link: the small line above a title, so its own area is
+   widened the same way, to 13 pixels above and below a 19.5 pixel line (rust-09c). */
+.who a {
+  display: inline-block;
+  padding-block: 0.8125rem;
+  margin-block: -0.8125rem;
 }
 .site-name {
   display: inline-flex;

@@ -2,6 +2,7 @@
 {#- All tales, by month; or one topic's tales, newest first. -#}
 {% block title %}{% if list.topic %}{{ list.topic.name }}{% else %}{{ t.all_tales }}{% endif %} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 {% if list.topic %}<header class="page-head">
 <p class="label">{{ t.topic }}</p>

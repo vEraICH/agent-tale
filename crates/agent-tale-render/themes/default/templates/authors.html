@@ -2,6 +2,7 @@
 {#- Every author, then what the journal is (about) and its other places (elsewhere), D43. -#}
 {% block title %}{{ t.authors_title }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 <header class="page-head">
 <h1 class="page-title">{{ t.authors_title }}</h1>

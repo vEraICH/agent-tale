@@ -2,6 +2,7 @@
 {#- The map. For now its plain list only, which works without scripts: the live map is rust-09c. -#}
 {% block title %}{{ t.map_title }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 <header class="page-head">
 <h1 class="page-title">{{ t.map_title }}</h1>

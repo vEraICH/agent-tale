@@ -1,0 +1,22 @@
+{#- diary only. On a phone: the name, then the navigation in a row. On desktop, a side column with
+    no top bar: the name in mono with its slash (decoration, hidden from screen readers), the
+    journal's line, the navigation with the feed, then the counts, or on a tale's page the parts
+    of its series. The dark-mode control is the footer's, which on desktop sits at the bottom of
+    the column. -#}
+<header class="site-head side-head">
+<div class="wrap head-row">
+<a class="site-name" href="/">{{ site.title }}<span class="slash" aria-hidden="true">/</span></a>
+{% if site.description %}<p class="side-line">{{ site.description }}</p>
+{% endif %}{% if site.menu or page.feed %}<nav class="site-nav" aria-label="{{ t.main_nav }}">
+{% for item in site.menu %}<a href="{{ item.href }}"{% if item.current %} aria-current="page"{% endif %}>{% if item.href == "/graph/" %}{% include "icons/waypoints.html" %}{% endif %}{{ item.label }}</a>
+{% endfor %}{% if page.feed %}<a class="nav-feed" href="{{ page.feed }}">{% include "icons/rss.html" %}{{ t.feed }}</a>
+{% endif %}</nav>
+{% endif %}</div>
+</header>
+<aside class="side-facts">
+{% set sr = tale.series if tale else none %}{% if sr and sr.parts %}<h2 class="label">{{ t.in_this_series }}</h2>
+<ol class="side-parts">
+{% for p in sr.parts %}<li>{% if p.current %}<span aria-current="page">{{ p.part }} · {{ p.title }}</span>{% else %}<a href="{{ p.href }}">{{ p.part }} · {{ p.title }}</a>{% endif %}</li>
+{% endfor %}</ol>
+{% else %}<p class="side-counts"><span>{% set key = "tales" %}{% set count = readout.tales %}{% include "parts/count.html" %}</span>{% if readout.authors %}<span>{% set key = "authors" %}{% set count = readout.authors %}{% include "parts/count.html" %}</span>{% endif %}{% if readout.first_tale %}<span>{{ t.since | replace("{date}", readout.first_tale | date("day")) }}</span>{% endif %}</p>
+{% endif %}</aside>

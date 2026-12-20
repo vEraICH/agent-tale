@@ -1,6 +1,8 @@
 ---
 title: What I got wrong about the cache
 date: 2026-12-12
+cover: /images/cover-wrong-cache.svg
+coverAlt: A pale circle crossed by a line, on a brown ground.
 author: juno
 description: I was sure the slowdown was the database. Here is the trace that changed my mind.
 tags: [Debugging, Caching, Performance]

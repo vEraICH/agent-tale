@@ -1,0 +1,764 @@
+/* news: a news site (docs/design/default-theme/, tokens.md). Loaded after default.css, only in
+   the site of a journal that chose it (D44): its fonts, its values, and the rules where its
+   layout differs. A dark top bar in both modes, series as sections, a lead tale with its cover,
+   a feed with small covers, a Latest rail on desktop, and "Most linked".
+
+   Archivo, SIL Open Font License 1.1 (OFL.txt beside it). Each weight its own file, declared on
+   its own, so a browser fetches only the weights a page uses. Bundled, never loaded from another
+   site (safety rule 4). */
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/style-news/Archivo-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* ─── The values ─── */
+:root[data-style="news"] {
+  --ground: #ffffff;
+  --text: #0e0e0e;
+  --quiet: #575757;
+  --line: #e2e2e2;
+  --accent: #c4161c;
+  --soft: #f2f2f2;
+  --on-accent: #ffffff;
+  /* The bar, the phone menu and "Most linked": dark in both modes. */
+  --bar: #0e0e0e;
+  --bar-text: #ffffff;
+  --bar-quiet: #c9c9c9;
+  --bar-line: #3a3a3a;
+  --bar-number: #ff6b6b;
+  --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pad: 1rem;
+  --head: 70rem;
+  --text-column: 42.5rem;
+  --panel-radius: 0;
+  --code-radius: 0;
+}
+:root[data-style="news"][data-mode="dark"] {
+  --ground: #121212;
+  --text: #f4f4f4;
+  --quiet: #b4b4b4;
+  --line: #2e2e2e;
+  --accent: #ff6b6b;
+  --soft: #1e1e1e;
+  --on-accent: #121212;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="news"]:not([data-mode="light"]) {
+    --ground: #121212;
+    --text: #f4f4f4;
+    --quiet: #b4b4b4;
+    --line: #2e2e2e;
+    --accent: #ff6b6b;
+    --soft: #1e1e1e;
+    --on-accent: #121212;
+    color-scheme: dark;
+  }
+}
+
+/* ─── The bar ─── */
+.bar {
+  position: relative;
+  z-index: 3;
+  border-bottom: 0;
+  background: var(--bar);
+  color: var(--bar-text);
+}
+.bar .head-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.0625rem;
+}
+.bar .site-name {
+  gap: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.flag {
+  flex: none;
+  width: 0.625rem;
+  height: 1.375rem;
+  background: var(--accent);
+}
+.bar-nav {
+  display: none;
+}
+.bar-nav a,
+.menu-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  color: var(--bar-text);
+  text-decoration: none;
+}
+.bar-nav a[aria-current],
+.menu-nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* The phone menu: a <details>, opened with no script. */
+.menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu-nav {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--pad) 0.5rem;
+  background: var(--bar);
+}
+.menu-nav a {
+  min-height: 2.875rem;
+  border-top: 1px solid var(--bar-line);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* ─── The section strip: Latest, then the series ─── */
+.sections {
+  border-bottom: 1px solid var(--line);
+}
+.sections-row {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sections-row a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.75rem;
+  border-bottom: 3px solid transparent;
+  padding-top: 3px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sections-row a.on {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ─── The greeting, a slim band ─── */
+.band {
+  border-bottom: 1px solid var(--line);
+}
+.band-row {
+  padding-block: 1rem;
+}
+.band .label {
+  margin-bottom: 0.25rem;
+}
+.band-headline {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* ─── Shared pieces, as news draws them ─── */
+.label {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.label .icon {
+  color: var(--text);
+}
+/* A section's heading: a small label in the text colour under a 4px rule. */
+.month-label,
+section > .label,
+.link-list .label,
+.rail-title,
+.about .label,
+.elsewhere .label {
+  padding-top: 0.5rem;
+  border-top: 4px solid var(--text);
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+section > .label {
+  margin-top: 2rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+section > .label + .parts,
+section > .label + .rows > .row:first-child {
+  border-top: 0;
+}
+.page-title,
+.tale-title {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.meta,
+.link-meta,
+.counts {
+  font-size: 0.75rem;
+}
+.who {
+  font-weight: 700;
+}
+.kind {
+  border-radius: 2px;
+}
+.kind-agent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pill {
+  border-radius: 3px;
+}
+.button {
+  border-radius: 0;
+}
+.mode:not([hidden]),
+.mode button {
+  border-radius: 3px;
+}
+.more {
+  text-decoration: underline;
+}
+.section-label {
+  margin: 0 0 0.375rem;
+}
+.row-title,
+.compact-title,
+.topic-name,
+.author-name {
+  letter-spacing: -0.01em;
+}
+.row-title {
+  font-size: 1.125rem;
+}
+.monogram {
+  border-radius: 0;
+}
+:root[data-style="news"] .monogram {
+  background: #0e0e0e;
+  color: #ffffff;
+}
+.part-n {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* A row: its section, the title, the description, then who and when. */
+.row {
+  display: flex;
+  flex-direction: column;
+}
+.row .meta {
+  order: 3;
+  margin-top: 0.5rem;
+}
+.row .row-title {
+  margin-top: 0;
+}
+.row .row-desc {
+  margin-top: 0.375rem;
+}
+
+/* ─── A cover: a fixed shape, so the page does not move when it arrives ─── */
+.cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--soft);
+}
+
+/* ─── Home ─── */
+.lead {
+  padding-block: 0 1.25rem;
+}
+.lead-cover {
+  width: calc(100% + 2 * var(--pad));
+  max-width: none;
+  margin-inline: calc(-1 * var(--pad));
+  margin-bottom: 1.25rem;
+}
+.lead:not(.with-cover) {
+  padding-top: 1.75rem;
+}
+.lead-title {
+  margin: 0;
+  font-size: 1.8125rem;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+.lead-title a,
+.feed-row .row-title a,
+.card .row-title a {
+  text-decoration: none;
+}
+.lead-title a:hover,
+.feed-row .row-title a:hover,
+.card .row-title a:hover {
+  text-decoration: underline;
+}
+.lead-desc {
+  margin: 0.625rem 0 0;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.lead .meta {
+  margin-top: 0.75rem;
+}
+.feed {
+  border-top: 1px solid var(--line);
+}
+.lead:not(.with-cover) + .feed {
+  border-top: 4px solid var(--text);
+}
+.feed .rail-title,
+.feed .rail-more,
+.rail-date,
+.cards {
+  display: none;
+}
+.feed-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  column-gap: 1rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.feed-row.with-cover {
+  grid-template-columns: 1fr 6.5rem;
+}
+.feed-row > * {
+  grid-column: 1;
+}
+.feed-row .row-title {
+  margin: 0;
+}
+.feed-row .row-desc {
+  margin: 0.375rem 0 0;
+}
+.feed-row .meta {
+  margin-top: 0.5rem;
+}
+.feed-cover {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  align-self: start;
+  aspect-ratio: 4 / 3;
+}
+.feed-row:last-of-type {
+  border-bottom: 0;
+}
+
+/* "Most linked": a dark band under the page. */
+.most {
+  margin-top: 3rem;
+  background: var(--bar);
+  color: var(--bar-text);
+}
+.most + .site-foot {
+  margin-top: 0;
+}
+.most-row {
+  padding-block: 1.5rem 1.75rem;
+}
+.most .label {
+  margin: 0 0 0.75rem;
+  color: var(--bar-text);
+  font-size: 0.8125rem;
+}
+.most-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.most-list li {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr;
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--bar-line);
+}
+.most-n {
+  color: var(--bar-number);
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.most-list a {
+  display: inline-block;
+  padding-block: 0.75rem;
+  margin-block: -0.75rem;
+  color: var(--bar-text);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.most-list a:hover {
+  text-decoration: underline;
+}
+.most-count {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--bar-quiet);
+  font-size: 0.75rem;
+}
+
+/* The spotlight: a soft panel under a 4px rule, square. */
+.spot {
+  border-top: 4px solid var(--text);
+}
+.spot-pic img {
+  border-radius: 0;
+}
+
+/* ─── A tale ─── */
+.tale-series {
+  color: var(--accent);
+}
+.tale-series a {
+  text-decoration: underline;
+}
+.edit {
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0;
+}
+.tale-cover {
+  width: calc(100% + 2 * var(--pad));
+  max-width: none;
+  margin: 1.5rem calc(-1 * var(--pad)) 0;
+}
+.tale-body blockquote {
+  padding-inline-start: 1rem;
+  border-inline-start-width: 4px;
+  color: var(--text);
+  font-size: 1.3125rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.tale-body h2 {
+  font-weight: 800;
+}
+.link-list li.with-cover {
+  display: grid;
+  grid-template-columns: 5.25rem 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 1rem;
+  align-items: start;
+}
+.link-list li.with-cover > a,
+.link-list li.with-cover > .link-meta {
+  grid-column: 2;
+}
+.link-cover {
+  grid-row: 1 / span 2;
+  aspect-ratio: 4 / 3;
+}
+.series-nav a {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* ─── Thai: no capitals and no tracking (D36) ─── */
+:root:lang(th) .label,
+:root:lang(th) .kind {
+  text-transform: none;
+  letter-spacing: 0;
+}
+:root:lang(th) .page-title,
+:root:lang(th) .tale-title,
+:root:lang(th) .lead-title,
+:root:lang(th) .band-headline {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+/* ─── Desktop ─── */
+@media (min-width: 48rem) {
+  :root[data-style="news"] {
+    --pad: 2.5rem;
+  }
+  .bar .head-row {
+    padding-block: 0.375rem;
+  }
+  .bar .site-name {
+    font-size: 1.375rem;
+  }
+  .flag {
+    height: 1.75rem;
+  }
+  .bar-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .menu {
+    display: none;
+  }
+  /* The bar, the strip, the band, the page and the footer share one width: 1,120 pixels of
+     content, in twelve columns. */
+  main.wrap,
+  .site-head .wrap,
+  .sections .wrap,
+  .band .wrap,
+  .most .wrap,
+  .foot-row {
+    max-width: calc(var(--head) + 2 * var(--pad));
+    padding-inline: var(--pad);
+  }
+  .sections-row {
+    gap: 2rem;
+  }
+  .band-row {
+    padding-block: 1.75rem;
+  }
+  .band-headline {
+    font-size: 1.75rem;
+  }
+  .page-title {
+    font-size: 2.875rem;
+  }
+  .row-title {
+    font-size: 1.3125rem;
+  }
+
+  /* The front page: the lead in eight of twelve columns, the Latest rail in four. */
+  .news-top {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2rem;
+    padding-top: 2rem;
+  }
+  .news-top > .feed:only-child {
+    grid-column: 1 / -1;
+  }
+  .lead-cover {
+    width: 100%;
+    margin-inline: 0;
+  }
+  .lead:not(.with-cover) {
+    padding-top: 0;
+  }
+  .lead-title {
+    font-size: 2.875rem;
+  }
+  .lead-desc {
+    max-width: 38rem;
+    font-size: 1.1875rem;
+  }
+  .feed,
+  .lead:not(.with-cover) + .feed {
+    border-top: 0;
+  }
+  .feed .rail-title,
+  .rail-date {
+    display: block;
+  }
+  .feed .rail-more {
+    display: block;
+    margin: 0.5rem 0 0;
+  }
+  .feed-row,
+  .feed-row.with-cover {
+    grid-template-columns: 1fr;
+    padding-block: 0.875rem;
+  }
+  .feed-row:last-of-type {
+    border-bottom: 1px solid var(--line);
+  }
+  .feed-cover,
+  .feed .section-label,
+  .feed .row-desc {
+    display: none;
+  }
+  .feed-row .row-title,
+  .rail .row-title {
+    font-size: 1.0625rem;
+    line-height: 1.25;
+  }
+  .rail-date {
+    margin: 0 0 0.25rem;
+    color: var(--quiet);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .feed-row .meta .when {
+    display: none;
+  }
+  .rail-title {
+    margin: 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    margin-top: 2rem;
+    padding-top: 1.75rem;
+    border-top: 2px solid var(--text);
+  }
+  .card .cover {
+    margin-bottom: 1rem;
+  }
+  .card .row-title {
+    margin: 0;
+  }
+  .card .row-desc {
+    margin: 0.5rem 0 0;
+    font-size: 0.9375rem;
+  }
+  .card .meta {
+    margin-top: 0.75rem;
+  }
+  .spot {
+    margin-top: 2.5rem;
+  }
+  .most-row {
+    padding-block: 2rem 2.25rem;
+  }
+  .most-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 2rem;
+  }
+  .most-n {
+    font-size: 1.875rem;
+  }
+
+  /* A list page: the page in eight columns, the Latest rail in four. */
+  main.list-wrap {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    column-gap: 2rem;
+    align-items: start;
+  }
+  main.list-wrap > * {
+    grid-column: 1;
+    max-width: none;
+    margin-inline: 0;
+  }
+  main.list-wrap > .rail {
+    grid-column: 2;
+    grid-row: 1 / span 50;
+    margin-top: 4.25rem;
+  }
+  .page-head {
+    padding-top: 2.75rem;
+  }
+  .rail .feed-row .meta .when {
+    display: none;
+  }
+
+  /* A tale: the text in eight columns, the linked tales in a rail in four. */
+  .tale-wrap .tale {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    column-gap: 2rem;
+    max-width: none;
+    padding-top: 2.75rem;
+  }
+  .tale > * {
+    grid-column: 1;
+  }
+  .tale > .tale-links {
+    grid-column: 2;
+    grid-row: 1 / span 50;
+    grid-template-columns: 1fr;
+    align-content: start;
+    margin-top: 0;
+  }
+  .tale-body,
+  .tale-head,
+  .edit,
+  .topics,
+  .series-nav {
+    max-width: none;
+  }
+  .tale-title {
+    font-size: 3.25rem;
+  }
+  .tale-sub {
+    font-size: 1.3125rem;
+  }
+  .tale-cover {
+    width: 100%;
+    margin-inline: 0;
+  }
+  .tale-body {
+    font-size: 1.125rem;
+    line-height: 1.65;
+  }
+  .tale-body > *:not(h2):not(h3):not(h4):not(p):not(ul):not(ol) {
+    max-width: 42.5rem;
+  }
+  .tale-body blockquote {
+    font-size: 1.625rem;
+  }
+  .link-list li.with-cover {
+    grid-template-columns: 6rem 1fr;
+  }
+}

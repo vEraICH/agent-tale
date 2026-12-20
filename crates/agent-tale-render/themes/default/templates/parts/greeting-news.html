@@ -1,0 +1,9 @@
+{#- news only: the greeting as a slim band under the section strip; the lead tale stays the page's
+    main heading. -#}
+{% if site.greeting %}<section class="band" aria-label="{{ site.greeting.headline }}">
+<div class="wrap band-row">
+{% if site.greeting.line %}<p class="label">{{ site.greeting.line }}</p>
+{% endif %}<p class="band-headline">{{ site.greeting.headline }}</p>
+</div>
+</section>
+{% endif %}
