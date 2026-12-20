@@ -156,6 +156,11 @@ pub struct NewTale {
     pub model: Option<String>,
     pub draft: bool,
     pub answers: Answers,
+    /// A cover: a picture already in the journal's `public/`, by its address in the site
+    /// (`/images/a.png`). The door never puts a picture there. Needs `cover_alt`.
+    pub cover: Option<String>,
+    /// What the cover shows, in words: one line. Needs `cover`.
+    pub cover_alt: Option<String>,
 }
 
 /// A revision: who, what kind, why, and the changes.
@@ -170,6 +175,11 @@ pub struct Revise {
     pub description: Option<String>,
     pub tags: Option<Vec<String>>,
     pub body: Option<String>,
+    /// A correction or a replacement may set or change the cover: both of these, together.
+    pub cover: Option<String>,
+    pub cover_alt: Option<String>,
+    /// A correction or a replacement may take the cover away. Not with `cover` or `cover_alt`.
+    pub remove_cover: bool,
 }
 
 impl Revise {
@@ -184,6 +194,9 @@ impl Revise {
             description: None,
             tags: None,
             body: None,
+            cover: None,
+            cover_alt: None,
+            remove_cover: false,
         }
     }
 }
@@ -271,6 +284,17 @@ impl Door {
     pub fn write_tale(&self, tale: &NewTale, now: Date) -> Result<Done, Refusal> {
         let (opened, contents, report) = self.journal()?;
         write::new_tale(self, &opened, &contents, &report, tale, now)
+    }
+
+    /// What the door would refuse in a cover and its words, in plain words; nothing is written.
+    /// Empty when they are fine.
+    pub fn cover_problems(
+        &self,
+        cover: Option<&str>,
+        cover_alt: Option<&str>,
+    ) -> Result<Vec<String>, Refusal> {
+        let (opened, _, report) = self.journal()?;
+        Ok(write::cover_problems(&opened, &report, cover, cover_alt))
     }
 
     /// Revise a tale, dated `now`, by the rules: its mark is added, nothing else is lost.

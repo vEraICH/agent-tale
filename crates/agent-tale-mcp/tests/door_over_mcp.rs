@@ -1227,3 +1227,150 @@ fn the_program_has_no_way_to_print_but_the_protocol() {
         "standard output is handed to the transport, once"
     );
 }
+
+// ─── A cover (rust-05d) ───
+
+#[test]
+fn a_cover_is_written_read_and_revised_through_the_tools() {
+    let j = journal("cover");
+    j.write("public/images/harbour.png", "a picture");
+    let mut d = start(&j.0, &[]);
+    d.initialize();
+    // The schemas tell the three cases of revise_tale apart.
+    let tools = d.request("tools/list", None);
+    let props = |name: &str| -> Value {
+        tools["result"]["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|t| t["name"] == name)
+            .map(|t| t["inputSchema"]["properties"].clone())
+            .unwrap_or_default()
+    };
+    for key in ["cover", "cover_alt"] {
+        assert!(props("write_tale").get(key).is_some(), "write_tale: {key}");
+        assert!(
+            props("revise_tale").get(key).is_some(),
+            "revise_tale: {key}"
+        );
+    }
+    assert!(props("write_tale").get("remove_cover").is_none());
+    let remove = props("revise_tale")["remove_cover"].to_string();
+    assert!(remove.contains("takes the cover away"), "{remove}");
+
+    let w = d.call(
+        "write_tale",
+        json!({ "title": "Harbour Days", "body": "Text.\n", "author": "ann",
+                "cover": "/images/harbour.png", "cover_alt": "Boats at a quay" }),
+    );
+    assert_eq!(w["isError"], false, "{w}");
+    assert!(
+        j.read("tales/harbour-days.md")
+            .contains("cover: \"/images/harbour.png\"\ncoverAlt: \"Boats at a quay\"\n")
+    );
+    check_passes(&j);
+    let r = d.call("read_tale", json!({ "slug": "harbour-days" }));
+    assert!(
+        text(&r, 0).contains("Cover: /images/harbour.png, described as: Boats at a quay"),
+        "{r}"
+    );
+    assert_eq!(
+        r["structuredContent"]["cover"]["src"],
+        "/images/harbour.png"
+    );
+    assert_eq!(r["structuredContent"]["cover"]["alt"], "Boats at a quay");
+    let plain = d.call("read_tale", json!({ "slug": "graph-notes" }));
+    assert!(!text(&plain, 0).contains("Cover:"), "{plain}");
+    assert_eq!(plain["structuredContent"]["cover"], Value::Null);
+
+    // A cover whose file is not in the journal is refused with the core's message.
+    let missing = d.call(
+        "write_tale",
+        json!({ "title": "Elsewhere", "body": "Text.\n", "author": "ann",
+                "cover": "/images/missing.png", "cover_alt": "Nothing" }),
+    );
+    assert_eq!(refusal(&missing), "invalid");
+    assert!(
+        text(&missing, 0).contains("cover: /images/missing.png is not a file in public/"),
+        "{missing}"
+    );
+    assert!(!j.0.join("tales/elsewhere.md").exists());
+
+    // Taken away, with a reason.
+    let gone = d.call(
+        "revise_tale",
+        json!({ "slug": "harbour-days", "by": "ann", "kind": "correct",
+                "reason": "No picture after all.", "remove_cover": true }),
+    );
+    assert_eq!(gone["isError"], false, "{gone}");
+    let file = j.read("tales/harbour-days.md");
+    assert!(!file.contains("cover"), "{file}");
+    assert!(file.contains("reason: \"No picture after all.\""), "{file}");
+    assert_eq!(d.finish().0, 0);
+}
+
+#[test]
+fn read_only_refuses_a_cover_too_and_check_tale_names_a_cover_problem() {
+    let j = journal("cover-read-only");
+    j.write("public/images/harbour.png", "a picture");
+    let mut d = start(&j.0, &["--read-only"]);
+    d.initialize();
+    for (tool, args) in [
+        (
+            "write_tale",
+            json!({ "title": "X", "body": "y", "author": "ann",
+                    "cover": "/images/harbour.png", "cover_alt": "A harbour" }),
+        ),
+        (
+            "revise_tale",
+            json!({ "slug": "graph-notes", "by": "ann", "kind": "correct", "reason": "R",
+                    "cover": "/images/harbour.png", "cover_alt": "A harbour" }),
+        ),
+    ] {
+        let a = d.request(
+            "tools/call",
+            Some(json!({ "name": tool, "arguments": args })),
+        );
+        assert_eq!(a["error"]["code"], -32602, "{a}");
+    }
+    assert!(!j.read("tales/graph-notes.md").contains("cover"));
+    // check-tale: a cover as an argument, and a cover in the draft's own frontmatter.
+    let t = d.prompt(
+        "check-tale",
+        json!({ "text": "Fine text.", "cover": "/images/missing.png", "cover_alt": "Boats" }),
+    );
+    assert!(
+        t.contains(
+            "The cover: cover: /images/missing.png is not a file in public/; put the picture there."
+        ),
+        "{t}"
+    );
+    let t = d.prompt(
+        "check-tale",
+        json!({ "text": "---\ntitle: T\ndate: 2026-01-01\ncover: /images/harbour.png\n---\nFine." }),
+    );
+    assert!(t.contains("coverAlt: is required with a cover"), "{t}");
+    let t = d.prompt(
+        "check-tale",
+        json!({ "text": "Fine.", "cover": "/images/harbour.png", "cover_alt": "A harbour" }),
+    );
+    assert!(!t.contains("The cover:"), "{t}");
+    assert_eq!(d.finish().0, 0);
+}
+
+#[test]
+fn the_writing_prompts_say_a_cover_must_already_be_in_the_journal() {
+    let j = journal("cover-prompts");
+    let mut d = start(&j.0, &[]);
+    d.initialize();
+    for (prompt, args) in [
+        ("new-tale", json!({})),
+        ("revise-tale", json!({ "slug": "graph-notes" })),
+    ] {
+        let t = d.prompt(prompt, args);
+        assert!(t.contains("cover"), "{prompt}: {t}");
+        assert!(t.contains("already"), "{prompt}: {t}");
+        assert!(t.contains("public folder"), "{prompt}: {t}");
+    }
+    assert_eq!(d.finish().0, 0);
+}
