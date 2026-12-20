@@ -130,10 +130,10 @@ So the default theme has two script files, the map's and this one. Both are file
 - **A phone menu, in `news` only.** Its dark bar has no room for links beside a long name, so the links sit behind
   "Menu". It opens without a script. `modern` and `diary` keep their links in a row under the name, which saves a
   tap.
-- **A tale without a cover has no picture.** Nothing stands in for it: the title gets more room. The same holds in
+- **A tale names its cover itself** (`cover` and `coverAlt`, D45). **A tale without a cover has no picture.** Nothing stands in for it: the title gets more room. The same holds in
   a feed row and in the linked tales.
-- **"Most linked" hides in a small journal**, where it would only repeat the page. The exact number is for the
-  brief. It is counted from the links between tales at build time and needs no tracking.
+- **"Most linked" hides in a journal of fewer than 10 tales** (Vashira, 20 Dec), where it would only repeat the
+  page. It is counted from the links between tales at build time and needs no tracking.
 
 Also: a build uses no clock, so a date is shown as written and never as "2 hours ago"; and sections come from
 series.
@@ -189,13 +189,14 @@ Decided by Vashira on 20 Dec 2026, in the review of rust-09a. The theme follows 
 | Three tales under the first on a phone's home page, five on desktop | The same; the page holds five and the stylesheet hides two on a phone | Kept as drawn |
 
 **The theme's Thai words** were approved by Vashira on 20 Dec. His rules: "Tale" stays in English with a capital
-T, in one form; "agent", "human", "Draft", "Replaced" and "Withdrawn" stay in English; a series is ซีรีส์. The
+T, in one form; "agent", "human", "Draft", "Replaced" and "Withdrawn" stay in English, and so do "Auto", "Light"
+and "Dark" on the dark-mode control; a series is ซีรีส์. The
 table is `crates/agent-tale-render/themes/default/templates/words/th.html`.
 
 ## Still open, for the brief
 
 1. The exact words in the settings file and on the command line (`agent-tale new my-journal --style news` was the
-   example), and the number of tales under which "Most linked" hides.
+   example).
 2. Each font's licence, checked before a file is bundled (done for Instrument Sans and for Lucide, 20 Dec).
 3. Thai: Vashira's check of the wording, and a test in Safari and Firefox.
 4. Screens not drawn, to be built from the rules above: every page but home and tale in dark mode, and `news`'s
