@@ -373,9 +373,11 @@ section > .label + .rows > .row:first-child {
 .lead:not(.with-cover) + .feed {
   border-top: 4px solid var(--text);
 }
+/* The Latest rail, the feed's heading and the cards are for desktop. */
 .feed .rail-title,
 .feed .rail-more,
 .rail-date,
+.rail,
 .cards {
   display: none;
 }
@@ -648,7 +650,8 @@ section > .label + .rows > .row:first-child {
   .feed-row .meta .when {
     display: none;
   }
-  .rail-title {
+  .rail-title,
+  section > .rail-title {
     margin: 0;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid var(--line);
@@ -702,6 +705,7 @@ section > .label + .rows > .row:first-child {
     margin-inline: 0;
   }
   main.list-wrap > .rail {
+    display: block;
     grid-column: 2;
     grid-row: 1 / span 50;
     margin-top: 4.25rem;
