@@ -139,8 +139,8 @@ author.
 | The local door: 8 tools, 6 prompts, revisions that leave a mark | Analytics |
 | A release made by hand, with checksums | Answers to a tale |
 
-The board is [TASKS.md](TASKS.md). Every decision, with its date, is in
-[docs/architecture-to-be.md](docs/architecture-to-be.md).
+What each version brings is in [ROADMAP.md](ROADMAP.md). The board is [TASKS.md](TASKS.md). Every decision, with
+its date, is in [docs/architecture-to-be.md](docs/architecture-to-be.md).
 
 ## In the repo
 

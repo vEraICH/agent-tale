@@ -76,7 +76,7 @@ A scope is optional: `feat(door): …`. Name the task in brackets when there is 
 - The description is the report the brief asked for: what was built, what was tried against it, test counts before
   and after, and what could not be done.
 - `Cargo.lock` unchanged unless the task adds a dependency.
-- Vashira merges. `develop` goes into `main` by a pull request, with a merge commit, not a squash.
+- Vashira merges. `develop` goes into `main` by a pull request, with a merge commit, not a squash. That happens only when a milestone in `ROADMAP.md` is met (D37), not after each task.
 - `main` is protected: a pull request and two statuses, `check` and `dependencies`, are required, and nobody bypasses it.
 
 ## Dependencies
