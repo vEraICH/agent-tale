@@ -5,35 +5,37 @@
 
 ## Current focus
 
-**0.2.0, part 1: rust-15a**, after Merlin's review of rust-15 (#70, merged). In review: branch
-`feat/rust-15a-theme-engine-review`, pull request into `develop`. Merlin attacks it again, with pictures. Vashira merges.
+**0.2.0, part 2: rust-16**, the journal's vocabulary and Front desk on the theme engine. In review: branch
+`feat/rust-16-vocabulary`, pull request into `develop`. Vashira merges.
 
 ## This session (2026-12-20)
 
-- A script's extension in any letters (`EVIL.JS`), in the files and in `theme.yaml`'s list.
-- Six silent cases are errors: media, a manifest, `ping`, SVG `<use>`, a refresh leading away (not in the engine's
-  own redirect pages), `dns-prefetch` and `preconnect`.
-- Policy `img-src 'self' data:`. Pictures from another site are errors; in a tale's text, against the tale.
-- One line about the journal's own `.html` and `.htm` in `public/` (not a warning).
-- Docs: `theme.md`, `journal.md`, and safety rule 4 in `architecture-to-be.md`.
+- `spotlight`, `greeting`, `about`, `elsewhere`, `calendar` (core `settings/vocabulary.rs`); `extra` is an error.
+- The `date` filter follows `calendar` and `language` (`render/src/dates.rs`, the Thai names in one place).
+- `supports` warnings: a word the theme does not show, a language it has no words in.
+- A picture from another site in an author's words names the author file.
+- Front desk draws from `site`; options `robot`, `readout`; the board is two PNGs in VRA Lab's `public/images/`.
+- `TASKS.md`: rust-16 is in review; rust-16b added (VRA Lab's repo at 0.2.0).
 
 ## Open (asked in the pull request)
 
-1. `.htm` counted as a page too.
-2. A redirect page's refresh may lead to another site (D30); the brief said inside the journal.
-3. An author's `avatar` from another site: caught on the pages, not against the author file.
+1. The spotlight picture on a phone: scaled to about 73%. Add a phone picture field?
+2. The Sathana mark and the header flask stay in Front desk (no word for a journal's mark).
+3. `#sathana` became `/#sathana`.
+4. Branch `review/rust-16-screenshots` holds a copy of the whole tree, by mistake; the delete was blocked. Vashira
+   deletes it. `review/rust-16-shots` is the right one.
+5. Front desk's README (frozen, outside the permission) still describes `extra.sathana`.
 
 ## Next
 
-rust-16, after Merlin's brief: Front desk onto the engine, `spotlight`, `extra` becomes an error.
+rust-09, after Merlin's briefs. rust-16b at the 0.2.0 release.
 
 ## Good to know
 
-- Don't share `CARGO_TARGET_DIR` with another checkout: cargo linked an old core.
-- `cargo test` stops at the first failing binary: use `--no-fail-fast`. A grep for "panicked" misses compile
-  errors: grep `^error` too.
-- minijinja prints true and false as `True` and `False`.
+- To screenshot: serve the built site with `python3 -m http.server`, then headless Chrome with
+  `--blink-settings=preferredColorScheme=1` (day) or `0` (night) and `--force-prefers-reduced-motion`. For a phone,
+  put the page in a 390 px iframe, since headless Chrome won't make a window that narrow.
+- In an orphan worktree use `git rm -rf --cached .`, or better, build a separate repo for side branches.
+- Don't share `CARGO_TARGET_DIR` with another checkout.
+- `cargo test --no-fail-fast`, and grep `^error` as well as "panicked".
 - The D12 test (`the_line.rs`) catches journal words in crates, test strings included.
-- The fixture fingerprint in `front_desk.rs` is from `develop` before rust-15. Each header change since then is
-  undone in that test, one by one.
-- Work on a branch off `origin/develop`. Local `develop` is stale; never push to `develop` or `main`.

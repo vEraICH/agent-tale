@@ -34,7 +34,8 @@ menu:
 | `title` | The journal's name. Required; up to 100 characters. |
 | `address` | The site's address, such as `https://journal.example`, with nothing after the `/`. Without it there is no feed, no sitemap, and no canonical or share tags (the build says so). |
 | `description` | One sentence about the journal, up to 300 characters. Used by the feed, `llms.txt` and share tags. |
-| `language` | The pages' language, such as `en` or `th`. `en` if left out. |
+| `language` | The pages' language, such as `en` or `th`. `en` if left out. It also chooses the month names a page shows a date with (English, or Thai for `th`). |
+| `calendar` | The era a page shows a date in: `gregorian` or `buddhist` (the common year plus 543). Left out: `buddhist` when `language` is `th`, otherwise `gregorian`. See below. |
 | `build` | A label for this build that a theme may show, in quotes: `"20261217.1"`. |
 | `share_image` | The picture shown when a page is shared, as an address inside the site: `/share.png` (put the file in `public/`). |
 | `share_image_alt` | What that picture shows, in words, up to 200 characters. |
@@ -42,11 +43,77 @@ menu:
 | `footer` | The footer's groups: a list of `{ title, links: [ { label, to } ] }`. |
 | `licence` | The licence line, such as `Tales © 2026 their authors, CC BY 4.0`. |
 | `folders` | Other names for `tales`, `authors`, `series`, `public`, `theme` and `out` (the built site), such as `tales: content/posts`. |
+| `spotlight`, `greeting`, `about`, `elsewhere` | What the journal says, in words every theme can read. See "The journal's own words" below. |
 | `theme` | Your choices for the theme's own options, by name: `theme: { style: news }`. See below. |
-| `extra` | Loose values for your theme, by name: `extra: { shop: "https://shop.example" }`. **Going away:** it still works, with a warning. Its values will move to the settings that replace it (a theme's look to `theme:`, what the journal says to settings of its own), and then it becomes an error. |
 | `redirects` | Old addresses, each with where it went. See below. |
 
 A key the program does not know is a warning that names it, so a typo like `adress` does not pass unnoticed.
+
+**`extra` is gone** (rust-16). A journal that still has it gets an error: what the journal says goes to one of `spotlight`, `greeting`, `about` or `elsewhere`, and how its theme looks goes to `theme:`, if the theme has the option.
+
+### The journal's own words: `spotlight`, `greeting`, `about`, `elsewhere`
+
+These are things the journal says, so they belong to the journal, not to its theme: change the theme and they stay. A theme shows the ones it supports; when yours does not show one you have set, `check` and `build` say so in a warning, and the setting is kept.
+
+```yaml
+greeting:
+  line: Crafted by human, handed by agent
+  headline: Hi! We craft software, humans and agents alike.
+spotlight:
+  label: Also from this lab
+  title: sathana
+  note: v1.2
+  lead: AI-native project management. The roadmap computes itself.
+  text: Bring your own AI and run it yourself.
+  link: { label: See Sathana, to: "https://sathana.example/" }
+  more: { label: Read how we built it, to: /tales/how-we-built-it/ }
+  picture: /images/board.png
+  picture_dark: /images/board-night.png
+  picture_alt: A board with three cards.
+about:
+  title: About this journal
+  text: |
+    A workshop for things worth tinkering on.
+
+    A blank line starts a new paragraph.
+elsewhere:
+  - { label: GitHub, name: someone, to: "https://github.com/someone" }
+```
+
+**`spotlight`**: one thing the journal points its readers to.
+
+| Field | Required | Up to | What it is |
+|---|---|---|---|
+| `title` | yes | 60 | Its name |
+| `link` | yes | label 30 | `{ label, to }`: the main link |
+| `label` | | 40 | A short line above the title |
+| `note` | | 20 | A short tag beside the title, such as a version |
+| `lead` | | 120 | One sentence |
+| `text` | | 600 | A paragraph |
+| `more` | | label 30 | `{ label, to }`: a second link |
+| `picture` | | | A picture in the journal, by its address in the site: `/images/board.png` |
+| `picture_dark` | | | The same picture for a dark page. Needs `picture` |
+| `picture_alt` | with a picture | 200 | What the picture shows, in words |
+
+**`greeting`**: how the journal greets a reader. `headline` (required, up to 120) and `line` (up to 60).
+
+**`about`**: what the journal is. `title` (required, up to 60) and `text` (required, up to 1,200). In `text`, a blank line starts a new paragraph; the lines of one paragraph are joined by a space.
+
+**`elsewhere`**: the journal's other places, up to 8. Each is `{ label, name, to }`: `label` (required, up to 20) such as `GitHub`, `name` (up to 40) such as your name there, and `to` (required).
+
+The rules for all four:
+
+- **Plain text only.** No markdown and no HTML: a value is shown exactly as written, `<b>` and `**` included. A line break is an error, except in `about.text`.
+- **Limits are in characters** (a Thai vowel mark is a character of its own). Going over one is an error that names the field and the limit.
+- **An address (`to`)** is a page in the journal, starting with `/` (a `#fragment` is fine: `/#top`), or a full `https://` address. Nothing else: not `http://`, not `#top` alone, not `mailto:`.
+- **A picture** is a path in the journal that starts with `/`, with no query or fragment, and the file must be in `public/`. A missing file is an error.
+- A field these words do not have is a warning, as for any other setting.
+
+### The calendar
+
+`calendar` changes only what a reader sees: the dates on the pages, in the theme's own forms (`4 Apr 2026`, or `4 เม.ย. 2569` for a Thai journal in the Buddhist era). The month names follow `language`: Thai for `th`, English for every other language for now. A date in a tale's file, the feed, the sitemap, `llms.txt` and every other file a machine reads stays as it is, in the common era.
+
+`build` and `check` also warn when the journal's `language` is not one the theme has its own words in, if the theme names its languages.
 
 ### The theme's options: `theme`
 
@@ -113,9 +180,9 @@ Messages go to standard error, name the file (and the line, when known), and are
 
 ## Errors and warnings
 
-**Errors stop the build:** a bad settings file; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, a theme with no `theme.yaml` or one that breaks its rules, a script the theme ships but does not list, or a theme template that fails to load; a value in `theme:` the option does not allow; a file in `public/` where the build writes a page; a built page that the security header would block, or that loads from another site where the header cannot stop it (below); a picture from another site in a tale.
+**Errors stop the build:** a bad settings file (`extra` among them, since rust-16); a spotlight picture that is not in `public/`; a tale whose frontmatter breaks the rules; two tales with the same slug (file name); no theme, a theme with no `theme.yaml` or one that breaks its rules, a script the theme ships but does not list, or a theme template that fails to load; a value in `theme:` the option does not allow; a file in `public/` where the build writes a page; a built page that the security header would block, or that loads from another site where the header cannot stop it (below); a picture from another site in a tale.
 
-**Warnings let it go on:** a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a `theme:` option the theme does not have; `extra`, which goes away; a key `theme.yaml` does not have; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
+**Warnings let it go on:** a word (`spotlight`, `greeting`, `about`, `elsewhere`) your theme does not show; a `language` your theme has no words in; a broken `[[wikilink]]`; an author named in a tale with no file in `authors/`; an author or series file that breaks the rules (it is left out); a series folder no tale names; two parts of a series with the same number; topics that merged; an unknown settings key; a `theme:` option the theme does not have; a key `theme.yaml` does not have; a share picture that is not in the built site; no `address` set; a link out of the journal that was skipped; something that looks like a secret.
 
 ## Revised and withdrawn tales
 

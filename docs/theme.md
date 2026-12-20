@@ -2,14 +2,14 @@
 
 Vashira agreed this shape on 20 Dec 2026 (D40, D41).
 
-**Built in rust-15:** a theme's description (`theme.yaml`) and its options, the `theme:` section of a journal's
-settings, the contract below (the data each template receives), the security header written by the engine, and the
-checks of the built pages. `supports` is read and given to the templates, and changes nothing else yet.
+**Built:** a theme's description (`theme.yaml`) and its options, the `theme:` section of a journal's settings, the
+contract below (the data each template receives), the security header written by the engine, and the checks of the
+built pages (rust-15, rust-15a). The journal's vocabulary (`spotlight`, `greeting`, `about`, `elsewhere`) and
+`calendar`, given to every template; `supports`, with a warning for each word a journal sets that its theme does not
+show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine.
 
-**Still the plan:** the journal's vocabulary beyond today's settings, starting with `spotlight` (rust-16, which also
-moves Front desk, VRA Lab's theme, onto this engine and makes `extra` an error); `check` telling the owner what
-their theme does not show; the theme built into the program (rust-09); `calendar`; and distributing themes (0.4.0).
-Where this page says what a theme or a journal *will* do, it is marked so.
+**Still the plan:** the theme built into the program (rust-09), and distributing themes (0.4.0). Where this page
+says what a theme or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
 
@@ -33,14 +33,16 @@ states an intent instead:
 
 ```yaml
 spotlight:
-  title: Sathana
-  text: The task tracker we build in the open.
-  to: https://sathana.app
-  label: See Sathana
+  title: sathana
+  lead: AI-native project management. The roadmap computes itself.
+  link: { label: See Sathana, to: "https://sathana.example/" }
+  picture: /images/sathana-board.png
+  picture_alt: Sathana's board.
 ```
 
-Front desk draws that as its Sathana section. The default theme draws it as a plain panel on the home page. A theme
-that shows no spotlight says so, and `check` tells the owner. *(The plan: `spotlight` comes with rust-16.)*
+Front desk draws that as its Sathana section. The default theme *will* draw it as a plain panel on the home page. A
+theme that shows no spotlight says so (`supports`), and `check` tells the owner in a warning. Every field, with its
+limit, is in [journal.md](journal.md).
 
 ## A theme describes itself
 
@@ -69,7 +71,7 @@ options:
 | `name`, `version`, `description` | Who the theme is. `check` names it. `name` is one word of lowercase letters, digits and `-`; `version` is three numbers; `description` is optional, up to 300 characters |
 | `contract` | The version of this page's contract the theme was written for: `1`. An engine that does not know that version refuses the theme and says which one it knows |
 | `scripts` | Every script file the theme ships (`.js` or `.mjs`, whatever its letters: `MENU.JS` is a script too), by its path under `assets/`. A script under `assets/` or `generated/` that is not listed is an error, and so is a listed one that is not there. `check` says how many scripts the theme runs |
-| `supports` | Which parts of the journal's vocabulary the theme shows (layer 2): `spotlight` and `dark` (true or false, false when left out) and `languages` (a list of language tags). Optional |
+| `supports` | Which parts of the journal's vocabulary the theme shows (layer 2): `spotlight`, `greeting`, `about`, `elsewhere` and `dark` (each true or false, false when left out), and `languages` (the language tags it has its own words in). Optional. When a journal sets a word the theme does not show, or its `language` is not one of the theme's `languages` (and the theme names any), `check` and `build` say so in a warning, never an error: a journal can change its theme and lose nothing but the showing |
 | `options` | The theme's own choices (layer 3). Optional |
 
 `name`, `version` and `contract` are required. A folder with no `theme.yaml`, or one that breaks a rule, is not
@@ -105,8 +107,8 @@ theme:
 
 - **`theme:`** holds the options of whichever theme the journal uses: a word for a choice, `true` or `false` for a
   switch.
-- **`extra` goes.** Today it still works, with a warning that it goes away. In rust-16, once the vocabulary that
-  replaces it exists, a journal that still has it gets an error that says where its values belong.
+- **`extra` is gone** (rust-16). A journal that still has it gets an error that says where its values belong: what
+  the journal says to one of the words, a theme's look to `theme:`.
 - **Which theme is used**, first match wins: `--theme <folder>` on the command line, then the journal's own theme
   folder, then the theme built into the program. A journal does not name a theme: that comes with distributing
   themes, in 0.4.0.
@@ -138,16 +140,34 @@ Every one of the ten templates gets `theme`, `site` and `readout`, and every one
 
 | Value | Fields |
 |---|---|
-| `theme` | `name`, `version`; `options`: every option the theme declares, by name, with the journal's choice or the default (a word, or true or false); `supports`: `spotlight`, `dark`, `languages` |
-| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `extra` (the journal's loose values, by name, until rust-16) |
+| `theme` | `name`, `version`; `options`: every option the theme declares, by name, with the journal's choice or the default (a word, or true or false); `supports`: `spotlight`, `greeting`, `about`, `elsewhere`, `dark`, `languages` |
+| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `description` (when set), `calendar` (`gregorian` or `buddhist`), and the journal's words: `spotlight`, `greeting`, `about`, `elsewhere` (below) |
 | `readout` | `tales` (how many are published), `links`, `last_tale` (a date), `build` |
 | `page` | `path`; with the site's address, `canonical` and `share` (`kind` `article` or `website`, `title`, `description`, `url`, `site_name`, `card`, and `image` and `image_alt` with a share picture; for a tale also `published_time`, `modified_time` and `author`); `feed` when there is a feed; for a tale also `description` and `markdown` (the address of its markdown copy) |
 
 A value that does not apply is missing: it prints nothing, and an `if` on it is false. A true or false value prints
 as `True` or `False`; test it with `if`. Dates are ISO 8601, written with the `date` filter: `{{ tale.date |
 date("day") }}` gives `4 Apr 2026` (patterns `day`, `day_month`, `month`, `month_full`, `year`, `ymd`, `iso`; always
-UTC; English month names for now). The `before` filter gives the text before a separator:
+UTC). It follows the journal: the year is in its `calendar` (`4 Apr 2569` in the Buddhist era) and the month names
+are in its `language` (`4 เม.ย. 2569` for `th`; English for any language but Thai, for now). `ymd` and `iso` are for
+machines (a `datetime` attribute, a comparison) and stay in the common era. The `before` filter gives the text before a separator:
 `{{ tale.title | before(":") }}`.
+
+### The journal's words, as a template gets them
+
+Each is missing when the journal does not set it, so `{% if site.spotlight %}` is the test. Every value is plain
+text, escaped like any other: a theme never gets markup from these.
+
+| Value | Fields |
+|---|---|
+| `site.spotlight` | `title`; `link` (`label`, `href`); and when set: `label`, `note`, `lead`, `text`, `more` (`label`, `href`), `picture` and `picture_dark` (addresses in the site), `picture_alt` (set whenever a picture is) |
+| `site.greeting` | `headline`; `line` when set |
+| `site.about` | `title`, `text` (as written), `paragraphs` (a list: a blank line in `text` starts a new one) |
+| `site.elsewhere` | a list, maybe empty, of `label`, `href`, and `name` when set |
+| `site.description` | the journal's one sentence, when set |
+| `site.calendar` | `gregorian` or `buddhist` |
+
+A theme leaves a part out cleanly when its word is not set: no empty box, no heading over nothing.
 
 ### The shapes the pages share
 
@@ -231,7 +251,7 @@ purpose until then (Vashira, 20 Dec).
 ## The journal's vocabulary
 
 Found on 20 Dec 2026 by going through every page of Front desk as VRA Lab runs it, and asking the test at the top
-of this page. Vashira agreed the result (D42). rust-16 builds it.
+of this page. Vashira agreed the result (D42). rust-16 built it.
 
 **New words**, each for something VRA Lab's theme held in its own templates, where another theme would have lost it:
 
@@ -258,7 +278,8 @@ graph". Another theme says what it likes. A journal does not rename pages in its
 **A theme's own**, in any theme: its general words ("Read more", "Links to"), its explanations, its credit to
 Agent-Tale.
 
-Each new word's exact fields and limits are settled in rust-16's brief.
+Each word's fields and limits are in [journal.md](journal.md); what a template gets is under "The journal's words,
+as a template gets them" above. Built in rust-16.
 
 ## Not decided yet
 
