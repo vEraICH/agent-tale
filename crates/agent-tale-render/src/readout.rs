@@ -15,6 +15,8 @@ pub struct Readout {
     pub links: usize,
     /// The newest tale's date.
     pub last_tale: Option<Date>,
+    /// The earliest tale's date.
+    pub first_tale: Option<Date>,
 }
 
 impl Readout {
@@ -33,6 +35,10 @@ impl Readout {
                 .iter()
                 .map(|(_, date)| *date)
                 .max_by_key(|d| d.as_millisecond()),
+            first_tale: tales
+                .iter()
+                .map(|(_, date)| *date)
+                .min_by_key(|d| d.as_millisecond()),
         }
     }
 }
@@ -77,5 +83,14 @@ mod tests {
             Some(date("2026-04-09"))
         );
         assert_eq!(Readout::count(&[], &[]).last_tale, None);
+    }
+
+    #[test]
+    fn the_first_tale_is_the_earliest_date() {
+        assert_eq!(
+            Readout::count(&tales(), &[]).first_tale,
+            Some(date("2026-03-15"))
+        );
+        assert_eq!(Readout::count(&[], &[]).first_tale, None);
     }
 }

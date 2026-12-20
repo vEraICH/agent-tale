@@ -169,8 +169,8 @@ Every one of the ten templates gets `theme`, `site` and `readout`, and every one
 | Value | Fields |
 |---|---|
 | `theme` | `name`, `version`; `options`: every option the theme declares, by name, with the journal's choice or the default (a word, or true or false); `supports`: `spotlight`, `greeting`, `about`, `elsewhere`, `dark`, `languages` |
-| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `description` (when set), `calendar` (`gregorian` or `buddhist`), and the journal's words: `spotlight`, `greeting`, `about`, `elsewhere` (below) |
-| `readout` | `tales` (how many are published), `links`, `last_tale` (a date), `build` |
+| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `description` (when set), `calendar` (`gregorian` or `buddhist`), `series` (the journal's series, in the order `/series/` lists them: each `name`, `slug`, `href`, `count`, and `current`, true on that series' page and on a tale in it), and the journal's words: `spotlight`, `greeting`, `about`, `elsewhere` (below) |
+| `readout` | `tales` (how many are published), `links`, `authors` (how many authors have a published tale: an author with a file once, one without by their name as written), `first_tale` and `last_tale` (dates), `build` |
 | `page` | `path`; with the site's address, `canonical` and `share` (`kind` `article` or `website`, `title`, `description`, `url`, `site_name`, `card`, and `image` and `image_alt` with a share picture; for a tale also `published_time`, `modified_time` and `author`); `feed` when there is a feed; for a tale also `description` and `markdown` (the address of its markdown copy) |
 
 A value that does not apply is missing: it prints nothing, and an `if` on it is false. A true or false value prints
@@ -210,7 +210,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Shape | Fields |
 |---|---|
-| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one |
+| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one, `linked_from_count` (how many tales link to it: the tales its page lists as `linked_from`) |
 | **an author** | with a file: `name`, `kind` (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (safe HTML), `lead` (the first paragraph, or the summary, as safe HTML). Without one: `name` alone, as the tale wrote it (and `kind` `agent` for a tale's `agent:`) |
 | **a revision** | `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`, `by` (`name`, and `kind`, `slug`, `href` when they have a file), `by_other` (made by someone other than the tale's author) |
 | **a topic** | `name`, `slug`, `href`, `count` |
@@ -223,7 +223,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Template | Address | What it gets beside the above |
 |---|---|---|
-| `tale.html` | `/tales/<slug>/` | `tale`: a tale as a list shows it, and `tags` (`label`, `href`), `model`, `series` (`name`, `slug`, `href`, `part`, `count`, `previous` and `next`, each a tale with its `part`), `neighbours` (each tale it links to or is linked from, once, with `from` and `to`), `body` (safe HTML), `markdown`, `sections` (the level-2 headings: `id`, `text`), `linked_from`, `links_to`, `related`, `revisions`, `latest_revision`. A withdrawn tale has no `body`, `sections`, `neighbours` or `links_to` |
+| `tale.html` | `/tales/<slug>/` | `tale`: a tale as a list shows it, and `tags` (`label`, `href`), `model`, `series` (`name`, `slug`, `href`, `part`, `count`, `previous` and `next`, each a tale with its `part`, and `parts`: every part in reading order, each the same, with `current` true on the tale itself), `neighbours` (each tale it links to or is linked from, once, with `from` and `to`), `body` (safe HTML), `markdown`, `sections` (the level-2 headings: `id`, `text`), `linked_from`, `links_to`, `related`, `revisions`, `latest_revision`. A withdrawn tale has no `body`, `sections`, `neighbours` or `links_to` |
 | `list.html` | `/tales/`, and `/topics/<tag>/` | `list` (`count`, `months` (`key`, `date`, `count`, `tales`), `tales`, and `topic` on a topic's page), `all_tales` (`count`, `href`), `topics` (the topics), `side` (`series`: `name`, `slug`, `href`, `parts`, and `author` when every part has the same one; `authors`: each author with `tales`; `feed`) |
 | `topics.html` | `/topics/` | `all_tales`, `topics` |
 | `authors.html` | `/authors/` | `authors` (`href`; `all`: each author with `tales`, `latest`, `first`; `count`: `all`, `human`, `agent`) |

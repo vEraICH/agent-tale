@@ -98,14 +98,16 @@ impl<'a> Published<'a> {
 /// What `tale.html` gets:
 ///
 /// - `site`: `title`, `url`, `language`, `menu` (`label`, `href`, `current`), `groups` (`label`,
-///   `links`), `licence`, `build`, `description`, `calendar`, and the journal's vocabulary:
-///   `spotlight`, `greeting`, `about`, `elsewhere` (see [`site_value`]);
-/// - `readout`: `tales`, `links`, `last_tale` (a date), `build`;
+///   `links`), `licence`, `build`, `description`, `calendar`, `series` (`name`, `slug`,
+///   `href`, `count`, `current`), and the journal's vocabulary: `spotlight`, `greeting`,
+///   `about`, `elsewhere` (see [`site_value`]);
+/// - `readout`: `tales`, `links`, `authors`, `first_tale` and `last_tale` (dates), `build`;
 /// - `page`: `path`, `canonical`, `description`;
 /// - `tale`: `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`,
 ///   `tags` (`label`, `href`), `model` (what the tale was written on, from its own frontmatter),
-///   `series` (`name`, `slug`, `href`, `part`, `count`, and the `previous` and `next` parts, each
-///   a tale as listed below with its `part` number), `neighbours` (every tale it links to or is
+///   `series` (`name`, `slug`, `href`, `part`, `count`, the `previous` and `next` parts, each
+///   a tale as listed below with its `part` number, and `parts`, all of them in reading order,
+///   the tale itself `current`), `neighbours` (every tale it links to or is
 ///   linked from, each once: linked-from first, then links-to, each by date then slug; each
 ///   with `from` and `to` saying which way the links go),
 ///   `body` (safe HTML), `markdown` (its address),
@@ -168,7 +170,11 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
     };
     let has_url = !site.url.trim().is_empty();
     let published = published(tales, graph);
-    let readout = readout_value(site, &count(&published, graph));
+    let readout = readout_value(
+        site,
+        &count(&published, graph),
+        authors_with_tales(&published, authors),
+    );
     let href = |slug: &str| published.contains_key(slug).then(|| tale_href(slug));
     let series = SeriesSet::collect(tales, graph);
     let topics = TopicSet::collect(tales, graph);
@@ -487,13 +493,45 @@ fn maybe<T: Into<Value>>(value: Option<T>) -> Value {
     value.map_or(Value::UNDEFINED, Into::into)
 }
 
-fn readout_value(site: &Site, readout: &Readout) -> Value {
+fn readout_value(site: &Site, readout: &Readout, authors: usize) -> Value {
     context! {
         tales => readout.tales,
         links => readout.links,
         last_tale => maybe(readout.last_tale.map(|d| d.to_string())),
+        first_tale => maybe(readout.first_tale.map(|d| d.to_string())),
+        authors => authors,
         build => maybe(site.build.clone()),
     }
+}
+
+/// How many authors have a published tale: each once, as a page shows them. An author with a
+/// file is one author under every name that finds them; one without is their name as written
+/// (a tale's `author:`, or else its `agent:`).
+fn authors_with_tales(published: &BTreeMap<&str, Published>, authors: &Authors) -> usize {
+    published
+        .values()
+        .filter_map(
+            |p| match p.fm.author.as_deref().and_then(|name| authors.find(name)) {
+                Some(a) => Some(format!("file:{}", a.slug)),
+                None => {
+                    p.fm.author
+                        .as_ref()
+                        .or(p.fm.agent.as_ref())
+                        .map(|name| format!("name:{name}"))
+                }
+            },
+        )
+        .collect::<BTreeSet<_>>()
+        .len()
+}
+
+/// How many published tales link to this one: the tales its page lists as `linked_from`.
+fn linked_from_count(slug: &str, ctx: &Context) -> usize {
+    ctx.graph
+        .backlinks(slug)
+        .into_iter()
+        .filter(|n| ctx.published.contains_key(n.slug.as_str()))
+        .count()
 }
 
 /// Who wrote it (see [`build_pages`]).
@@ -547,6 +585,15 @@ fn series_value(slug: &str, ctx: &Context) -> Value {
         count => part.series.parts.len(),
         previous => neighbour(part.previous(), part.index),
         next => neighbour(part.next(), part.index + 2),
+        // Every part in reading order, as previous and next are, the tale itself `current`.
+        parts => part
+            .series
+            .parts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| ctx.published.get(s.as_str()).map(|p| (i, s, p)))
+            .map(|(i, s, p)| context! { part => i + 1, current => s == slug, ..summary(p, ctx) })
+            .collect::<Vec<_>>(),
     }
 }
 
@@ -599,7 +646,8 @@ fn first_paragraph(body: &Body) -> Option<Body> {
 }
 
 /// A tale as other pages list it: `slug`, `href`, `title`, `description`, `date`, `minutes`,
-/// `words`, `author`, `series`, `draft`, `withdrawn`, and `cover` (`src`, `alt`) when it has one.
+/// `words`, `author`, `series`, `linked_from_count` (how many tales link to it), `draft`,
+/// `withdrawn`, and `cover` (`src`, `alt`) when it has one.
 fn summary(p: &Published, ctx: &Context) -> Value {
     let slug = p.tale.slug.as_str();
     let (minutes, words) = p
@@ -626,6 +674,7 @@ fn summary(p: &Published, ctx: &Context) -> Value {
         words => shown(Value::from(words)),
         author => author_value(p.fm, ctx),
         series => series_short(slug, ctx),
+        linked_from_count => linked_from_count(slug, ctx),
         draft => ctx.drafts.contains(slug),
         withdrawn => maybe(withdrawn.map(|r| revision_value(r, p.fm, ctx))),
         // The tale's cover, for a theme to show: none for a withdrawn tale.
@@ -918,7 +967,7 @@ fn list_page(topic: Option<&Topic>, ctx: &Context, theme: &Theme) -> Result<Stri
         ),
     };
     let page = context! {
-        site => site_value(ctx.site, TALES_HREF),
+        site => site_value(ctx, TALES_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, &path, topic.map(|t| t.name.as_str()), None),
         list => context! {
@@ -937,7 +986,7 @@ fn list_page(topic: Option<&Topic>, ctx: &Context, theme: &Theme) -> Result<Stri
 /// `/topics/`: every topic, by letter.
 fn topics_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
-        site => site_value(ctx.site, TALES_HREF),
+        site => site_value(ctx, TALES_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, TOPICS_HREF, None, None),
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
@@ -946,7 +995,22 @@ fn topics_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     theme.page("topics.html", page)
 }
 
-fn site_value(site: &Site, path: &str) -> Value {
+/// What every page gets as `site`. `path` decides which menu item is current, and `series` which
+/// series is: the page's own series, or the series of the tale it shows.
+fn site_value(ctx: &Context, path: &str, series: Option<&str>) -> Value {
+    let site = ctx.site;
+    let all_series: Vec<Value> = series_newest_first(ctx)
+        .into_iter()
+        .map(|s| {
+            context! {
+                name => s.name.clone(),
+                slug => s.slug.clone(),
+                href => series_href(&s.slug),
+                count => s.parts.iter().filter(|p| ctx.published.contains_key(p.as_str())).count(),
+                current => series == Some(s.slug.as_str()),
+            }
+        })
+        .collect();
     let menu: Vec<Value> = site
         .menu
         .iter()
@@ -977,6 +1041,7 @@ fn site_value(site: &Site, path: &str) -> Value {
         build => maybe(site.build.clone()),
         description => maybe((!site.description.trim().is_empty()).then(|| site.description.clone())),
         calendar => site.calendar.as_str(),
+        series => all_series,
         spotlight => maybe(site.spotlight.as_ref().map(spotlight_value)),
         greeting => maybe(site.greeting.as_ref().map(|g| context! {
             headline => g.headline.clone(),
@@ -1020,7 +1085,6 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
     let Context {
         published,
         graph,
-        site,
         readout,
         href,
         ..
@@ -1072,7 +1136,11 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
     let unless_withdrawn = |v: Value| if withdrawn { Value::UNDEFINED } else { v };
 
     let ctx = context! {
-        site => site_value(site, &path),
+        site => site_value(
+            ctx,
+            &path,
+            ctx.series.part_of(slug).map(|part| part.series.slug.as_str()),
+        ),
         readout => (*readout).clone(),
         page => head(ctx, &path, None, Some(p)),
         tale => context! {
@@ -1183,7 +1251,7 @@ fn author_page(author: &Author, ctx: &Context, theme: &Theme) -> Result<String, 
         .map(|a| author_row(a, ctx))
         .collect();
     let page = context! {
-        site => site_value(ctx.site, AUTHORS_HREF),
+        site => site_value(ctx, AUTHORS_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, &path, Some(&author.name), None),
         author => context! {
@@ -1213,7 +1281,7 @@ pub const NOT_FOUND_HREF: &str = "/404.html";
 /// `graph`.
 fn not_found_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
-        site => site_value(ctx.site, NOT_FOUND_HREF),
+        site => site_value(ctx, NOT_FOUND_HREF, None),
         readout => ctx.readout.clone(),
         page => context! {
             path => NOT_FOUND_HREF,
@@ -1230,7 +1298,7 @@ fn not_found_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
 /// `/authors/`.
 fn authors_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
-        site => site_value(ctx.site, AUTHORS_HREF),
+        site => site_value(ctx, AUTHORS_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, AUTHORS_HREF, None, None),
         authors => authors_value(ctx),
@@ -1310,7 +1378,7 @@ fn series_list_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
         .map(|s| series_full(s, ctx))
         .collect();
     let page = context! {
-        site => site_value(ctx.site, SERIES_HREF),
+        site => site_value(ctx, SERIES_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, SERIES_HREF, None, None),
         series => context! { href => SERIES_HREF, count => all.len(), all => all },
@@ -1340,7 +1408,7 @@ fn series_page(
     );
     let path = series_href(&series.slug);
     let page = context! {
-        site => site_value(ctx.site, SERIES_HREF),
+        site => site_value(ctx, SERIES_HREF, Some(&series.slug)),
         readout => ctx.readout.clone(),
         page => head(ctx, &path, Some(&series.name), None),
         series => context! {
