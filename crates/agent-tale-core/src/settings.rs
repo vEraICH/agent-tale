@@ -117,6 +117,10 @@ pub struct Folders {
     pub public: String,
     pub theme: String,
     pub out: String,
+    /// Whether the settings file names the theme's folder itself (`folders: { theme: … }`). Then
+    /// the folder must be there: a journal that names its theme never falls back to the theme
+    /// built into the program in silence.
+    pub theme_named: bool,
 }
 
 impl Default for Folders {
@@ -128,6 +132,7 @@ impl Default for Folders {
             public: "public".into(),
             theme: "theme".into(),
             out: "_site".into(),
+            theme_named: false,
         }
     }
 }
@@ -637,7 +642,10 @@ impl Reader {
                 "authors" => folders.authors = text,
                 "series" => folders.series = text,
                 "public" => folders.public = text,
-                "theme" => folders.theme = text,
+                "theme" => {
+                    folders.theme = text;
+                    folders.theme_named = true;
+                }
                 _ => folders.out = text,
             }
         }

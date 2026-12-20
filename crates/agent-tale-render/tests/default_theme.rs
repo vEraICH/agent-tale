@@ -157,6 +157,49 @@ fn a_theme_folder_wins_over_the_built_in_theme() {
     }
 }
 
+#[test]
+fn a_theme_folder_the_settings_name_must_be_there() {
+    let errors = |dir: &Path| match journal::site(dir, &Options::default()) {
+        Err(Failure::Problems(report)) => report
+            .errors
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
+    // Named, and not there: an error naming the folder and the setting.
+    let j = Temp::copy("named-missing", |s| {
+        format!("{s}folders:\n  theme: mytheme\n")
+    });
+    assert_eq!(
+        errors(&j.0),
+        [
+            "agent-tale.yaml: folders.theme: mytheme is not a folder in the journal; make it, or take the line out to use the theme built into the program"
+        ]
+    );
+    // Even when the name is the usual one.
+    let j = Temp::copy("named-usual", |s| format!("{s}folders:\n  theme: theme\n"));
+    assert!(errors(&j.0)[0].starts_with("agent-tale.yaml: folders.theme: theme is not a folder"));
+    // Named and there: that theme.
+    let test_theme = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/theme");
+    let j = Temp::copy("named-there", |s| {
+        format!("{s}folders:\n  theme: mytheme\n")
+    });
+    copy_dir(&test_theme, &j.0.join("mytheme"));
+    assert_eq!(site(&j.0).summary.theme.name, "test-theme");
+    // theme as a file, not a folder: an error, never the built-in theme.
+    let j = Temp::copy("theme-file", |s| s);
+    fs::write(j.0.join("theme"), "not a folder\n").unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        errors(&j.0),
+        [
+            "no theme: theme/ in the journal is not a folder; a journal's own theme is a folder (take it away to use the theme built into the program)"
+        ]
+    );
+    // Named nothing, and no theme/: the built-in theme, as before.
+    assert_eq!(site(&working_draft()).summary.theme.name, "default");
+}
+
 // ─── 4. Its one option ───
 
 #[test]
@@ -294,6 +337,7 @@ fn a_thai_journal_shows_the_theme_s_thai_words_a_buddhist_year_and_its_feed_keep
         assert!(tale.contains(part), "{part}");
     }
     assert!(tale.contains("ฟีด</a>"));
+    assert!(tale.contains("<nav class=\"site-nav\" aria-label=\"เมนูหลัก\">"));
     let authors = text(&s, "authors/index.html");
     assert!(authors.contains("<p class=\"counts\">ผู้เขียน 3 ราย: human 2 และ agent 1</p>"));
     assert!(authors.contains("<span>โมเดล: Orion 3</span>"));
@@ -304,6 +348,19 @@ fn a_thai_journal_shows_the_theme_s_thai_words_a_buddhist_year_and_its_feed_keep
     );
     assert!(text(&s, "topics/index.html").contains("<p class=\"counts\">5 หัวข้อ จาก 7 Tale</p>"));
     assert!(text(&s, "404.html").contains("<h1 class=\"page-title\">หน้านี้ไม่ได้อยู่ที่นี่</h1>"));
+    // A replaced tale's mark.
+    let file = j.0.join("tales/what-i-got-wrong-about-the-cache.md");
+    let raw = fs::read_to_string(&file).unwrap_or_else(|e| panic!("{e}"));
+    fs::write(&file, raw.replace("kind: correct", "kind: replace"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let tale = text(
+        &site(&j.0),
+        "tales/what-i-got-wrong-about-the-cache/index.html",
+    );
+    assert!(
+        tale.contains("Replaced เมื่อ 13 ธ.ค. 2569 โดย Juno</p>"),
+        "{tale}"
+    );
     // A language with no table reads English.
     let j = Temp::copy("french", |s| s.replace("language: en", "language: fr"));
     let authors = text(&site(&j.0), "authors/index.html");

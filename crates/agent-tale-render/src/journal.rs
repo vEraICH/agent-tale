@@ -209,7 +209,9 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     );
 
     // The theme, first match wins: --theme, the journal's own folder, the one built into the
-    // program. Then the journal's choices for its options.
+    // program. A theme folder the person or the settings name must be there, and theme/ must be a
+    // folder if it is anything: only a journal that names none and has no theme/ gets the
+    // built-in theme. Then the journal's choices for its options.
     let (loaded, shown) = if theme_dir.is_dir() {
         (
             Some(Theme::load(theme_dir)),
@@ -219,6 +221,23 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         report.errors.push(Problem::new(format!(
             "no theme: {} (given with --theme) is not a folder",
             theme_dir.display()
+        )));
+        (None, String::new())
+    } else if folders.theme_named {
+        // The settings name the theme's folder: it must be there. A typing mistake never changes
+        // a journal's whole look in silence.
+        report.errors.push(Problem::at(
+            SETTINGS_FILE,
+            format!(
+                "folders.theme: {} is not a folder in the journal; make it, or take the line out to use the theme built into the program",
+                folders.theme
+            ),
+        ));
+        (None, String::new())
+    } else if fs::symlink_metadata(theme_dir).is_ok() {
+        report.errors.push(Problem::new(format!(
+            "no theme: {}/ in the journal is not a folder; a journal's own theme is a folder (take it away to use the theme built into the program)",
+            folders.theme
         )));
         (None, String::new())
     } else {
