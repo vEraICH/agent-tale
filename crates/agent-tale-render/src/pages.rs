@@ -282,8 +282,9 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         path: path.clone(),
         bytes: bytes.clone(),
     }));
-    // The theme's generated files, from the graph's ids and numbers only.
-    let data = view.generated_value(&part);
+    // The theme's generated files, from the graph's ids and numbers only, and `theme`: the
+    // theme's own name and words, never a journal's text.
+    let data = context! { theme => theme.value(), ..view.generated_value(&part) };
     for name in &theme.generated {
         let text = theme
             .env
@@ -922,7 +923,7 @@ fn list_page(topic: Option<&Topic>, ctx: &Context, theme: &Theme) -> Result<Stri
         topics => context! { href => TOPICS_HREF, ..topics_value(ctx) },
         side => side_value(ctx),
     };
-    Ok(theme.env.get_template("list.html")?.render(page)?)
+    theme.page("list.html", page)
 }
 
 /// `/topics/`: every topic, by letter.
@@ -934,7 +935,7 @@ fn topics_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
         topics => context! { href => TOPICS_HREF, ..topics_value(ctx) },
     };
-    Ok(theme.env.get_template("topics.html")?.render(page)?)
+    theme.page("topics.html", page)
 }
 
 fn site_value(site: &Site, path: &str) -> Value {
@@ -1045,7 +1046,7 @@ fn tale_page(p: &Published, ctx: &Context, theme: &Theme) -> Result<String, Erro
             ..summary(p, ctx)
         },
     };
-    Ok(theme.env.get_template("tale.html")?.render(ctx)?)
+    theme.page("tale.html", ctx)
 }
 
 // ─── The authors pages and the series pages ───
@@ -1153,7 +1154,7 @@ fn author_page(author: &Author, ctx: &Context, theme: &Theme) -> Result<String, 
         authors => authors_value(ctx),
         feed => FEED_HREF,
     };
-    Ok(theme.env.get_template("author.html")?.render(page)?)
+    theme.page("author.html", page)
 }
 
 /// Where the not-found page is written: `/404.html`, the file static hosts serve for an address
@@ -1178,7 +1179,7 @@ fn not_found_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
         home => context! { href => "/" },
         graph => context! { href => GRAPH_HREF },
     };
-    Ok(theme.env.get_template("not-found.html")?.render(page)?)
+    theme.page("not-found.html", page)
 }
 
 /// `/authors/`.
@@ -1189,7 +1190,7 @@ fn authors_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
         page => head(ctx, AUTHORS_HREF, None, None),
         authors => authors_value(ctx),
     };
-    Ok(theme.env.get_template("authors.html")?.render(page)?)
+    theme.page("authors.html", page)
 }
 
 /// A series with everything a page shows of it: `name`, `slug`, `href`, `description` (from its
@@ -1271,7 +1272,7 @@ fn series_list_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
         topics => context! { href => TOPICS_HREF },
     };
-    Ok(theme.env.get_template("series-list.html")?.render(page)?)
+    theme.page("series-list.html", page)
 }
 
 /// `/series/<slug>/`: the series, the topics across its parts, and the newest tales outside it.
@@ -1305,5 +1306,5 @@ fn series_page(
         all_series => context! { href => SERIES_HREF, count => ctx.series.all().len() },
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
     };
-    Ok(theme.env.get_template("series.html")?.render(page)?)
+    theme.page("series.html", page)
 }

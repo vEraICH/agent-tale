@@ -1,0 +1,13 @@
+# The tiny test theme: every template prints its data, one field to a line.
+name: test-theme
+version: 0.1.0
+contract: 1
+description: The engine's test theme
+supports:
+  languages: [en]
+options:
+  style:
+    choices: [plain, loud]
+    default: plain
+  robot:
+    switch: false

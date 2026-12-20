@@ -404,7 +404,7 @@ pub(super) fn graph_page(view: &GraphView, ctx: &Context, theme: &Theme) -> Resu
         graph => view.page_value(ctx),
         all_tales => context! { count => ctx.published.len(), href => TALES_HREF },
     };
-    Ok(theme.env.get_template("graph.html")?.render(page)?)
+    theme.page("graph.html", page)
 }
 
 /// The graph, owned, for `graph_part(linked, unlinked)`: a part of it for a page that has room
@@ -563,5 +563,5 @@ pub(super) fn home_page(
         authors => context! { href => AUTHORS_HREF },
         graph => context! { href => GRAPH_HREF },
     };
-    Ok(theme.env.get_template("home.html")?.render(page)?)
+    theme.page("home.html", page)
 }

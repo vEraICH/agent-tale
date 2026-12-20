@@ -1,7 +1,8 @@
-//! A theme: templates and assets, read from a folder when a site is built.
+//! A theme: its description, templates and assets, read from a folder when a site is built.
 //!
 //! ```text
 //! <theme>/
+//!   theme.yaml   who the theme is, its contract, its scripts and options (`docs/theme.md`)
 //!   templates/   every file, by its path from here (`tale.html`, `parts/meta.html`)
 //!   assets/      every file, published at /assets/ (names starting with "." are not)
 //!   generated/   templates written once a build into /assets/ (`graph.css`), from data
@@ -11,13 +12,20 @@
 //! The engine holds no theme of its own. A journal's own template folder can replace a theme's
 //! templates by name. Nothing is read from outside the folders given: a file that leads out of
 //! its folder, by a link, is not read, and the theme lists it ([`Theme::skipped`]).
+//!
+//! Every page is written through [`Theme::page`], which gives the template `theme` (its name,
+//! version, options and what it supports) and then writes the security header into the page
+//! ([`crate::header`]).
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use agent_tale_core::Date;
-use minijinja::{AutoEscape, Environment, UndefinedBehavior};
+use agent_tale_core::{Chosen, Date, OptionValue, THEME_FILE, ThemeDescription, parse_theme_file};
+use minijinja::{AutoEscape, Environment, UndefinedBehavior, Value, context};
+
+use crate::header::with_header;
 
 /// Something went wrong reading a theme or writing a page.
 #[derive(Debug)]
@@ -37,8 +45,38 @@ impl From<minijinja::Error> for Error {
     }
 }
 
-/// What a site is written with: the templates, and the assets to publish.
+/// Why a theme could not be loaded: every problem found, one line each, each naming its file.
+#[derive(Debug)]
+pub struct LoadError(pub Vec<String>);
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0.join("\n"))
+    }
+}
+
+impl std::error::Error for LoadError {}
+
+impl From<Error> for LoadError {
+    fn from(e: Error) -> Self {
+        Self(vec![e.0])
+    }
+}
+
+impl From<minijinja::Error> for LoadError {
+    fn from(e: minijinja::Error) -> Self {
+        Error::from(e).into()
+    }
+}
+
+/// What a site is written with: the theme's description, the templates, and the assets to
+/// publish.
 pub struct Theme {
+    pub(crate) description: ThemeDescription,
+    /// A value for every option the theme declares: its default until [`Theme::choose`].
+    pub(crate) options: BTreeMap<String, OptionValue>,
+    /// What reading `theme.yaml` warns of, each starting with `theme.yaml: `.
+    pub(crate) warnings: Vec<String>,
     pub(crate) env: Environment<'static>,
     /// Each asset: its path in the site (`assets/style.css`) and its bytes.
     pub(crate) assets: Vec<(String, Vec<u8>)>,
@@ -50,19 +88,21 @@ pub struct Theme {
 
 impl Theme {
     /// The theme in `dir`, or, with no folder, the error a builder should show.
-    pub fn require(dir: Option<&Path>) -> Result<Self, Error> {
+    pub fn require(dir: Option<&Path>) -> Result<Self, LoadError> {
         match dir {
             Some(dir) => Self::load(dir),
-            None => Err(Error(
+            None => Err(LoadError(vec![
                 "no theme: Agent-Tale has no default theme yet, so pass a theme folder".to_owned(),
-            )),
+            ])),
         }
     }
 
-    /// Read the theme in `dir`: every template under `templates/` and every asset under
-    /// `assets/`.
-    pub fn load(dir: &Path) -> Result<Self, Error> {
+    /// Read the theme in `dir`: its description (`theme.yaml`), every template under
+    /// `templates/` and every asset under `assets/`. Every script it ships must be listed in its
+    /// description, and every script listed must be there.
+    pub fn load(dir: &Path) -> Result<Self, LoadError> {
         let root = real(dir)?;
+        let (description, warnings) = read_description(dir, &root)?;
         let mut env = new_environment();
         let mut skipped = Vec::new();
         let templates = root.join("templates");
@@ -70,7 +110,8 @@ impl Theme {
             return Err(Error(format!(
                 "{}: a theme needs a templates/ folder",
                 dir.display()
-            )));
+            ))
+            .into());
         }
         for (name, path) in files_inside(&templates, "templates/", &mut skipped)? {
             let source = read_text(&path)?;
@@ -106,10 +147,45 @@ impl Theme {
             if assets.iter().any(|(p, _)| *p == path) {
                 return Err(Error(format!(
                     "{path}: the theme has both an asset and a generated file of this name"
-                )));
+                ))
+                .into());
             }
         }
+        let mut problems = Vec::new();
+        let shipped: Vec<(String, &str)> = assets
+            .iter()
+            .filter_map(|(p, _)| p.strip_prefix("assets/").map(|n| (n.to_owned(), "assets")))
+            .chain(generated.iter().map(|n| (n.clone(), "generated")))
+            .filter(|(n, _)| is_script(n))
+            .collect();
+        for (name, folder) in &shipped {
+            if !description.scripts.contains(name) {
+                problems.push(format!(
+                    "{}/{folder}/{name}: is a script, and theme.yaml does not list it; every script a theme ships is listed in its scripts",
+                    dir.display()
+                ));
+            }
+        }
+        for name in &description.scripts {
+            if !shipped.iter().any(|(n, _)| n == name) {
+                problems.push(format!(
+                    "{}/{THEME_FILE}: scripts: {name} is listed, but the theme has no assets/{name}",
+                    dir.display()
+                ));
+            }
+        }
+        if !problems.is_empty() {
+            return Err(LoadError(problems));
+        }
+        let options = description
+            .options
+            .iter()
+            .map(|(name, option)| (name.clone(), option.default_value()))
+            .collect();
         Ok(Self {
+            description,
+            options,
+            warnings,
             env,
             assets,
             generated,
@@ -126,6 +202,90 @@ impl Theme {
             self.env.add_template_owned(name, source)?;
         }
         Ok(self)
+    }
+
+    /// The theme's description, as its `theme.yaml` says.
+    pub fn description(&self) -> &ThemeDescription {
+        &self.description
+    }
+
+    /// What reading `theme.yaml` warns of (a key it does not know), each line starting with
+    /// `theme.yaml: `.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
+    /// The value of every option the theme declares, by name.
+    pub fn options(&self) -> &BTreeMap<String, OptionValue> {
+        &self.options
+    }
+
+    /// Set the options from the journal's choices (`theme:` in its settings), and say what was
+    /// wrong with them. A value that is wrong leaves the option at its default; the caller
+    /// reports the errors and does not build.
+    pub fn choose(&mut self, given: &BTreeMap<String, OptionValue>) -> Chosen {
+        let chosen = self.description.choose(given);
+        self.options.clone_from(&chosen.values);
+        chosen
+    }
+
+    /// The theme's stylesheets, assets and generated files alike, by their path in the site
+    /// (`assets/style.css`), sorted.
+    pub fn stylesheet_paths(&self) -> Vec<String> {
+        let mut paths: Vec<String> = self
+            .asset_paths()
+            .into_iter()
+            .map(str::to_owned)
+            .chain(self.generated_paths())
+            .filter(|p| p.ends_with(".css"))
+            .collect();
+        paths.sort();
+        paths
+    }
+
+    /// The scripts' addresses in the site, sorted: `/assets/menu.js`.
+    pub fn script_addresses(&self) -> Vec<String> {
+        self.description
+            .scripts
+            .iter()
+            .map(|name| format!("/assets/{name}"))
+            .collect()
+    }
+
+    /// What every template gets as `theme`: `name`, `version`, `options` (each declared option,
+    /// by name: a word, or true or false) and `supports` (`spotlight`, `dark`, `languages`).
+    pub(crate) fn value(&self) -> Value {
+        let d = &self.description;
+        let options: BTreeMap<String, Value> = self
+            .options
+            .iter()
+            .map(|(name, value)| {
+                let v = match value {
+                    OptionValue::Word(word) => Value::from(word.clone()),
+                    OptionValue::Switch(on) => Value::from(*on),
+                };
+                (name.clone(), v)
+            })
+            .collect();
+        context! {
+            name => d.name.clone(),
+            version => d.version.clone(),
+            options => options,
+            supports => context! {
+                spotlight => d.supports.spotlight,
+                dark => d.supports.dark,
+                languages => d.supports.languages.clone(),
+            },
+        }
+    }
+
+    /// Write the page `template` (`tale.html`) with `data`, and `theme` beside it; then write the
+    /// security header into it. A page that brings its own header, or has no `<head>` for it, is
+    /// an error that names the template.
+    pub(crate) fn page(&self, template: &str, data: Value) -> Result<String, Error> {
+        let data = context! { theme => self.value(), ..data };
+        let html = self.env.get_template(template)?.render(data)?;
+        with_header(&html).map_err(|why| Error(format!("{template}: {why}")))
     }
 
     /// The names of the templates, sorted.
@@ -301,6 +461,44 @@ pub(crate) fn escape_html(text: &str) -> String {
         }
     }
     out
+}
+
+/// `.js` or `.mjs`: a script, for the list in `theme.yaml`.
+fn is_script(name: &str) -> bool {
+    name.ends_with(".js") || name.ends_with(".mjs")
+}
+
+/// The theme's description, from `theme.yaml` at the top of its folder, and what it warns of.
+fn read_description(dir: &Path, root: &Path) -> Result<(ThemeDescription, Vec<String>), LoadError> {
+    let shown = format!("{}/{THEME_FILE}", dir.display());
+    let path = root.join(THEME_FILE);
+    if !path.is_file() {
+        return Err(LoadError(vec![format!(
+            "{shown}: is missing; a theme describes itself in {THEME_FILE}, at the top of its folder, with at least its name, its version and `contract: 1` (see docs/theme.md)"
+        )]));
+    }
+    let real_path = real(&path)?;
+    if !real_path.starts_with(root) {
+        return Err(LoadError(vec![format!(
+            "{shown}: is a link that leads outside the theme's folder, so it is not read"
+        )]));
+    }
+    let raw = fs::read(&real_path).map_err(|e| Error(format!("{shown}: {e}")))?;
+    let read = parse_theme_file(&String::from_utf8_lossy(&raw));
+    let errors: Vec<String> = read
+        .errors
+        .iter()
+        .map(|i| format!("{shown}: {}", i.describe()))
+        .collect();
+    let warnings = read
+        .warnings
+        .iter()
+        .map(|i| format!("{THEME_FILE}: {}", i.describe()))
+        .collect();
+    match read.description {
+        Some(description) if errors.is_empty() => Ok((description, warnings)),
+        _ => Err(LoadError(errors)),
+    }
 }
 
 fn real(dir: &Path) -> Result<PathBuf, Error> {
