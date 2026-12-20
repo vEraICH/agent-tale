@@ -97,10 +97,29 @@ In `theme.yaml`, a choice has exactly `choices` (a list of words: lowercase lett
 (one of them); a switch has exactly `switch`, whose value is its default. Anything else is an error. An option's
 name is lowercase letters, digits and `_`, so a template can read it as `theme.options.<name>`.
 
-**Files that go with a choice (D44; decided 20 Dec, not built yet: rust-09b).** A choice may name asset folders
-that belong to one of its words. The engine publishes the folders of the chosen words and not the others; assets
-named for no choice are published as always. `check` reports a page that points at a file that was not published.
-The exact words in `theme.yaml` are set when it is built.
+**Files that go with a choice (D44, built in rust-09b).** A site holds only what its journal uses. A choice may say
+which of the theme's asset folders go with which of its words:
+
+```yaml
+options:
+  style:
+    choices: [modern, news]
+    default: modern
+    assets:
+      modern: style-modern/
+      news: style-news/
+```
+
+- `assets` is optional, and goes with a choice only, never a switch.
+- Each key is one of the option's choices; a word may be left out, and then has no folder of its own.
+- Each value is a folder inside `assets/`, written with its closing `/`, in the letters a script file's name may have:
+  no `..`, no leading `/`, no part starting with a dot. It must hold at least one file.
+- A folder goes with one word only, in the whole file, and no named folder may hold another.
+- **The engine publishes** every asset outside the named folders, as before, and the folders of the chosen words only.
+  A theme that says nothing about `assets` (Front desk) builds as it always did.
+- **`check` and `build` stop** when a page, or a stylesheet the site publishes, points at a file of the theme that was
+  not published, with the page or stylesheet and the line. In a page: every attribute that holds an address (`href`,
+  `src`, `srcset`, `poster`, `data` …). In a stylesheet: each `url()` and each `@import "…"`, comments left out.
 
 ## In a journal's settings
 

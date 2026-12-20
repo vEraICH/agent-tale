@@ -114,9 +114,10 @@ fn the_working_draft_builds_with_the_built_in_theme_and_passes_check_strict() {
         "graph/index.html",
         "404.html",
         "assets/default.css",
-        "assets/fonts/instrument-sans.woff2",
-        "assets/fonts/instrument-sans-italic.woff2",
-        "assets/fonts/OFL.txt",
+        "assets/style-modern/fonts.css",
+        "assets/style-modern/instrument-sans.woff2",
+        "assets/style-modern/instrument-sans-italic.woff2",
+        "assets/style-modern/OFL.txt",
         "assets/icons/LICENSE.txt",
     ] {
         assert!(s.get(path).is_some(), "{path}");

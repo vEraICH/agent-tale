@@ -46,15 +46,17 @@ theme_files![
     "templates/parts/series-counts.html",
     "templates/series-list.html",
     "templates/series.html",
+    "templates/style/modern.html",
     "templates/tale.html",
     "templates/topics.html",
     "templates/words/en.html",
     "templates/words/th.html",
     "assets/default.css",
-    "assets/fonts/OFL.txt",
-    "assets/fonts/instrument-sans-italic.woff2",
-    "assets/fonts/instrument-sans.woff2",
     "assets/icons/LICENSE.txt",
+    "assets/style-modern/OFL.txt",
+    "assets/style-modern/fonts.css",
+    "assets/style-modern/instrument-sans-italic.woff2",
+    "assets/style-modern/instrument-sans.woff2",
 ];
 
 /// The theme's files, read from the program.

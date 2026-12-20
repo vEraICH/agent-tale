@@ -11,15 +11,15 @@ This file and `sources/` are not part of the theme: they are not compiled into t
 
 - **Source:** `github.com/Instrument/instrument-sans`, commit `7fa22308a3d0c94ee2b3cd537a1196b65db34a3e`
   (14 Jun 2023).
-- **Licence:** SIL Open Font License 1.1, no Reserved Font Name. Its text is `assets/fonts/OFL.txt`, unchanged; it
+- **Licence:** SIL Open Font License 1.1, no Reserved Font Name. Its text is `assets/style-modern/OFL.txt`, unchanged; it
   is published beside the font files, as the licence asks.
 - **Renamed, not changed:** the upstream names hold `[` and `]`, awkward in an address.
 
 | In this theme | Upstream file | Bytes | SHA-256 |
 |---|---|---|---|
-| `assets/fonts/instrument-sans.woff2` | `fonts/webfonts/InstrumentSans[wdth,wght].woff2` | 88,784 | `aa72922aafcc0dc18f36ec1d805b0212057dabe8b9d5b8b57f67035aea1b826d` |
-| `assets/fonts/instrument-sans-italic.woff2` | `fonts/webfonts/InstrumentSans-Italic[wdth,wght].woff2` | 94,888 | `e958f71ffb2d576dd6a9499bd9bb336ad060ab48e1920b2444d68919dee29ba5` |
-| `assets/fonts/OFL.txt` | `OFL.txt` | 4,403 | `9e27a72ed30eb49a08678f6a5d6ed98ec7ba5368f541637ee0683ec9134ef966` |
+| `assets/style-modern/instrument-sans.woff2` | `fonts/webfonts/InstrumentSans[wdth,wght].woff2` | 88,784 | `aa72922aafcc0dc18f36ec1d805b0212057dabe8b9d5b8b57f67035aea1b826d` |
+| `assets/style-modern/instrument-sans-italic.woff2` | `fonts/webfonts/InstrumentSans-Italic[wdth,wght].woff2` | 94,888 | `e958f71ffb2d576dd6a9499bd9bb336ad060ab48e1920b2444d68919dee29ba5` |
+| `assets/style-modern/OFL.txt` | `OFL.txt` | 4,403 | `9e27a72ed30eb49a08678f6a5d6ed98ec7ba5368f541637ee0683ec9134ef966` |
 
 Each font file is a variable font: one file holds every weight from 400 to 700. The italic is fetched by a browser
 only for a page that has italic text.

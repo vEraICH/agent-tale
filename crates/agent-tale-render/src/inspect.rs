@@ -42,6 +42,10 @@ pub struct Rules<'a> {
     /// The page is a redirect's page the engine wrote: its refresh goes where the journal's
     /// settings say, which may be another site (D30).
     pub redirect: bool,
+    /// The theme's files the site does not hold, by address (`/assets/style-news/a.woff2`): they
+    /// go with a choice the journal did not make (D44). A page or stylesheet pointing at one is
+    /// refused.
+    pub unpublished: &'a [String],
 }
 
 /// Where an address leads.
@@ -111,6 +115,29 @@ pub fn page(html: &str, page_path: &str, rules: &Rules) -> Vec<Finding> {
         // A picture in an old attribute: `<body background>`, `<td background>`.
         if let Some(address) = get("background") {
             pictures.push((at, address.to_owned()));
+        }
+        // A theme's file the site does not hold.
+        for attr in &attrs {
+            if !ADDRESSES.contains(&attr.name.as_str()) && attr.name != "imagesrcset" {
+                continue;
+            }
+            let addresses = if attr.name.ends_with("srcset") {
+                srcset(&attr.value)
+            } else if attr.name == "ping" {
+                attr.value
+                    .split_ascii_whitespace()
+                    .map(str::to_owned)
+                    .collect()
+            } else {
+                vec![attr.value.clone()]
+            };
+            for address in addresses {
+                if let Lead::Here(path) = lead(&address)
+                    && rules.unpublished.contains(&path)
+                {
+                    note(at, unpublished_message(&address));
+                }
+            }
         }
         // 5. Addresses that run code.
         for attr in &attrs {
@@ -363,6 +390,24 @@ pub fn stylesheet(css: &str, css_path: &str, rules: &Rules) -> Vec<Finding> {
             Some((start, end))
         })
         .collect();
+    // A theme's file the site does not hold, by `url()` or `@import "…"`.
+    let here = |address: &str| match lead(address, css_path, rules.site_url) {
+        Lead::Here(path) => rules.unpublished.contains(&path),
+        Lead::Away => false,
+    };
+    for (at, _) in lower.match_indices("url(") {
+        if let Some(address) = first_address(&css[at..]).filter(|a| here(a)) {
+            note(at, unpublished_message(&address));
+        }
+    }
+    for (at, _) in lower.match_indices("@import") {
+        let rest = css[at + "@import".len()..].trim_start();
+        if rest.starts_with(['"', '\''])
+            && let Some(address) = first_address(rest).filter(|a| here(a))
+        {
+            note(at, unpublished_message(&address));
+        }
+    }
     for (at, _) in lower.match_indices("url(") {
         let Some(address) = first_address(&css[at..]).filter(|a| away(a)) else {
             continue;
@@ -379,6 +424,13 @@ pub fn stylesheet(css: &str, css_path: &str, rules: &Rules) -> Vec<Finding> {
     }
     found.sort_by_key(|f| f.line);
     found
+}
+
+/// The message for an address that points at a theme's file the site does not hold.
+fn unpublished_message(address: &str) -> String {
+    format!(
+        "points at {address}, a file of the theme that this site does not hold: it goes with a choice the journal did not make (assets: in theme.yaml)"
+    )
 }
 
 /// The stylesheet with its comments made spaces, line breaks kept, so lines still count.
@@ -633,6 +685,7 @@ mod tests {
                 scripts: &scripts,
                 site_url: SITE,
                 redirect: false,
+                unpublished: &[],
             },
         )
         .into_iter()
@@ -723,6 +776,7 @@ mod tests {
                 scripts: &scripts,
                 site_url: "",
                 redirect: false,
+                unpublished: &[],
             },
         );
         assert_eq!(found.len(), 1);
@@ -748,6 +802,7 @@ mod tests {
                 scripts: &[],
                 site_url: SITE,
                 redirect: false,
+                unpublished: &[],
             },
         );
         let lines: Vec<usize> = found.iter().map(|f| f.line).collect();
@@ -788,6 +843,7 @@ mod tests {
                     scripts: &[],
                     site_url: SITE,
                     redirect: false,
+                    unpublished: &[],
                 },
             )
             .into_iter()

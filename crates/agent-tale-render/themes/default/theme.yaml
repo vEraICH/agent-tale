@@ -17,3 +17,6 @@ options:
   style:
     choices: [modern]
     default: modern
+    # A site holds only its own style's files (D44): its fonts, and their stylesheet.
+    assets:
+      modern: style-modern/

@@ -1830,6 +1830,7 @@ fn front_desk_describes_itself_and_passes_every_check() {
         scripts: &scripts,
         site_url: "https://www.vra-lab.tech",
         redirect: false,
+        unpublished: &[],
     };
     for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
         let files = build(&corpus(dir), &site(None));

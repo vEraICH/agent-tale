@@ -23,7 +23,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::{
-    Calendar, Chosen, Date, OptionValue, THEME_FILE, ThemeDescription, parse_theme_file,
+    Calendar, Chosen, Date, OptionValue, THEME_FILE, ThemeDescription, ThemeOption,
+    parse_theme_file,
 };
 use minijinja::{AutoEscape, Environment, State, UndefinedBehavior, Value, context};
 
@@ -235,6 +236,19 @@ impl Theme {
                 ));
             }
         }
+        // Each folder a choice names must hold the theme's files (D44).
+        for (name, option) in &description.options {
+            if let ThemeOption::Choice { assets: named, .. } = option {
+                for (word, folder) in named {
+                    let prefix = format!("assets/{folder}");
+                    if !assets.iter().any(|(p, _)| p.starts_with(&prefix)) {
+                        problems.push(format!(
+                            "{label}/{THEME_FILE}: options.{name}.assets.{word}: {folder} is not a folder of the theme's assets/, or holds no file"
+                        ));
+                    }
+                }
+            }
+        }
         if !problems.is_empty() {
             return Err(LoadError(problems));
         }
@@ -294,14 +308,54 @@ impl Theme {
     /// (`assets/style.css`), sorted.
     pub fn stylesheet_paths(&self) -> Vec<String> {
         let mut paths: Vec<String> = self
-            .asset_paths()
-            .into_iter()
-            .map(str::to_owned)
+            .published_assets()
+            .map(|(p, _)| p.clone())
             .chain(self.generated_paths())
             .filter(|p| p.ends_with(".css"))
             .collect();
         paths.sort();
         paths
+    }
+
+    /// The folders a choice names for words the journal did not choose (`assets/style-news/`):
+    /// their files are left out of the site (D44).
+    fn unchosen_folders(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (name, option) in &self.description.options {
+            if let ThemeOption::Choice { assets, .. } = option {
+                let chosen = match self.options.get(name) {
+                    Some(OptionValue::Word(word)) => Some(word.as_str()),
+                    _ => None,
+                };
+                out.extend(
+                    assets
+                        .iter()
+                        .filter(|(word, _)| Some(word.as_str()) != chosen)
+                        .map(|(_, folder)| format!("assets/{folder}")),
+                );
+            }
+        }
+        out
+    }
+
+    /// The assets the site holds: every one outside the folders a choice names, and the folders
+    /// of the chosen words (D44).
+    pub(crate) fn published_assets(&self) -> impl Iterator<Item = &(String, Vec<u8>)> {
+        let left_out = self.unchosen_folders();
+        self.assets
+            .iter()
+            .filter(move |(p, _)| !left_out.iter().any(|f| p.starts_with(f.as_str())))
+    }
+
+    /// The theme's files the site does not hold, by their address (`/assets/style-news/a.woff2`):
+    /// a page or a stylesheet that points at one is refused.
+    pub fn unpublished_addresses(&self) -> Vec<String> {
+        let left_out = self.unchosen_folders();
+        self.assets
+            .iter()
+            .filter(|(p, _)| left_out.iter().any(|f| p.starts_with(f.as_str())))
+            .map(|(p, _)| format!("/{p}"))
+            .collect()
     }
 
     /// The scripts' addresses in the site, sorted: `/assets/menu.js`.

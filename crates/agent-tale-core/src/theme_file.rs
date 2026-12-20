@@ -81,6 +81,10 @@ pub enum ThemeOption {
     Choice {
         choices: Vec<String>,
         default: String,
+        /// The asset folders that go with a word (D44): `modern` → `style-modern/`, a folder under
+        /// `assets/`, written with its closing `/`. The engine publishes a word's folder only
+        /// when the journal chooses it. Empty for an option that names none.
+        assets: BTreeMap<String, String>,
     },
     /// On or off, with a default.
     Switch { default: bool },
@@ -319,6 +323,7 @@ pub fn parse_theme_file(raw: &str) -> ThemeFileRead {
     let scripts = get("scripts").map_or_else(Vec::new, |v| r.scripts(v));
     let supports = get("supports").map_or_else(Supports::default, |v| r.supports(v));
     let options = get("options").map_or_else(BTreeMap::new, |v| r.options(v));
+    check_asset_folders(&options, &mut r);
 
     r.finish(Some(ThemeDescription {
         name,
@@ -585,14 +590,20 @@ impl Reader {
         let allowed: &[&str] = if is_switch {
             &["switch"]
         } else {
-            &["choices", "default"]
+            &["choices", "default", "assets"]
         };
         let mut fine = true;
         for key in &keys {
-            if !allowed.contains(key) {
+            if is_switch && *key == "assets" {
+                self.error(
+                    &["options", name, "assets"],
+                    "goes with a choice only: a switch has no files of its own",
+                );
+                fine = false;
+            } else if !allowed.contains(key) {
                 self.error(
                     &["options", name, key],
-                    "is not part of an option: a choice has `choices` and `default`, a switch has `switch`",
+                    "is not part of an option: a choice has `choices`, `default` and, if it likes, `assets`; a switch has `switch`",
                 );
                 fine = false;
             }
@@ -676,7 +687,117 @@ impl Reader {
                 }
             },
         };
-        fine.then_some(ThemeOption::Choice { choices, default })
+        let assets = match value.as_mapping_get("assets") {
+            None => BTreeMap::new(),
+            Some(v) => self.assets(name, v, &choices, &mut fine),
+        };
+        fine.then_some(ThemeOption::Choice {
+            choices,
+            default,
+            assets,
+        })
+    }
+
+    /// `assets:` on a choice: each of its words, with a folder under `assets/`.
+    fn assets(
+        &mut self,
+        name: &str,
+        value: &YamlOwned,
+        choices: &[String],
+        fine: &mut bool,
+    ) -> BTreeMap<String, String> {
+        let mut assets = BTreeMap::new();
+        let Some(map) = value.as_mapping() else {
+            self.error(
+                &["options", name, "assets"],
+                "must be a list of the option's words, each with a folder under assets/, such as `modern: style-modern/`",
+            );
+            *fine = false;
+            return assets;
+        };
+        for (k, v) in map {
+            let Some(word) = k.as_str() else {
+                self.error(&["options", name, "assets"], "has a key that is not text");
+                *fine = false;
+                continue;
+            };
+            let at = ["options", name, "assets", word];
+            if !choices.iter().any(|c| c == word) {
+                self.error(
+                    &at,
+                    &format!(
+                        "is not one of the option's choices; it must be {}",
+                        one_of(choices)
+                    ),
+                );
+                *fine = false;
+                continue;
+            }
+            match v.as_str() {
+                Some(folder) if is_asset_folder(folder) => {
+                    assets.insert(word.to_owned(), folder.to_owned());
+                }
+                Some(folder) => {
+                    self.error(
+                        &at,
+                        &format!(
+                            "{folder:?} is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
+                        ),
+                    );
+                    *fine = false;
+                }
+                None => {
+                    self.error(&at, "must be a folder under assets/, such as style-modern/");
+                    *fine = false;
+                }
+            }
+        }
+        assets
+    }
+}
+
+/// A folder under `assets/`, as `assets:` names one: plain parts joined by `/`, with a closing
+/// `/`, in the letters a script file's name may have.
+fn is_asset_folder(text: &str) -> bool {
+    text.strip_suffix('/').is_some_and(|path| {
+        !path.is_empty()
+            && !path.contains('\\')
+            && path
+                .split('/')
+                .all(|part| !part.is_empty() && !part.starts_with('.'))
+    })
+}
+
+/// Every folder the options name, checked across the whole file: a folder belongs to one word
+/// only, and none is inside another.
+fn check_asset_folders(options: &BTreeMap<String, ThemeOption>, r: &mut Reader) {
+    let mut named: Vec<(&str, &str, &str)> = Vec::new();
+    for (name, option) in options {
+        if let ThemeOption::Choice { assets, .. } = option {
+            for (word, folder) in assets {
+                named.push((name, word, folder));
+            }
+        }
+    }
+    for (i, (name, word, folder)) in named.iter().enumerate() {
+        for (other_name, other_word, other) in &named[..i] {
+            let at = ["options", name, "assets", word];
+            if folder == other {
+                r.error(
+                    &at,
+                    &format!(
+                        "{folder} is named for options.{other_name}.assets.{other_word} as well; a folder goes with one word only"
+                    ),
+                );
+            } else if folder.starts_with(other) || other.starts_with(folder) {
+                r.error(
+                    &at,
+                    &format!(
+                        "{folder} and {other} (options.{other_name}.assets.{other_word}) are one inside the other; a named folder may not hold another"
+                    ),
+                );
+            }
+        }
     }
 }
 
@@ -730,6 +851,7 @@ mod tests {
             ThemeOption::Choice {
                 choices: vec!["modern".into(), "news".into(), "diary".into()],
                 default: "modern".into(),
+                assets: BTreeMap::new(),
             }
         );
         assert_eq!(d.options["robot"], ThemeOption::Switch { default: true });
@@ -846,7 +968,7 @@ mod tests {
         assert_eq!(
             option("{choices: [a], default: a, colour: red}"),
             [
-                "options.style.colour: is not part of an option: a choice has `choices` and `default`, a switch has `switch`"
+                "options.style.colour: is not part of an option: a choice has `choices`, `default` and, if it likes, `assets`; a switch has `switch`"
             ]
         );
         assert_eq!(
@@ -884,6 +1006,69 @@ mod tests {
             [
                 "options.font-size: an option's name is lowercase letters, digits and _, starting with a letter, so a template can read it as theme.options.<name>"
             ]
+        );
+    }
+
+    #[test]
+    fn a_choice_may_name_the_asset_folders_that_go_with_its_words() {
+        let with = |assets: &str| {
+            errors(&format!(
+                "{HEAD}options:\n  style:\n    choices: [modern, news]\n    default: modern\n    assets: {assets}\n"
+            ))
+        };
+        let r = read(&format!(
+            "{HEAD}options:\n  style:\n    choices: [modern, news, diary]\n    default: modern\n    assets:\n      modern: style-modern/\n      news: styles/news/\n"
+        ));
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        let d = r.description.unwrap_or_else(|| unreachable!());
+        let ThemeOption::Choice { assets, .. } = &d.options["style"] else {
+            unreachable!()
+        };
+        assert_eq!(assets["modern"], "style-modern/");
+        assert_eq!(assets["news"], "styles/news/");
+        assert!(!assets.contains_key("diary"));
+
+        assert_eq!(
+            with("{paper: style-paper/}"),
+            [
+                "options.style.assets.paper: is not one of the option's choices; it must be one of modern or news"
+            ]
+        );
+        for bad in [
+            "style-modern",
+            "../x/",
+            "/x/",
+            "a//b/",
+            ".hidden/",
+            "\"a\\\\b/\"",
+        ] {
+            assert_eq!(with(&format!("{{modern: {bad}}}")).len(), 1, "{bad}");
+        }
+        assert_eq!(
+            with("{modern: \"../fonts/\"}"),
+            [
+                "options.style.assets.modern: \"../fonts/\" is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
+            ]
+        );
+        assert_eq!(with("[style-modern/]").len(), 1);
+        assert_eq!(with("{modern: [a/]}").len(), 1);
+        assert_eq!(
+            with("{modern: fonts/, news: fonts/}"),
+            [
+                "options.style.assets.news: fonts/ is named for options.style.assets.modern as well; a folder goes with one word only"
+            ]
+        );
+        assert_eq!(
+            with("{modern: fonts/, news: fonts/news/}"),
+            [
+                "options.style.assets.news: fonts/news/ and fonts/ (options.style.assets.modern) are one inside the other; a named folder may not hold another"
+            ]
+        );
+        assert_eq!(
+            errors(&format!(
+                "{HEAD}options:\n  robot:\n    switch: true\n    assets: {{x: a/}}\n"
+            )),
+            ["options.robot.assets: goes with a choice only: a switch has no files of its own"]
         );
     }
 

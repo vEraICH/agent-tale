@@ -279,7 +279,8 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         path: "graph.json".to_owned(),
         bytes: view.json(&ctx).into_bytes(),
     });
-    files.extend(theme.assets.iter().map(|(path, bytes)| OutputFile {
+    // The theme's assets: those outside the folders a choice names, and the chosen words' (D44).
+    files.extend(theme.published_assets().map(|(path, bytes)| OutputFile {
         path: path.clone(),
         bytes: bytes.clone(),
     }));

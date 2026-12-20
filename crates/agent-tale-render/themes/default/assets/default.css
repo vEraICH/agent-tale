@@ -7,23 +7,9 @@
    Sizes are in rem, so a reader's own setting scales them: 1rem is 16 pixels as drawn. */
 
 /* ─── Fonts ───
-   Instrument Sans, one variable file for every weight, and its italic, which a browser fetches
-   only for a page with italic text. Bundled, never loaded from another site (safety rule 4).
-   Code uses the reader's own fixed-width font. */
-@font-face {
-  font-family: "Instrument Sans";
-  src: url("/assets/fonts/instrument-sans.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Sans";
-  src: url("/assets/fonts/instrument-sans-italic.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: italic;
-  font-display: swap;
-}
+   Each style's fonts are in its own folder, with their @font-face rules in a stylesheet there
+   (assets/style-<name>/fonts.css): a site holds only its own style's fonts (D44). This sheet
+   names no font file. Code uses the reader's own fixed-width font. */
 
 /* ─── The style's values ─── */
 :root,
