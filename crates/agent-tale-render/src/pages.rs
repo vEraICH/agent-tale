@@ -99,7 +99,7 @@ impl<'a> Published<'a> {
 ///
 /// - `site`: `title`, `url`, `language`, `menu` (`label`, `href`, `current`), `groups` (`label`,
 ///   `links`), `licence`, `build`, `description`, `calendar`, `series` (`name`, `slug`,
-///   `href`, `count`, `current`), and the journal's vocabulary: `spotlight`, `greeting`,
+///   `href`, `count`, `current`), `latest` (the five newest tales, as listed below), and the journal's vocabulary: `spotlight`, `greeting`,
 ///   `about`, `elsewhere` (see [`site_value`]);
 /// - `readout`: `tales`, `links`, `authors`, `first_tale` and `last_tale` (dates), `build`;
 /// - `page`: `path`, `canonical`, `description`;
@@ -995,6 +995,9 @@ fn topics_page(ctx: &Context, theme: &Theme) -> Result<String, Error> {
     theme.page("topics.html", page)
 }
 
+/// How many tales `site.latest` holds: a rail shows three, and leaves out the page it is on.
+const LATEST: usize = 5;
+
 /// What every page gets as `site`. `path` decides which menu item is current, and `series` which
 /// series is: the page's own series, or the series of the tale it shows.
 fn site_value(ctx: &Context, path: &str, series: Option<&str>) -> Value {
@@ -1042,6 +1045,12 @@ fn site_value(ctx: &Context, path: &str, series: Option<&str>) -> Value {
         description => maybe((!site.description.trim().is_empty()).then(|| site.description.clone())),
         calendar => site.calendar.as_str(),
         series => all_series,
+        // The five newest tales, as the list of all tales shows them, for a rail of the latest.
+        latest => newest_first(ctx.published.keys().copied(), ctx)
+            .into_iter()
+            .take(LATEST)
+            .map(|p| summary(p, ctx))
+            .collect::<Vec<_>>(),
         spotlight => maybe(site.spotlight.as_ref().map(spotlight_value)),
         greeting => maybe(site.greeting.as_ref().map(|g| context! {
             headline => g.headline.clone(),
