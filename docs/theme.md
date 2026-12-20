@@ -97,10 +97,29 @@ In `theme.yaml`, a choice has exactly `choices` (a list of words: lowercase lett
 (one of them); a switch has exactly `switch`, whose value is its default. Anything else is an error. An option's
 name is lowercase letters, digits and `_`, so a template can read it as `theme.options.<name>`.
 
-**Files that go with a choice (D44; decided 20 Dec, not built yet: rust-09b).** A choice may name asset folders
-that belong to one of its words. The engine publishes the folders of the chosen words and not the others; assets
-named for no choice are published as always. `check` reports a page that points at a file that was not published.
-The exact words in `theme.yaml` are set when it is built.
+**Files that go with a choice (D44, built in rust-09b).** A site holds only what its journal uses. A choice may say
+which of the theme's asset folders go with which of its words:
+
+```yaml
+options:
+  style:
+    choices: [modern, news]
+    default: modern
+    assets:
+      modern: style-modern/
+      news: style-news/
+```
+
+- `assets` is optional, and goes with a choice only, never a switch.
+- Each key is one of the option's choices; a word may be left out, and then has no folder of its own.
+- Each value is a folder inside `assets/`, written with its closing `/`, in the letters a script file's name may have:
+  no `..`, no leading `/`, no part starting with a dot. It must hold at least one file.
+- A folder goes with one word only, in the whole file, and no named folder may hold another.
+- **The engine publishes** every asset outside the named folders, as before, and the folders of the chosen words only.
+  A theme that says nothing about `assets` (Front desk) builds as it always did.
+- **`check` and `build` stop** when a page, or a stylesheet the site publishes, points at a file of the theme that was
+  not published, with the page or stylesheet and the line. In a page: every attribute that holds an address (`href`,
+  `src`, `srcset`, `poster`, `data` …). In a stylesheet: each `url()` and each `@import "…"`, comments left out.
 
 ## In a journal's settings
 
@@ -191,7 +210,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Shape | Fields |
 |---|---|
-| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes` or `words`) |
+| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one |
 | **an author** | with a file: `name`, `kind` (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (safe HTML), `lead` (the first paragraph, or the summary, as safe HTML). Without one: `name` alone, as the tale wrote it (and `kind` `agent` for a tale's `agent:`) |
 | **a revision** | `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`, `by` (`name`, and `kind`, `slug`, `href` when they have a file), `by_other` (made by someone other than the tale's author) |
 | **a topic** | `name`, `slug`, `href`, `count` |
@@ -238,8 +257,15 @@ words, never a journal's text.
 - **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
   journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
   a singular and a plural.
-- **No script and no inline style** in `modern`. A map and a dark-mode control, each a listed script file, come with
-  later styles' briefs.
+- **Light and dark** (rust-09b): a page follows the reader's device with no script. One listed script file,
+  `assets/mode.js` (about 2 kB), reads the word a reader chose, sets it on `<html>` (`data-mode`) and answers the
+  control in the footer: Auto, Light, Dark. It keeps that one word on the reader's device under the key
+  `agent-tale-mode`, sends nothing and loads nothing, and is loaded in `<head>`, before the page is drawn. The
+  control is in every page with the `hidden` attribute, and the script shows it: with scripts off there is none.
+  The spotlight's dark pictures follow the reader's choice too, and a browser downloads only the picture it shows.
+- **Each style's fonts** are in its own asset folder (`assets/style-modern/`, with `fonts.css` and `OFL.txt`),
+  published only when the journal chooses that style (D44).
+- **No inline script and no inline style**, in any page.
 
 ## Safety belongs to the engine
 

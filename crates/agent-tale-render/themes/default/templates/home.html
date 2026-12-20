@@ -27,8 +27,8 @@
 {% endif %}{% if s.text %}<p class="spot-body">{{ s.text }}</p>
 {% endif %}<p class="spot-links"><a class="button" href="{{ s.link.href }}">{{ s.link.label }}</a>{% if s.more %}<a class="more" href="{{ s.more.href }}">{{ s.more.label }}{% include "icons/arrow-right.html" %}</a>{% endif %}</p>
 </div>
-{#- Each picture its own lazy image, and the stylesheet shows one: a browser downloads only the
-    picture it shows (rust-16). Dark pictures wait for dark mode (rust-09b). -#}
-{% if s.picture %}<div class="spot-pic{% if s.picture_narrow %} spot-pic-narrow{% endif %}"><img class="pic-wide" src="{{ s.picture }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% if s.picture_narrow %}<img class="pic-small" src="{{ s.picture_narrow }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}</div>
+{#- Each picture its own lazy image, and the stylesheet shows one, for the width and for the mode
+    the reader chose: a browser downloads only the picture it shows (rust-16, rust-09b). -#}
+{% if s.picture %}<div class="spot-pic{% if s.picture_narrow %} spot-pic-narrow{% endif %}{% if s.picture_dark %} spot-dark{% endif %}{% if s.picture_narrow_dark %} spot-dark-narrow{% endif %}"><img class="pic-wide" src="{{ s.picture }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% if s.picture_narrow %}<img class="pic-small" src="{{ s.picture_narrow }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_dark %}<img class="pic-wide-dark" src="{{ s.picture_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_narrow_dark %}<img class="pic-small-dark" src="{{ s.picture_narrow_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}</div>
 {% endif %}</section>
 {% endif %}{% endblock %}

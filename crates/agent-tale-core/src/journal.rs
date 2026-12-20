@@ -214,6 +214,16 @@ pub struct Contents {
 /// or series file (left out), a link out of the journal (skipped) and anything that looks like a
 /// secret are warnings. With `instead`, that tale is read in place of the file with the same path
 /// in the tales folder (or added): how the door checks a tale before it writes it.
+/// Whether `address` (`/images/a.png`) is a file in the journal's public folder, and not a link
+/// that leads out of it.
+fn is_public_file(opened: &Opened, address: &str) -> bool {
+    let path = opened.public.join(address.trim_start_matches('/'));
+    let (Ok(real), Ok(public)) = (path.canonicalize(), opened.public.canonicalize()) else {
+        return false;
+    };
+    real.is_file() && real.starts_with(public)
+}
+
 pub fn read(opened: &Opened, instead: Option<Tale>, report: &mut Report) -> Contents {
     let folders = &opened.settings.folders;
     let shown = |base: &str, file: &str| format!("{base}/{file}");
@@ -256,6 +266,19 @@ pub fn read(opened: &Opened, instead: Option<Tale>, report: &mut Report) -> Cont
     }
     for tale in &tales {
         secrets(report, &shown(&folders.tales, &tale.file), &tale.raw);
+        // A cover is a file of the journal's own: in public/, and not a link out of it.
+        if let Ok(fm) = &tale.frontmatter
+            && let Some(cover) = &fm.cover
+            && !is_public_file(opened, cover)
+        {
+            report.errors.push(Problem::at(
+                shown(&folders.tales, &tale.file),
+                format!(
+                    "cover: {cover} is not a file in {}/; put the picture there",
+                    folders.public
+                ),
+            ));
+        }
     }
     let graph = Graph::from_tales(&tales, "posts");
     for e in graph.errors() {

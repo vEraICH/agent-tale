@@ -22,6 +22,8 @@ spotlight:
   more: { label: Read how we built it, to: /tales/how-we-read-a-flame-graph/ }
   picture: /images/flamewatch.svg
   picture_narrow: /images/flamewatch-narrow.svg
+  picture_dark: /images/flamewatch-dark.svg
+  picture_narrow_dark: /images/flamewatch-narrow-dark.svg
   picture_alt: The spotlight's picture.
 about:
   title: About The Working Draft

@@ -550,10 +550,12 @@ fn inspect_built(
     report: &mut Report,
 ) {
     let scripts = theme.script_addresses();
+    let unpublished = theme.unpublished_addresses();
     let rules = Rules {
         scripts: &scripts,
         site_url: &site.url,
         redirect: false,
+        unpublished: &unpublished,
     };
     // A picture from another site in a tale's or an author's own text is that file's to fix:
     // said once, naming the file, and not again for the pages that show it.

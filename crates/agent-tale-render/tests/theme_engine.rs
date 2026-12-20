@@ -799,3 +799,243 @@ fn two_builds_of_the_same_journal_are_identical() {
     assert!(!a.files.is_empty());
     assert_eq!(a.files, b.files);
 }
+
+// ─── rust-09b: files that go with a choice (D44) ───
+
+/// The test theme with a folder of files for each of its two styles.
+fn with_style_folders(j: &Temp, assets: &str) {
+    let file = j.read("theme/theme.yaml");
+    j.write(
+        "theme/theme.yaml",
+        &file.replace(
+            "    default: plain\n",
+            &format!("    default: plain\n    assets:\n{assets}"),
+        ),
+    );
+    j.write("theme/assets/style-plain/plain.css", "p { margin: 0; }\n");
+    j.write("theme/assets/style-plain/font.woff2", "plain font\n");
+    j.write("theme/assets/style-loud/loud.css", "p { margin: 1rem; }\n");
+}
+
+const BOTH: &str = "      plain: style-plain/\n      loud: style-loud/\n";
+
+#[test]
+fn only_the_chosen_word_s_folder_is_in_the_site() {
+    let j = journal("assets-plain", "");
+    with_style_folders(&j, BOTH);
+    let s = site(&j);
+    assert!(s.get("assets/style-plain/plain.css").is_some());
+    assert!(s.get("assets/style-plain/font.woff2").is_some());
+    assert!(s.get("assets/style-loud/loud.css").is_none());
+    // Assets named for no choice are published as before.
+    assert!(s.get("assets/site.css").is_some());
+
+    let j = journal("assets-loud", "theme:\n  style: loud\n");
+    with_style_folders(&j, BOTH);
+    let s = site(&j);
+    assert!(s.get("assets/style-loud/loud.css").is_some());
+    assert!(s.get("assets/style-plain/plain.css").is_none());
+    assert!(s.get("assets/style-plain/font.woff2").is_none());
+
+    // A word left out has no folder of its own; the other's folder goes.
+    let j = journal("assets-one", "");
+    with_style_folders(&j, "      loud: style-loud/\n");
+    let s = site(&j);
+    assert!(s.get("assets/style-loud/loud.css").is_none());
+    assert!(
+        s.get("assets/style-plain/plain.css").is_some(),
+        "named for no word: published"
+    );
+}
+
+#[test]
+fn a_bad_assets_is_refused_naming_it() {
+    let refused = |name: &str, assets: &str| {
+        let j = journal(name, "");
+        with_style_folders(&j, assets);
+        let at = format!(
+            "the theme could not be loaded: {}/theme/theme.yaml: ",
+            j.0.display()
+        );
+        errors(&j)
+            .iter()
+            .map(|e| e.strip_prefix(&at).unwrap_or(e).to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        refused("assets-missing", "      plain: style-gone/\n"),
+        [
+            "options.style.assets.plain: style-gone/ is not a folder of the theme's assets/, or holds no file"
+        ]
+    );
+    assert_eq!(
+        refused("assets-word", "      quiet: style-plain/\n"),
+        [
+            "options.style.assets.quiet: is not one of the option's choices; it must be one of plain or loud"
+        ]
+    );
+    assert_eq!(
+        refused("assets-dots", "      plain: ../templates/\n"),
+        [
+            "options.style.assets.plain: \"../templates/\" is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
+        ]
+    );
+    assert_eq!(
+        refused(
+            "assets-twice",
+            "      plain: style-plain/\n      loud: style-plain/\n"
+        ),
+        [
+            "options.style.assets.plain: style-plain/ is named for options.style.assets.loud as well; a folder goes with one word only"
+        ]
+    );
+    let j = journal("assets-switch", "");
+    let file = j.read("theme/theme.yaml");
+    j.write(
+        "theme/theme.yaml",
+        &file.replace(
+            "    switch: false\n",
+            "    switch: false\n    assets: {on: x/}\n",
+        ),
+    );
+    let at = format!(
+        "the theme could not be loaded: {}/theme/theme.yaml: ",
+        j.0.display()
+    );
+    assert_eq!(
+        errors(&j)
+            .iter()
+            .map(|e| e.strip_prefix(&at).unwrap_or(e).to_owned())
+            .collect::<Vec<_>>(),
+        ["options.robot.assets: goes with a choice only: a switch has no files of its own"]
+    );
+}
+
+#[test]
+fn a_page_or_stylesheet_pointing_at_a_file_the_site_does_not_hold_stops_the_build() {
+    let j = journal("assets-pointer", "");
+    with_style_folders(&j, BOTH);
+    j.base(
+        "<link rel=\"stylesheet\" href=\"/assets/style-loud/loud.css\">",
+        "",
+    );
+    let caught: Vec<String> = errors(&j);
+    assert_eq!(caught.len(), 1, "{caught:?}");
+    assert!(
+        caught[0].ends_with(": points at /assets/style-loud/loud.css, a file of the theme that this site does not hold: it goes with a choice the journal did not make (assets: in theme.yaml)"),
+        "{caught:?}"
+    );
+    // The chosen word's file is fine.
+    let j = journal("assets-pointer-fine", "");
+    with_style_folders(&j, BOTH);
+    j.base(
+        "<link rel=\"stylesheet\" href=\"/assets/style-plain/plain.css\">",
+        "",
+    );
+    site(&j);
+    // A published stylesheet that points at a file left out.
+    let j = journal("assets-css", "");
+    with_style_folders(&j, BOTH);
+    j.write(
+        "theme/assets/site.css",
+        "@import \"/assets/style-loud/loud.css\";\n@font-face { src: url(../assets/style-loud/x.woff2); }\n",
+    );
+    j.write("theme/assets/style-loud/x.woff2", "x\n");
+    let caught = errors(&j);
+    assert_eq!(
+        caught,
+        [
+            "the built stylesheet assets/site.css, line 1: points at /assets/style-loud/loud.css, a file of the theme that this site does not hold: it goes with a choice the journal did not make (assets: in theme.yaml)",
+            "the built stylesheet assets/site.css, line 2: points at ../assets/style-loud/x.woff2, a file of the theme that this site does not hold: it goes with a choice the journal did not make (assets: in theme.yaml)",
+        ]
+    );
+}
+
+// ─── rust-09b: a tale's cover ───
+
+/// The welcome tale with these frontmatter lines added.
+fn with_cover(name: &str, lines: &str) -> Temp {
+    let j = journal(name, "");
+    let file = j.read("tales/welcome.md");
+    j.write(
+        "tales/welcome.md",
+        &file.replacen("author: ann\n", &format!("author: ann\n{lines}"), 1),
+    );
+    j
+}
+
+#[test]
+fn a_cover_needs_its_words_its_file_and_the_journal_s_own_site() {
+    let each = |name: &str, lines: &str| {
+        let j = with_cover(name, lines);
+        j.write("public/images/c.png", "a picture\n");
+        errors(&j)
+    };
+    let one = |errors: Vec<String>, end: &str| {
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("tales/welcome.md: "), "{errors:?}");
+        assert!(errors[0].ends_with(end), "{errors:?}");
+    };
+    one(
+        each("cover-no-alt", "cover: /images/c.png\n"),
+        "coverAlt: is required with a cover: what the picture shows, in words",
+    );
+    one(
+        each("alt-no-cover", "coverAlt: A picture.\n"),
+        "coverAlt: says what a cover shows, and the tale has no cover",
+    );
+    one(
+        each(
+            "cover-away",
+            "cover: \"https://pictures.example/c.png\"\ncoverAlt: A picture.\n",
+        ),
+        "never another site",
+    );
+    let j = with_cover(
+        "cover-missing",
+        "cover: /images/gone.png\ncoverAlt: A picture.\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "tales/welcome.md: cover: /images/gone.png is not a file in public/; put the picture there"
+        ]
+    );
+}
+
+#[test]
+fn a_cover_reaches_the_tale_s_page_and_its_rows_and_a_withdrawn_tale_gives_none() {
+    let j = with_cover(
+        "cover-shown",
+        "cover: /images/c.png\ncoverAlt: A harbour & a boat.\n",
+    );
+    j.write("public/images/c.png", "a picture\n");
+    let s = site(&j);
+    let page = text(&s, "tales/welcome/index.html");
+    assert!(
+        page.contains("\ncover=/images/c.png|A harbour &amp; a boat.\n"),
+        "{page}"
+    );
+    let home = text(&s, "index.html");
+    assert!(
+        home.contains("welcome:/images/c.png|A harbour &amp; a boat.;"),
+        "{home}"
+    );
+    assert!(home.contains("next:|;"));
+    // A linked tale's row carries it too: next links welcome, so welcome is linked from next.
+    let next = text(&s, "tales/next/index.html");
+    assert!(next.contains("\ncover=|\n"));
+    assert!(
+        next.contains("\nlinked_covers=|welcome:/images/c.png;\n"),
+        "{next}"
+    );
+    // Withdrawn: no cover anywhere.
+    let j = with_cover(
+        "cover-withdrawn",
+        "cover: /images/c.png\ncoverAlt: A harbour.\nrevisions:\n  - date: 2026-04-03T10:00:00Z\n    by: ann\n    kind: withdraw\n    reason: No longer true.\n",
+    );
+    j.write("public/images/c.png", "a picture\n");
+    let s = site(&j);
+    assert!(text(&s, "tales/welcome/index.html").contains("\ncover=|\n"));
+    assert!(text(&s, "index.html").contains("welcome:|;"));
+}

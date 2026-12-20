@@ -25,6 +25,8 @@ revisions={% for r in tale.revisions %}{{ r.date | date("ymd") }}|{{ r.kind }}|{
 latest={% if tale.latest_revision %}{{ tale.latest_revision.kind }}|{{ tale.latest_revision.by.name }}|{{ tale.latest_revision.reason }}{% endif %}
 withdrawn={% if tale.withdrawn %}{{ tale.withdrawn.date | date("ymd") }}|{{ tale.withdrawn.by.name }}|{{ tale.withdrawn.by_other }}|{{ tale.withdrawn.reason }}{% endif %}
 {% include "parts/body.html" %}
+cover={{ tale.cover.src }}|{{ tale.cover.alt }}
+linked_covers={% for t in tale.linked_from %}{{ t.slug }}:{{ t.cover.src }};{% endfor %}|{% for t in tale.links_to %}{{ t.slug }}:{{ t.cover.src }};{% endfor %}
 author_lead={{ tale.author.lead }}
 author_words={{ tale.author.words }}
 {% endblock %}

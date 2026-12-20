@@ -279,7 +279,8 @@ pub fn build_pages(journal: Journal, site: &Site, theme: &Theme) -> Result<Built
         path: "graph.json".to_owned(),
         bytes: view.json(&ctx).into_bytes(),
     });
-    files.extend(theme.assets.iter().map(|(path, bytes)| OutputFile {
+    // The theme's assets: those outside the folders a choice names, and the chosen words' (D44).
+    files.extend(theme.published_assets().map(|(path, bytes)| OutputFile {
         path: path.clone(),
         bytes: bytes.clone(),
     }));
@@ -597,7 +598,8 @@ fn first_paragraph(body: &Body) -> Option<Body> {
     })
 }
 
-/// A tale as other pages list it.
+/// A tale as other pages list it: `slug`, `href`, `title`, `description`, `date`, `minutes`,
+/// `words`, `author`, `series`, `draft`, `withdrawn`, and `cover` (`src`, `alt`) when it has one.
 fn summary(p: &Published, ctx: &Context) -> Value {
     let slug = p.tale.slug.as_str();
     let (minutes, words) = p
@@ -626,6 +628,11 @@ fn summary(p: &Published, ctx: &Context) -> Value {
         series => series_short(slug, ctx),
         draft => ctx.drafts.contains(slug),
         withdrawn => maybe(withdrawn.map(|r| revision_value(r, p.fm, ctx))),
+        // The tale's cover, for a theme to show: none for a withdrawn tale.
+        cover => shown(maybe(p.fm.cover.as_ref().map(|src| context! {
+            src => src.clone(),
+            alt => p.fm.cover_alt.clone().unwrap_or_default(),
+        }))),
     }
 }
 

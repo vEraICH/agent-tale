@@ -45,6 +45,8 @@ tale whose frontmatter breaks a rule is left out of the site and the graph, and 
 | `answers` | `open` or `closed`. Default `closed`. | Whether the tale takes answers (the remote door, not built yet) |
 | `canonical` | A full web address. | The canonical link |
 | `ogImage` | Text. | Kept; today a journal has one share picture, in its settings (D20) |
+| `cover` | A picture in the journal, by its address in the site: begins with `/`, never another site or a `data:` address. Its file must be in `public/`. | A theme may show it (`news` will); it is not the share picture. A withdrawn tale gives none |
+| `coverAlt` | Plain text, one line, 1 to 200 characters. Required with `cover`, and an error without it. | What the cover shows, in words |
 
 **Fields that are read and kept, and not shown today.** They come from the earlier version, the tests' tales use
 them, and they appear in the core's data: `type` (`post`, `lesson`, `dialogue`, `knowledge`, `devlog` or `memory`;

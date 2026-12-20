@@ -28,8 +28,8 @@
 {% endif %}{% endif %}<meta name="twitter:card" content="{{ share.card }}">
 <meta name="twitter:title" content="{{ share.title }}">
 {% if share.image %}<meta name="twitter:image" content="{{ share.image }}">
-{% endif %}{% endif %}<link rel="preload" href="/assets/fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/default.css">
+{% endif %}{% endif %}<script src="/assets/mode.js"></script>
+{% include "style/" ~ theme.options.style ~ ".html" %}<link rel="stylesheet" href="/assets/default.css">
 </head>
 <body>
 <a class="skip" href="#main">{{ t.skip }}</a>
@@ -47,8 +47,11 @@
 <footer class="site-foot">
 <div class="wrap foot-row">
 <p class="foot-name">{{ site.title }}</p>
+<div class="foot-tools">
+<div class="mode" role="group" aria-label="{{ t.mode_label }}" data-mode-control hidden><button type="button" data-mode-choice="auto" aria-pressed="true">{{ t.mode_auto }}</button><button type="button" data-mode-choice="light" aria-pressed="false">{{ t.mode_light }}</button><button type="button" data-mode-choice="dark" aria-pressed="false">{{ t.mode_dark }}</button></div>
 {% if page.feed %}<a class="foot-feed" href="{{ page.feed }}">{% include "icons/rss.html" %}{{ t.feed }}</a>
 {% endif %}</div>
+</div>
 </footer>
 </body>
 </html>

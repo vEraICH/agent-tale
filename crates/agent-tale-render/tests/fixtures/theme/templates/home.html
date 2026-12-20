@@ -6,4 +6,5 @@ connected={% for n in home.connected %}{{ n.slug }}:{{ n.links }};{% endfor %}
 {% set w = home.graph_part(99, 99) %}whole={% for n in w.linked %}{{ n.id }}@{{ n.x }},{{ n.y }};{% endfor %}|{% for n in w.tray %}{{ n.slug }},{% endfor %}
 topics={% for t in topics.row %}{{ t.name }}({{ t.count }});{% endfor %}
 menu={% for m in site.menu %}{{ m.label }}{% if m.current %}*{% endif %};{% endfor %}
+covers={% for t in home.tales %}{{ t.slug }}:{{ t.cover.src }}|{{ t.cover.alt }};{% endfor %}
 {% endblock %}
