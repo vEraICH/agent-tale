@@ -1,0 +1,1 @@
+Screenshots for the review of rust-09c. beside/: the design screen on the left, this branch on the right, one image for each news-* and diary-* screen. mine/: every page of news and diary, phone (390) and desktop (1280 saved at 0.75), light and dark. Not part of the engine. Delete this branch once the pull request is merged.
