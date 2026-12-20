@@ -206,9 +206,38 @@ The policy is the one Front desk sends today: a page may load only from its own 
 over `https`. So no theme can embed a video from another site or load an outside font. **This may be opened up in
 0.4.0**, when distributing themes is designed; it is strict on purpose until then (Vashira, 20 Dec).
 
+## The journal's vocabulary
+
+Found on 20 Dec 2026 by going through every page of Front desk as VRA Lab runs it, and asking the test at the top
+of this page. Vashira agreed the result (D42). rust-16 builds it.
+
+**New words**, each for something VRA Lab's theme held in its own templates, where another theme would have lost it:
+
+| Word | What the journal says with it | Where it was in Front desk |
+|---|---|---|
+| `spotlight` | One thing it points its readers to: a title, a few words, an address, a label for the link | The Sathana section on the home page, from `extra.sathana` |
+| `greeting` | How it greets a reader: a short line and a headline | The hero on the home page: "Crafted by human, handed by agent", "Hi! We craft software, humans and agents alike." |
+| `about` | What the journal is: a title and a paragraph | "About VRA Lab" on the authors page |
+| `elsewhere` | Its other places, named once: a label and an address for each | "GitHub" and "X" on the authors page, written again in the footer |
+
+**`calendar`** is the journal's too, beside `language` (D36): it is about how this journal's readers read a date,
+whatever the theme.
+
+**Already the journal's**, and unchanged: `title`, `description`, `menu`, `footer`, `licence`, `build`,
+`share_image`. One repair: Front desk's home page types its lead sentence into a template, and it is the same
+sentence as `description`. It reads the setting instead.
+
+**Front desk's own character**, which stays inside the theme: it calls the authors "the crew" and the map "the
+graph". Another theme says what it likes. A journal does not rename pages in its settings.
+
+**Front desk's options**, for look only, both switches: the robot that runs along the home page's footer, and the
+"Lab readout" in the footer.
+
+**A theme's own**, in any theme: its general words ("Read more", "Links to"), its explanations, its credit to
+Agent-Tale.
+
+Each new word's exact fields and limits are settled in rust-16's brief.
+
 ## Not decided yet
 
-1. **The vocabulary beyond `spotlight`.** rust-16 finds it, by going through everything Front desk shows and
-   asking the test at the top of this page. `spotlight`'s exact fields are settled there too.
-2. **`calendar`** (the era a date is shown in, D36): a journal's intent or a theme's option. Decided in rust-16.
-3. **Distributing themes**, and whether the fixed policy opens: 0.4.0.
+1. **Distributing themes**, and whether the fixed policy opens: 0.4.0.
