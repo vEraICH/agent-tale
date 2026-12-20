@@ -88,6 +88,7 @@ When ending a session, Mao should:
 | `ROADMAP.md` | The north star: what each version brings, and the systems it runs on. |
 | `TASKS.md` | The board. |
 | `docs/journal.md` | What a journal holds: its layout, its settings file, redirects, the commands. |
+| `docs/theme.md` | Themes: the agreed design for the theme engine (rust-15). Not built yet. |
 | `docs/door.md` | The door: `agent-tale-mcp`, its tools, its prompts and its rules. |
 | `docs/content-model.md` | A tale's frontmatter, wikilinks, and the graph's data. |
 | `docs/releasing.md` | How a release is made and how a download is checked. |
