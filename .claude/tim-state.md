@@ -17,14 +17,12 @@
 - Front desk draws from `site`; options `robot`, `readout`; the board is two PNGs in VRA Lab's `public/images/`.
 - `TASKS.md`: rust-16 is in review; rust-16b added (VRA Lab's repo at 0.2.0).
 
-## Open (asked in the pull request)
+## Open
 
-1. The spotlight picture on a phone: scaled to about 73%. Add a phone picture field?
-2. The Sathana mark and the header flask stay in Front desk (no word for a journal's mark).
-3. `#sathana` became `/#sathana`.
-4. Branch `review/rust-16-screenshots` holds a copy of the whole tree, by mistake; the delete was blocked. Vashira
-   deletes it. `review/rust-16-shots` is the right one.
-5. Front desk's README (frozen, outside the permission) still describes `extra.sathana`.
+- Merlin's review of #73 answered every question. His one change is in: `picture_narrow` and
+  `picture_narrow_dark`, with Front desk's phone board as on `develop`. Reported as a comment on #73.
+- The two stray branches (`review/rust-16-screenshots`, `review/rust-16-shots`): Vashira deletes them after the
+  merge. Do not try again.
 
 ## Next
 
@@ -32,6 +30,8 @@ rust-09, after Merlin's briefs. rust-16b at the 0.2.0 release.
 
 ## Good to know
 
+- Headless `--screenshot` loads lazy images eagerly. To see what a browser really downloads, use a real Chrome tab
+  and the server's log. Chrome fetches a hidden `<picture>` whose `<source>` matches, but not a hidden lazy `<img>`.
 - To screenshot: serve the built site with `python3 -m http.server`, then headless Chrome with
   `--blink-settings=preferredColorScheme=1` (day) or `0` (night) and `--force-prefers-reduced-motion`. For a phone,
   put the page in a 390 px iframe, since headless Chrome won't make a window that narrow.
