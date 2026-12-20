@@ -68,7 +68,7 @@ options:
 |---|---|
 | `name`, `version`, `description` | Who the theme is. `check` names it. `name` is one word of lowercase letters, digits and `-`; `version` is three numbers; `description` is optional, up to 300 characters |
 | `contract` | The version of this page's contract the theme was written for: `1`. An engine that does not know that version refuses the theme and says which one it knows |
-| `scripts` | Every script file the theme ships (`.js` or `.mjs`), by its path under `assets/`. A script under `assets/` or `generated/` that is not listed is an error, and so is a listed one that is not there. `check` says how many scripts the theme runs |
+| `scripts` | Every script file the theme ships (`.js` or `.mjs`, whatever its letters: `MENU.JS` is a script too), by its path under `assets/`. A script under `assets/` or `generated/` that is not listed is an error, and so is a listed one that is not there. `check` says how many scripts the theme runs |
 | `supports` | Which parts of the journal's vocabulary the theme shows (layer 2): `spotlight` and `dark` (true or false, false when left out) and `languages` (a list of language tags). Optional |
 | `options` | The theme's own choices (layer 3). Optional |
 
@@ -196,15 +196,37 @@ reach the network. The risk is in the reader's browser, so:
   `<head>`, with nothing before it but the doctype, comments and `<html>`. A page that brings its own
   `Content-Security-Policy` is refused, with the template's name.
 - **`check` inspects the built pages** (and `build` with it: they are the same checks). Each of these is an error,
-  with the page and the line: a `<script>` with code in it or an event attribute (`onclick`); a `<style>` block or
-  a `style` attribute; a script that is not one of the theme's listed files; a stylesheet, script, frame, object or
-  font loaded from another site; a `<base>` element or a `javascript:` address. The theme's own stylesheets are
-  read too, for an `@import` or a font from another site. A journal's own files in `public/` are its owner's, and
-  are not read.
+  with the page and the line:
+  - a `<script>` with code in it, or an event attribute (`onclick`);
+  - a `<style>` block, or a `style` attribute;
+  - a script that is not one of the theme's listed files (`.js` or `.mjs`, whatever its letters);
+  - anything loaded from another site: a stylesheet, script, frame, object, font, video or sound (`<video>`,
+    `<audio>`, `<source>`, `<track>`), a manifest (`<link rel="manifest">`), an SVG `<use>`, or a picture
+    (`<img>` with its `src` and `srcset`, `<picture>`'s `<source>`, SVG `<image>`, a video's `poster`,
+    `<link rel="icon">` and the like, `<input type="image">`);
+  - what the header cannot block, so only the check stops it: a `<meta http-equiv="refresh">` that sends the reader
+    to another site, `<link rel="dns-prefetch">` or `rel="preconnect"` to another site (it tells that site a reader
+    came), and a `ping` on an `<a>` or `<area>`;
+  - a `<base>` element, or a `javascript:` address.
 
-The policy is the one Front desk sends today: a page may load only from its own site, with pictures also allowed
-over `https`. So no theme can embed a video from another site or load an outside font. **This may be opened up in
-0.4.0**, when distributing themes is designed; it is strict on purpose until then (Vashira, 20 Dec).
+  A `data:` picture is the page's own, and passes. A link to another site (`<a href>`) is not a load, and passes.
+  The engine's own redirect pages send the reader where the journal's settings say, which may be another site
+  (D30). The theme's own stylesheets are read too: an `@import`, or any `url()`, that leads to another site.
+  **A picture from another site in a tale's own text** is reported against the tale, with the address, and what to
+  do: put the picture in the journal (in `public/`) and link to it there.
+- **A journal's own pages in `public/`** (`.html`, `.htm`) are its owner's: they are copied as they are, without the
+  header, and not read. `check` and `build` say how many go out so, and which, in one line. It is not a warning.
+
+The policy, the one line every page carries:
+
+```html
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'">
+```
+
+A page loads only from its own site, pictures included: nothing is loaded from another site, so neither a theme nor
+a tale can carry a tracking picture (Vashira, 20 Dec, rust-15a). So no theme can embed a video from another site or
+load an outside font. **This may be opened up in 0.4.0**, when distributing themes is designed; it is strict on
+purpose until then (Vashira, 20 Dec).
 
 ## The journal's vocabulary
 

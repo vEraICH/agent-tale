@@ -463,9 +463,10 @@ pub(crate) fn escape_html(text: &str) -> String {
     out
 }
 
-/// `.js` or `.mjs`: a script, for the list in `theme.yaml`.
+/// `.js` or `.mjs`, whatever its letters (`EVIL.JS`): a script, for the list in `theme.yaml`.
 fn is_script(name: &str) -> bool {
-    name.ends_with(".js") || name.ends_with(".mjs")
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".js") || lower.ends_with(".mjs")
 }
 
 /// The theme's description, from `theme.yaml` at the top of its folder, and what it warns of.

@@ -12,7 +12,7 @@ use agent_tale_core::{
 };
 use agent_tale_render::{Journal, Link, LinkGroup, Site, Theme, build_pages};
 
-const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
+const CSP: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
 
 /// The frozen fixtures the tests read, from the repo root (see `fixtures/README.md`).
 const VRA_LAB_TALES: &str = "fixtures/journals/vra-lab/content/posts";
@@ -1566,14 +1566,24 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>) -> (usize, u64) {
     (files.len(), hash)
 }
 
-/// Since rust-15 the engine writes the header, just after `<meta charset>`; Front desk wrote it
-/// itself, after its viewport line. Put back where it was, every page and every other file is
-/// what `develop` built before rust-15, byte for byte: the fingerprints were taken from that
-/// build, for both fixture corpora, with this file's `site(None)`.
+/// The header line before rust-15a: pictures were also allowed over `https`.
+const CSP_BEFORE_15A: &str = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'\">";
+
+/// Two changes to the header, and nothing else, since the build these fingerprints were taken
+/// from (`develop` before rust-15, both fixture corpora, this file's `site(None)`):
+///
+/// - rust-15: the engine writes it, just after `<meta charset>`; Front desk wrote it itself,
+///   after its viewport line;
+/// - rust-15a: its policy allows pictures from the journal's own site only.
+///
+/// Each page here has the new line in the new place exactly once. With the line as it was, put
+/// back where it was, every file is the old build's byte for byte. So against rust-15's build,
+/// the one difference is the header line.
 #[test]
-fn the_fixture_corpora_build_as_before_apart_from_where_the_header_sits() {
+fn the_fixture_corpora_build_as_before_apart_from_the_header() {
     let viewport = "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
     let header = format!("{CSP}\n");
+    let before_15a = format!("{CSP_BEFORE_15A}\n");
     for (dir, before) in [
         (VRA_LAB_TALES, (68, 0x0e8e_4905_8996_2031)),
         (EXAMPLES_BLOG_TALES, (158, 0xdff1_2a93_ca9f_4698)),
@@ -1586,7 +1596,8 @@ fn the_fixture_corpora_build_as_before_apart_from_where_the_header_sits() {
             let page = String::from_utf8_lossy(bytes).into_owned();
             let engine = format!("<meta charset=\"utf-8\">\n{header}{viewport}");
             assert_eq!(page.matches(&engine).count(), 1, "{path}");
-            let old = format!("<meta charset=\"utf-8\">\n{viewport}{header}");
+            assert_eq!(page.matches("Content-Security-Policy").count(), 1, "{path}");
+            let old = format!("<meta charset=\"utf-8\">\n{viewport}{before_15a}");
             *bytes = page.replacen(&engine, &old, 1).into_bytes();
         }
         assert_eq!(fingerprint(&files), before, "{dir}");
@@ -1606,6 +1617,7 @@ fn front_desk_describes_itself_and_passes_every_check() {
     let rules = agent_tale_render::inspect::Rules {
         scripts: &scripts,
         site_url: "https://www.vra-lab.tech",
+        redirect: false,
     };
     for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
         let files = build(&corpus(dir), &site(None));

@@ -68,6 +68,9 @@ pub struct Summary {
     pub out: PathBuf,
     /// The theme it was built with.
     pub theme: ThemeUsed,
+    /// The journal's own pages in `public/` (`.html` and `.htm`), by their path in the site:
+    /// copied as they are, so they go out without the security header.
+    pub own_pages: Vec<String>,
 }
 
 /// Which theme a build used, for the line `check` writes about it.
@@ -150,6 +153,12 @@ struct Prepared {
     theme: ThemeUsed,
 }
 
+/// Whether a file of the site is a page, by its name: `.html` or `.htm`, whatever its letters.
+fn is_page_name(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".html") || lower.ends_with(".htm")
+}
+
 impl Prepared {
     fn summary(&self) -> Summary {
         let mut paths: Vec<&str> = self.files.iter().map(|f| f.path.as_str()).collect();
@@ -170,6 +179,12 @@ impl Prepared {
             files: paths.len() + 1,
             out: self.out.clone(),
             theme: self.theme.clone(),
+            own_pages: self
+                .public
+                .iter()
+                .map(|(p, _)| p.clone())
+                .filter(|p| is_page_name(p))
+                .collect(),
         }
     }
 }
@@ -331,7 +346,8 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     let redirects = redirect_pages(settings, &site, &files, &public, &mut report);
 
     // What the header would block in a reader's browser, said to the owner first.
-    inspect_built(&files, &redirects, &theme, &site, &mut report);
+    let shown_text = tale_texts(&tales, &graph, settings, options);
+    inspect_built(&files, &redirects, &shown_text, &theme, &site, &mut report);
 
     if options.strict {
         let warnings = std::mem::take(&mut report.warnings);
@@ -360,6 +376,42 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
     })
 }
 
+/// A tale whose text is built, with that text as HTML: its file as the journal names it
+/// (`tales/a.md`), and its page's path in the site.
+struct TaleText {
+    file: String,
+    page: String,
+    html: String,
+}
+
+/// Every tale whose text a page shows: published (or a draft, when drafts are shown), the one
+/// file the graph took for its slug, and not withdrawn.
+fn tale_texts(
+    tales: &[agent_tale_core::Tale],
+    graph: &agent_tale_core::Graph,
+    settings: &Settings,
+    options: &Options,
+) -> Vec<TaleText> {
+    tales
+        .iter()
+        .filter_map(|tale| {
+            let fm = tale.frontmatter.as_ref().ok()?;
+            let shown = (!fm.draft || options.drafts) && fm.withdrawn().is_none();
+            graph
+                .node(&tale.slug)
+                .filter(|n| shown && n.file_path == tale.file)?;
+            let body = tale.body.as_ref()?;
+            // Wikilinks do not change a picture's address, so none is resolved.
+            let html = crate::render(body, &|_| None, &crate::Options::default()).html;
+            Some(TaleText {
+                file: format!("{}/{}", settings.folders.tales, tale.file),
+                page: format!("tales/{}/index.html", tale.slug),
+                html,
+            })
+        })
+        .collect()
+}
+
 /// A finding of the checks: in a page or a stylesheet, at a line, and what it is.
 type Found = (&'static str, usize, String);
 
@@ -369,6 +421,7 @@ type Found = (&'static str, usize, String);
 fn inspect_built(
     files: &[OutputFile],
     redirects: &[OutputFile],
+    tales: &[TaleText],
     theme: &Theme,
     site: &Site,
     report: &mut Report,
@@ -377,6 +430,34 @@ fn inspect_built(
     let rules = Rules {
         scripts: &scripts,
         site_url: &site.url,
+        redirect: false,
+    };
+    // A picture from another site in a tale's own text is the tale's to fix: said once, naming
+    // the tale, and not again for its page.
+    let mut from_tales: Vec<(&str, String)> = Vec::new();
+    for tale in tales {
+        for f in inspect::page(&tale.html, &tale.page, &rules) {
+            let Some(address) = f.picture else {
+                continue;
+            };
+            if from_tales
+                .iter()
+                .any(|(p, a)| *p == tale.page && *a == address)
+            {
+                continue;
+            }
+            report.errors.push(Problem::at(
+                tale.file.clone(),
+                format!(
+                    "shows a picture from another site, {address}; a page loads pictures only from the journal's own site, so put the picture in the journal (in public/) and link to it there"
+                ),
+            ));
+            from_tales.push((&tale.page, address));
+        }
+    }
+    let redirect_rules = Rules {
+        redirect: true,
+        ..rules
     };
     let stylesheets = theme.stylesheet_paths();
     // Each finding, with every page it is found in at the same line.
@@ -389,11 +470,20 @@ fn inspect_built(
             continue;
         }
         let text = String::from_utf8_lossy(&file.bytes);
+        let is_redirect = redirects.iter().any(|r| std::ptr::eq(r, file));
         let found = if is_page {
-            inspect::page(&text, &file.path, &rules)
+            let rules = if is_redirect { &redirect_rules } else { &rules };
+            inspect::page(&text, &file.path, rules)
         } else {
             inspect::stylesheet(&text, &file.path, &rules)
         };
+        let found = found.into_iter().filter(|f| {
+            !f.picture.as_ref().is_some_and(|address| {
+                from_tales
+                    .iter()
+                    .any(|(p, a)| *p == file.path && a == address)
+            })
+        });
         let what = if is_page { "page" } else { "stylesheet" };
         for f in found {
             let key = (what, f.line, f.message);

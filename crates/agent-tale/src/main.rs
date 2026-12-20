@@ -211,6 +211,9 @@ fn done(command: Command, s: &Summary, started: Instant) {
     };
     let tales = plural(s.tales, "tale", "tales");
     let pages = pages_and_redirects(s);
+    if let Some(line) = own_pages_line(s) {
+        eprintln!("{line}");
+    }
     if command == Command::Check {
         eprintln!("{}", theme_line(s));
     }
@@ -224,6 +227,21 @@ fn done(command: Command, s: &Summary, started: Instant) {
             s.out.display(),
             started.elapsed().as_secs_f64()
         ),
+    }
+}
+
+/// "2 of the journal's own pages in public/ go out without the security header: a.html,
+/// b/c.html." None when there are none. Not a warning: the files are the owner's own.
+fn own_pages_line(s: &Summary) -> Option<String> {
+    let (n, pages) = (s.own_pages.len(), s.own_pages.join(", "));
+    match n {
+        0 => None,
+        1 => Some(format!(
+            "1 of the journal's own pages in public/ goes out as it is, without the security header: {pages}."
+        )),
+        _ => Some(format!(
+            "{n} of the journal's own pages in public/ go out as they are, without the security header: {pages}."
+        )),
     }
 }
 

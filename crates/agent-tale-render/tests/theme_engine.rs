@@ -61,7 +61,7 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-const POLICY: &str = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
+const POLICY: &str = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
 
 fn header() -> String {
     format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{POLICY}\">")
@@ -531,13 +531,6 @@ fn a_stylesheet_script_frame_object_or_font_from_another_site_is_caught() {
             "8: loads an object from another site: https://cdn.example/x.swf",
         ]
     );
-    // A picture from another site is allowed, as the policy allows it, and so is a link.
-    let j = journal("pictures", "");
-    j.base(
-        "",
-        "<img src=\"https://pictures.example/a.png\" alt=\"\"><a href=\"https://elsewhere.example/\">x</a>",
-    );
-    site(&j);
 }
 
 #[test]
@@ -580,6 +573,223 @@ fn check_says_which_theme_was_used_and_how_many_scripts_it_runs() {
     let summary = journal::check(&j.0, &Options::default()).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(summary.theme.name, "test-theme");
     assert_eq!(summary.theme.scripts, 0);
+}
+
+// ─── rust-15a: what the review of rust-15 found ───
+
+#[test]
+fn a_script_with_a_capital_letter_extension_must_be_listed() {
+    for name in ["EVIL.JS", "Mod.Mjs"] {
+        let j = journal(&format!("capital-{}", name.len()), "");
+        j.write(&format!("theme/assets/{name}"), "x\n");
+        assert_eq!(
+            errors(&j),
+            [format!(
+                "the theme could not be loaded: {}/theme/assets/{name}: is a script, and theme.yaml does not list it; every script a theme ships is listed in its scripts",
+                j.0.display()
+            )]
+        );
+        // Listed, it loads, and a page may run it.
+        let file = j.read("theme/theme.yaml");
+        j.write("theme/theme.yaml", &format!("{file}scripts: [{name}]\n"));
+        j.base(
+            &format!("<script src=\"/assets/{name}\" defer></script>"),
+            "",
+        );
+        assert_eq!(site(&j).summary.theme.scripts, 1);
+    }
+}
+
+#[test]
+fn a_video_or_sound_from_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "media",
+            "",
+            "<video src=\"https://cdn.example/v.mp4\"><track src=\"https://cdn.example/v.vtt\"></video><audio><source src=\"//cdn.example/a.ogg\"></audio>",
+        ),
+        [
+            "8: loads a video or sound from another site: https://cdn.example/v.mp4",
+            "8: loads a video or sound from another site: https://cdn.example/v.vtt",
+            "8: loads a video or sound from another site: //cdn.example/a.ogg",
+        ]
+    );
+}
+
+#[test]
+fn a_manifest_from_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "manifest",
+            "<link rel=\"manifest\" href=\"https://cdn.example/app.webmanifest\">",
+            ""
+        ),
+        ["3: loads a manifest from another site: https://cdn.example/app.webmanifest"]
+    );
+}
+
+#[test]
+fn a_ping_to_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "ping",
+            "",
+            "<a href=\"/tales/\" ping=\"/count https://count.example/hit\">x</a><map name=\"m\"><area href=\"/\" ping=\"//count.example/\"></map>",
+        ),
+        [
+            "8: <a> pings another site when it is followed, https://count.example/hit: the header cannot stop it",
+            "8: <area> pings another site when it is followed, //count.example/: the header cannot stop it",
+        ]
+    );
+}
+
+#[test]
+fn an_svg_use_from_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "use",
+            "",
+            "<svg><use href=\"https://icons.example/set.svg#a\"/><use xlink:href=\"#own\"/></svg>",
+        ),
+        ["8: uses a drawing from another site: https://icons.example/set.svg#a"]
+    );
+}
+
+#[test]
+fn a_refresh_that_sends_the_reader_to_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "refresh",
+            "<meta http-equiv=\"Refresh\" content=\"0; URL='https://elsewhere.example/'\">",
+            ""
+        ),
+        [
+            "3: a refresh sends the reader to another site, https://elsewhere.example/: the header cannot stop it"
+        ]
+    );
+    // One inside the journal passes.
+    let j = journal("refresh-inside", "");
+    j.base(
+        "<meta http-equiv=\"refresh\" content=\"600; url=/tales/\">",
+        "",
+    );
+    site(&j);
+}
+
+#[test]
+fn dns_prefetch_or_preconnect_to_another_site_is_caught() {
+    assert_eq!(
+        caught(
+            "prefetch",
+            "<link rel=\"dns-prefetch\" href=\"//fonts.example\"><link rel=\"preconnect\" href=\"https://fonts.example\" crossorigin>",
+            ""
+        ),
+        [
+            "3: <link rel=\"dns-prefetch\"> reaches out to another site, //fonts.example: the header cannot stop it, and it tells that site a reader came",
+            "3: <link rel=\"preconnect\"> reaches out to another site, https://fonts.example: the header cannot stop it, and it tells that site a reader came",
+        ]
+    );
+}
+
+#[test]
+fn the_engine_s_own_redirect_pages_still_pass() {
+    // Inside the journal, and to a full address: the settings say where (D30).
+    let j = journal(
+        "redirects-pass",
+        "redirects:\n  - {from: /posts/welcome, to: /tales/welcome/}\n  - {from: /away, to: \"https://elsewhere.example/a\"}\n",
+    );
+    let s = site(&j);
+    assert!(text(&s, "away/index.html").contains("url=https://elsewhere.example/a"));
+}
+
+#[test]
+fn a_picture_from_another_site_in_a_template_is_caught() {
+    assert_eq!(
+        caught(
+            "picture-template",
+            "<link rel=\"icon\" href=\"https://cdn.example/favicon.ico\">",
+            "<img src=\"https://pixel.example/p.gif\" alt=\"\"><svg><image href=\"https://cdn.example/a.png\"/></svg><video poster=\"https://cdn.example/p.jpg\"></video><input type=\"image\" src=\"https://cdn.example/go.png\" alt=\"go\">",
+        ),
+        [
+            "3: shows a picture from another site, https://cdn.example/favicon.ico; a page loads pictures only from the journal's own site",
+            "8: shows a picture from another site, https://pixel.example/p.gif; a page loads pictures only from the journal's own site",
+            "8: shows a picture from another site, https://cdn.example/a.png; a page loads pictures only from the journal's own site",
+            "8: shows a picture from another site, https://cdn.example/p.jpg; a page loads pictures only from the journal's own site",
+            "8: shows a picture from another site, https://cdn.example/go.png; a page loads pictures only from the journal's own site",
+        ]
+    );
+}
+
+#[test]
+fn a_picture_from_another_site_in_a_srcset_is_caught() {
+    assert_eq!(
+        caught(
+            "srcset",
+            "",
+            "<picture><source srcset=\"/images/a.webp 1x, https://cdn.example/a@2x.webp 2x\"><img src=\"/images/a.png\" srcset=\"//cdn.example/b.png 2x\" alt=\"\"></picture>",
+        ),
+        [
+            "8: shows a picture from another site, https://cdn.example/a@2x.webp; a page loads pictures only from the journal's own site",
+            "8: shows a picture from another site, //cdn.example/b.png; a page loads pictures only from the journal's own site",
+        ]
+    );
+}
+
+#[test]
+fn a_picture_from_another_site_in_a_tale_names_the_tale_and_what_to_do() {
+    let j = journal("picture-tale", "");
+    j.write(
+        "tales/next.md",
+        "---\ntitle: Next\ndate: 2026-04-02\nseries: Pair\nseriesOrder: 2\n---\nSee [[welcome]].\n\n![A chart](https://charts.example/c.png)\n\n![Ours](/images/ours.png)\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "tales/next.md: shows a picture from another site, https://charts.example/c.png; a page loads pictures only from the journal's own site, so put the picture in the journal (in public/) and link to it there"
+        ]
+    );
+}
+
+#[test]
+fn a_url_in_a_theme_s_stylesheet_that_leads_to_another_site_is_caught() {
+    let j = journal("css-url", "");
+    j.write(
+        "theme/assets/site.css",
+        "/* url(https://old.example/x.png) */\nbody { background: url(/images/bg.png); }\n.hero {\n  background-image: url(\"https://pixel.example/p.png\");\n}\n.dot { background: url(data:image/png;base64,iVBOR=); }\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "the built stylesheet assets/site.css, line 4: loads a picture or file from another site: https://pixel.example/p.png"
+        ]
+    );
+}
+
+#[test]
+fn a_picture_from_the_journal_itself_or_data_and_a_link_away_pass() {
+    let j = journal("pictures-pass", "");
+    j.write(
+        "tales/welcome.md",
+        "---\ntitle: Welcome\ndate: 2026-04-01\nauthor: ann\nseries: Pair\nseriesOrder: 1\n---\nFirst words, and [a site of someone else's](https://elsewhere.example/).\n\n![Ours](/images/a.png)\n",
+    );
+    j.base(
+        "<link rel=\"icon\" href=\"/assets/favicon.svg\">",
+        "<img src=\"https://journal.example/images/b.png\" srcset=\"/images/b@2x.png 2x\" alt=\"\"><img src=\"data:image/gif;base64,R0lGODlhAQABAAAAACw=\" alt=\"\"><a href=\"https://elsewhere.example/\">away</a>",
+    );
+    site(&j);
+}
+
+#[test]
+fn a_journal_s_own_pages_in_public_are_named_and_left_as_they_are() {
+    let j = journal("own-pages", "");
+    let page = "<!doctype html><p onclick=\"x\">mine</p>\n";
+    j.write("public/google1234.html", page);
+    j.write("public/old/About.HTM", page);
+    j.write("public/notes.txt", "not a page\n");
+    let s = site(&j);
+    assert_eq!(s.summary.own_pages, ["google1234.html", "old/About.HTM"]);
+    assert!(warnings(&s).is_empty(), "{:?}", warnings(&s));
+    assert_eq!(text(&s, "google1234.html"), page);
 }
 
 // ─── 8. The same journal, the same bytes ───
