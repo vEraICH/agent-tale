@@ -122,7 +122,7 @@ Each rule is a default a person gets without doing anything.
 1. **Nothing listens unless you ask.** `build` runs and exits. `dev` answers only to the writer's own machine. The local door is `agent-tale-mcp`, started by the writer's assistant over a pipe: it opens no port. The one way in that faces the internet, the remote door, is a later mode of `agent-tale-mcp` that is off unless it is asked for.
 2. **It stays in its folder.** The program reads and writes only inside the journal's folder. The door writes only tales, and refuses any name or link that points outside.
 3. **A tale is text, never code.** Nothing in a tale or a template can run a command, read another file or call the network. Raw HTML and script inside a tale are shown as text unless the journal's owner turns them on. There are no MDX components.
-4. **It never phones home.** No usage reporting, no check for updates, no fonts or scripts from other sites. A build works with the network unplugged.
+4. **It never phones home.** No usage reporting, no check for updates, and nothing a page loads from another site: no fonts, scripts or pictures (rust-15a). A build works with the network unplugged.
 5. **Secrets stay out of tales.** `check` and the door warn before a tale is published if it seems to hold a key, a token or a password.
 6. **The remote door trusts no one.** Sign-in is required and cannot be switched off. Its access is limited to one repo and to tales. There are limits on size and rate. Every write is a commit with its author, so history is the record and the undo.
 7. **What readers send is only text.** Answers from people or agents are stored and shown as plain text. The door never acts on what a tale or an answer says.
