@@ -1313,7 +1313,8 @@ fn a_draft_shown_by_dev_is_tagged_and_a_build_has_none() {
 
 // ─── Redirects (rust-06a) ───
 
-/// A redirect's page is the engine's, and carries the security header Front desk's pages carry.
+/// A redirect's page is the engine's, and carries the security header Front desk's pages carry:
+/// the engine's own, since rust-15. Front desk's `base.html` no longer writes one.
 #[test]
 fn a_redirect_s_page_carries_front_desk_s_security_header() {
     let base = std::fs::read_to_string(
@@ -1321,13 +1322,14 @@ fn a_redirect_s_page_carries_front_desk_s_security_header() {
             .join("../../fixtures/themes/front-desk/templates/base.html"),
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    let start = "http-equiv=\"Content-Security-Policy\" content=\"";
-    let at = base.find(start).unwrap_or_else(|| panic!("no policy")) + start.len();
-    let policy = &base[at..at + base[at..].find('"').unwrap_or_default()];
-    assert_eq!(policy, agent_tale_render::SECURITY_POLICY);
-    // The page's whole line is the one Front desk's pages carry.
+    assert!(!base.contains("Content-Security-Policy"), "{base}");
+    assert!(CSP.contains(agent_tale_render::SECURITY_POLICY));
     let page = agent_tale_render::redirect_page("/tales/x/", &site(None));
+    assert_eq!(page.matches("Content-Security-Policy").count(), 1, "{page}");
     assert!(page.contains(CSP), "{page}");
+    let files = build(&corpus(VRA_LAB_TALES), &site(None));
+    let home = String::from_utf8_lossy(&files["index.html"]).into_owned();
+    assert!(home.contains(CSP), "{home}");
 }
 
 // ─── Revisions and withdrawal (rust-05c) ───
@@ -1544,5 +1546,92 @@ fn the_revision_markup_keeps_the_security_rules_and_has_no_fixed_width() {
         {
             assert!(!rule.contains("width:"), "{rule}");
         }
+    }
+}
+
+// ─── The theme engine (rust-15) ───
+
+/// FNV-1a, 64 bits, over each file's path and bytes in order: a fingerprint of a whole build
+/// with no dependency.
+fn fingerprint(files: &BTreeMap<String, Vec<u8>>) -> (usize, u64) {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for (path, bytes) in files {
+        for chunk in [path.as_bytes(), b"\0", bytes, b"\0"] {
+            for b in chunk {
+                hash ^= u64::from(*b);
+                hash = hash.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+    }
+    (files.len(), hash)
+}
+
+/// Since rust-15 the engine writes the header, just after `<meta charset>`; Front desk wrote it
+/// itself, after its viewport line. Put back where it was, every page and every other file is
+/// what `develop` built before rust-15, byte for byte: the fingerprints were taken from that
+/// build, for both fixture corpora, with this file's `site(None)`.
+#[test]
+fn the_fixture_corpora_build_as_before_apart_from_where_the_header_sits() {
+    let viewport = "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
+    let header = format!("{CSP}\n");
+    for (dir, before) in [
+        (VRA_LAB_TALES, (68, 0x0e8e_4905_8996_2031)),
+        (EXAMPLES_BLOG_TALES, (158, 0xdff1_2a93_ca9f_4698)),
+    ] {
+        let mut files = build(&corpus(dir), &site(None));
+        for (path, bytes) in &mut files {
+            if !path.ends_with(".html") {
+                continue;
+            }
+            let page = String::from_utf8_lossy(bytes).into_owned();
+            let engine = format!("<meta charset=\"utf-8\">\n{header}{viewport}");
+            assert_eq!(page.matches(&engine).count(), 1, "{path}");
+            let old = format!("<meta charset=\"utf-8\">\n{viewport}{header}");
+            *bytes = page.replacen(&engine, &old, 1).into_bytes();
+        }
+        assert_eq!(fingerprint(&files), before, "{dir}");
+    }
+}
+
+#[test]
+fn front_desk_describes_itself_and_passes_every_check() {
+    let theme = front_desk();
+    let d = theme.description();
+    assert_eq!(d.name, "front-desk");
+    assert_eq!(d.contract, 1);
+    assert_eq!(d.scripts, ["graph.js", "index.js", "menu.js", "theme.js"]);
+    assert!(d.options.is_empty() && theme.options().is_empty());
+    assert!(theme.warnings().is_empty(), "{:?}", theme.warnings());
+    let scripts = theme.script_addresses();
+    let rules = agent_tale_render::inspect::Rules {
+        scripts: &scripts,
+        site_url: "https://www.vra-lab.tech",
+    };
+    for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
+        let files = build(&corpus(dir), &site(None));
+        for (path, bytes) in &files {
+            let text = String::from_utf8_lossy(bytes);
+            let found = if path.ends_with(".html") {
+                agent_tale_render::inspect::page(&text, path, &rules)
+            } else if theme.stylesheet_paths().contains(path) {
+                agent_tale_render::inspect::stylesheet(&text, path, &rules)
+            } else {
+                continue;
+            };
+            assert!(found.is_empty(), "{dir} {path}: {found:?}");
+        }
+    }
+}
+
+/// Two builds of the same journal are the same bytes.
+#[test]
+fn two_builds_of_the_fixtures_are_identical() {
+    for dir in [VRA_LAB_TALES, EXAMPLES_BLOG_TALES] {
+        let tales = corpus(dir);
+        assert_eq!(
+            build(&tales, &site(None)),
+            build(&tales, &site(None)),
+            "{dir}"
+        );
     }
 }

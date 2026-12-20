@@ -202,9 +202,10 @@ fn the_summary_counts_redirects_apart_from_pages() {
     assert!(r.stderr.contains(&wanted), "{wanted}\n{}", r.stderr);
     assert!(j.has("_site/posts/a/index.html"));
     let checked = run(&["check", s(&j.0)]);
+    // One line on the theme, just before the summary.
     assert!(
         checked.stderr.contains(&format!(
-            "Checked 2 tales, {pages} pages and 2 redirects: no warnings."
+            "Theme: test-theme 0.1.0, which runs no script files.\nChecked 2 tales, {pages} pages and 2 redirects: no warnings."
         )),
         "{}",
         checked.stderr

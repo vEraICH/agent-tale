@@ -88,7 +88,16 @@ impl TempDir {
         fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
         Self(dir)
     }
+
+    /// A folder for a theme: with the least `theme.yaml` a theme can have.
+    fn theme(name: &str) -> Self {
+        let dir = Self::new(name);
+        fs::write(dir.0.join("theme.yaml"), MINIMAL_THEME_FILE).unwrap_or_else(|e| panic!("{e}"));
+        dir
+    }
 }
+
+const MINIMAL_THEME_FILE: &str = "name: t\nversion: 1.0.0\ncontract: 1\n";
 
 impl Drop for TempDir {
     fn drop(&mut self) {
@@ -150,7 +159,7 @@ fn with_no_theme_building_is_an_error_with_a_plain_message() {
 
 #[test]
 fn a_folder_with_no_templates_is_no_theme() {
-    let dir = TempDir::new("empty-theme");
+    let dir = TempDir::theme("empty-theme");
     let e = Theme::load(&dir.0)
         .err()
         .map(|e| e.to_string())
@@ -166,7 +175,7 @@ fn a_template_or_asset_that_leads_outside_the_theme_is_skipped_and_listed() {
     fs::write(outside.0.join("secret.html"), "secret").unwrap_or_else(|e| panic!("{e}"));
 
     for folder in ["templates", "assets"] {
-        let dir = TempDir::new(&format!("linked-{folder}"));
+        let dir = TempDir::theme(&format!("linked-{folder}"));
         fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
         fs::write(dir.0.join("templates/tale.html"), "x").unwrap_or_else(|e| panic!("{e}"));
         fs::create_dir_all(dir.0.join(folder)).unwrap_or_else(|e| panic!("{e}"));
@@ -182,7 +191,7 @@ fn a_template_or_asset_that_leads_outside_the_theme_is_skipped_and_listed() {
     }
 
     // A linked folder that leads out is skipped too.
-    let dir = TempDir::new("linked-dir");
+    let dir = TempDir::theme("linked-dir");
     fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
     symlink(&outside.0, dir.0.join("templates/parts")).unwrap_or_else(|e| panic!("{e}"));
     let theme = Theme::load(&dir.0).unwrap_or_else(|e| panic!("{e}"));
@@ -194,7 +203,7 @@ fn a_template_or_asset_that_leads_outside_the_theme_is_skipped_and_listed() {
 #[test]
 fn a_link_that_stays_inside_the_theme_is_fine() {
     use std::os::unix::fs::symlink;
-    let dir = TempDir::new("inner-link");
+    let dir = TempDir::theme("inner-link");
     fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
     fs::write(dir.0.join("templates/tale.html"), "x").unwrap_or_else(|e| panic!("{e}"));
     symlink(
@@ -208,7 +217,7 @@ fn a_link_that_stays_inside_the_theme_is_fine() {
 
 #[test]
 fn a_template_cannot_include_a_file_by_path() {
-    let dir = TempDir::new("include-path");
+    let dir = TempDir::theme("include-path");
     fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
     fs::write(
         dir.0.join("templates/tale.html"),
@@ -378,7 +387,7 @@ fn the_date_filter_has_a_few_fixed_patterns_in_utc() {
 
 #[test]
 fn an_unknown_date_pattern_is_an_error_naming_the_patterns() {
-    let dir = TempDir::new("bad-pattern");
+    let dir = TempDir::theme("bad-pattern");
     fs::create_dir_all(dir.0.join("templates")).unwrap_or_else(|e| panic!("{e}"));
     fs::write(
         dir.0.join("templates/tale.html"),
@@ -1024,7 +1033,7 @@ fn a_generated_file_cannot_be_written_outside_assets() {
 
 #[test]
 fn a_theme_cannot_have_an_asset_and_a_generated_file_of_one_name() {
-    let dir = TempDir::new("generated-twice");
+    let dir = TempDir::theme("generated-twice");
     for (path, text) in [
         ("templates/graph.html", "x"),
         ("generated/graph.css", "x"),

@@ -12,6 +12,7 @@ use saphyr::{LoadableYamlNode, YamlOwned};
 
 use crate::frontmatter::{Issue, PathSegment};
 use crate::js::utf16_len;
+use crate::theme_file::OptionValue;
 
 /// The settings file's name.
 pub const SETTINGS_FILE: &str = "agent-tale.yaml";
@@ -34,8 +35,11 @@ pub struct Settings {
     pub footer: Vec<SettingsGroup>,
     pub licence: Option<String>,
     pub folders: Folders,
-    /// A theme's own values, by name.
+    /// Loose values for a theme, by name. Going away (rust-16): reading it is a warning.
     pub extra: BTreeMap<String, String>,
+    /// The journal's choices for its theme's options (`theme:`), by name, as written: a word or
+    /// on/off. Checked against the theme when it is loaded ([`crate::ThemeDescription::choose`]).
+    pub theme: BTreeMap<String, OptionValue>,
     /// Old addresses, each with where it went: the build writes a small page at each.
     pub redirects: Vec<Redirect>,
 }
@@ -126,7 +130,7 @@ pub struct SettingsRead {
     pub warnings: Vec<Issue>,
 }
 
-const KEYS: [&str; 13] = [
+const KEYS: [&str; 14] = [
     "title",
     "address",
     "description",
@@ -140,8 +144,12 @@ const KEYS: [&str; 13] = [
     "folders",
     "extra",
     "redirects",
+    "theme",
 ];
 const FOLDER_KEYS: [&str; 6] = ["tales", "authors", "series", "public", "theme", "out"];
+
+/// The warning `extra` gives while it still works (D40: it goes, in rust-16).
+const EXTRA_GOES: &str = "goes away in a coming version: its values will move to the settings that replace it (a theme's look to theme:, what the journal says to settings of its own). It still works for now";
 
 /// Read and check `agent-tale.yaml`'s text.
 pub fn parse_settings(raw: &str) -> SettingsRead {
@@ -223,7 +231,11 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
     let footer = get("footer").map_or_else(Vec::new, |v| r.groups(v));
     let licence = get("licence").map(|v| r.text(&["licence"], v, 300));
     let folders = get("folders").map_or_else(Folders::default, |v| r.folders(v));
-    let extra = get("extra").map_or_else(BTreeMap::new, |v| r.extra(v));
+    let extra = get("extra").map_or_else(BTreeMap::new, |v| {
+        r.warn(&["extra"], EXTRA_GOES);
+        r.extra(v)
+    });
+    let theme = get("theme").map_or_else(BTreeMap::new, |v| r.theme(v));
     let redirects = get("redirects").map_or_else(Vec::new, |v| r.redirects(v, address.as_deref()));
 
     let settings = Settings {
@@ -239,6 +251,7 @@ pub fn parse_settings(raw: &str) -> SettingsRead {
         licence,
         folders,
         extra,
+        theme,
         redirects,
     };
     r.finish(Some(settings))
@@ -691,6 +704,43 @@ impl Reader {
         redirects
     }
 
+    /// `theme:`: each option's name, with a word or true/false. Whether the theme has the
+    /// option, and allows the value, is checked when the theme is loaded.
+    fn theme(&mut self, value: &YamlOwned) -> BTreeMap<String, OptionValue> {
+        let mut chosen = BTreeMap::new();
+        if matches!(value, YamlOwned::Value(saphyr::ScalarOwned::Null)) {
+            return chosen;
+        }
+        let Some(map) = value.as_mapping() else {
+            self.error(
+                &["theme"],
+                "must be a list of the theme's options and their values, such as style: news",
+            );
+            return chosen;
+        };
+        for (k, v) in map {
+            let Some(name) = k.as_str() else {
+                self.error(&["theme"], "has an option whose name is not text");
+                continue;
+            };
+            let value = match v {
+                YamlOwned::Value(saphyr::ScalarOwned::Boolean(on)) => OptionValue::Switch(*on),
+                v => match v.as_str() {
+                    Some(word) => OptionValue::Word(word.to_owned()),
+                    None => {
+                        self.error(
+                            &["theme", name],
+                            "must be a word (for a choice) or true or false (for a switch)",
+                        );
+                        continue;
+                    }
+                },
+            };
+            chosen.insert(name.to_owned(), value);
+        }
+        chosen
+    }
+
     fn extra(&mut self, value: &YamlOwned) -> BTreeMap<String, String> {
         let mut extra = BTreeMap::new();
         let Some(map) = value.as_mapping() else {
@@ -724,9 +774,13 @@ mod tests {
     #[test]
     fn a_full_settings_file_reads() {
         let r = read(
-            "title: My Journal\naddress: https://journal.example/\ndescription: Notes.\nlanguage: th\nbuild: \"20261217.1\"\nshare_image: /share.png\nshare_image_alt: A picture.\nmenu:\n  - {label: Tales, to: /tales/}\nfooter:\n  - title: Read\n    links:\n      - {label: GitHub, to: \"https://github.com/x\"}\nlicence: CC BY 4.0\nfolders:\n  tales: content/posts\n  out: build/\nextra:\n  shop: \"#shop\"\n",
+            "title: My Journal\naddress: https://journal.example/\ndescription: Notes.\nlanguage: th\nbuild: \"20261217.1\"\nshare_image: /share.png\nshare_image_alt: A picture.\nmenu:\n  - {label: Tales, to: /tales/}\nfooter:\n  - title: Read\n    links:\n      - {label: GitHub, to: \"https://github.com/x\"}\nlicence: CC BY 4.0\nfolders:\n  tales: content/posts\n  out: build/\nextra:\n  shop: \"#shop\"\ntheme:\n  style: news\n  robot: false\n",
         );
-        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
+        assert!(r.errors.is_empty(), "{r:?}");
+        assert_eq!(
+            r.warnings.iter().map(Issue::describe).collect::<Vec<_>>(),
+            [format!("extra: {EXTRA_GOES}")]
+        );
         let s = r.settings.unwrap_or_else(|| unreachable!());
         assert_eq!(s.title, "My Journal");
         assert_eq!(s.address.as_deref(), Some("https://journal.example"));
@@ -744,6 +798,48 @@ mod tests {
         assert_eq!(s.folders.out, "build");
         assert_eq!(s.folders.authors, "authors");
         assert_eq!(s.extra["shop"], "#shop");
+        assert_eq!(s.theme["style"], OptionValue::Word("news".into()));
+        assert_eq!(s.theme["robot"], OptionValue::Switch(false));
+    }
+
+    #[test]
+    fn the_theme_section_holds_words_and_switches() {
+        let r = read("title: t\n");
+        assert!(
+            r.settings
+                .unwrap_or_else(|| unreachable!())
+                .theme
+                .is_empty()
+        );
+        let r = read("title: t\ntheme:\n");
+        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
+        assert_eq!(
+            errors("title: t\ntheme: news\n"),
+            ["theme: must be a list of the theme's options and their values, such as style: news"]
+        );
+        assert_eq!(
+            errors("title: t\ntheme: {columns: 3, style: [a]}\n"),
+            [
+                "theme.columns: must be a word (for a choice) or true or false (for a switch)",
+                "theme.style: must be a word (for a choice) or true or false (for a switch)",
+            ]
+        );
+        // Whether the theme has the option is not the settings' business: no warning here.
+        let r = read("title: t\ntheme: {anything: x}\n");
+        assert!(r.errors.is_empty() && r.warnings.is_empty(), "{r:?}");
+    }
+
+    #[test]
+    fn extra_still_works_with_a_warning_that_it_goes() {
+        let r = read("title: t\nextra: {shop: \"#shop\"}\n");
+        assert!(r.errors.is_empty());
+        let warnings: Vec<String> = r.warnings.iter().map(Issue::describe).collect();
+        assert_eq!(warnings, [format!("extra: {EXTRA_GOES}")]);
+        assert!(warnings[0].starts_with("extra: goes away in a coming version"));
+        assert_eq!(
+            r.settings.unwrap_or_else(|| unreachable!()).extra["shop"],
+            "#shop"
+        );
     }
 
     #[test]

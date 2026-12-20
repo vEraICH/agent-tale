@@ -5,18 +5,16 @@
 //! script. It sends the browser on at once (`<meta http-equiv="refresh">`), names the new address
 //! as the canonical one so search engines move their record, asks them not to index it, and
 //! shows a plain link for a browser that does not follow the refresh. Its security header is the
-//! one every page carries. The address is checked by the settings and escaped here all the same,
-//! in the attributes and in the text.
+//! one every page carries ([`crate::header`]), in the same place: just after `<meta charset>`. A
+//! meta refresh is a navigation, which the policy does not block. The address is checked by the
+//! settings and escaped here all the same, in the attributes and in the text.
 //!
 //! A redirect's page is not a page of the site: it is in no list, not in the sitemap, the feed,
 //! `llms.txt` or `graph.json`, and the build counts it apart.
 
+use crate::header::header_tag;
 use crate::site::Site;
 use crate::theme::escape_html;
-
-/// The security header: the policy every page carries, so the redirect's page carries it too. It
-/// loads nothing and runs nothing; a meta refresh is a navigation, which it does not block.
-pub const SECURITY_POLICY: &str = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'";
 
 /// Where a reader is sent: `to` as it is when it is a full address, and inside the site made
 /// absolute when the site's address is set (`https://journal.example/tales/welcome/`).
@@ -37,7 +35,7 @@ pub fn redirect_page(to: &str, site: &Site) -> String {
 <html lang=\"{lang}\">
 <head>
 <meta charset=\"utf-8\">
-<meta http-equiv=\"Content-Security-Policy\" content=\"{policy}\">
+{header}
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
 <meta name=\"robots\" content=\"noindex\">
 <meta http-equiv=\"refresh\" content=\"0; url={href}\">
@@ -50,7 +48,7 @@ pub fn redirect_page(to: &str, site: &Site) -> String {
 </html>
 ",
         // The engine's own text, written as it is: it holds nothing to escape.
-        policy = SECURITY_POLICY,
+        header = header_tag(),
     )
 }
 
@@ -72,14 +70,6 @@ mod tests {
             share_image_alt: None,
             extra: std::collections::BTreeMap::new(),
         }
-    }
-
-    #[test]
-    fn the_policy_needs_no_escaping() {
-        assert_eq!(
-            escape_html(SECURITY_POLICY).replace("&#39;", "'"),
-            SECURITY_POLICY
-        );
     }
 
     #[test]

@@ -26,6 +26,7 @@ use agent_tale_core::{SETTINGS_FILE, Settings, find_files_inside, parse_settings
 
 pub use agent_tale_core::journal::{Failure, Problem, Report};
 
+use crate::inspect::{self, Rules};
 use crate::pages::{Journal, OutputFile, build_pages};
 use crate::redirect::redirect_page;
 use crate::site::{Link, LinkGroup, Site};
@@ -65,6 +66,17 @@ pub struct Summary {
     pub files: usize,
     /// Where the site is (or would be) written.
     pub out: PathBuf,
+    /// The theme it was built with.
+    pub theme: ThemeUsed,
+}
+
+/// Which theme a build used, for the line `check` writes about it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ThemeUsed {
+    pub name: String,
+    pub version: String,
+    /// How many script files it runs: those its `theme.yaml` lists.
+    pub scripts: usize,
 }
 
 /// A journal's whole site, in memory: every file by its address in the site, sorted, with its
@@ -135,6 +147,7 @@ struct Prepared {
     redirects: Vec<OutputFile>,
     out: PathBuf,
     tales: usize,
+    theme: ThemeUsed,
 }
 
 impl Prepared {
@@ -156,6 +169,7 @@ impl Prepared {
             redirects: self.redirects.len(),
             files: paths.len() + 1,
             out: self.out.clone(),
+            theme: self.theme.clone(),
         }
     }
 }
@@ -179,22 +193,39 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         &opened.out_real,
     );
 
-    // The theme.
+    // The theme, and the journal's choices for its options.
     let theme = if theme_dir.is_dir() {
         match Theme::load(theme_dir) {
-            Ok(theme) => {
+            Ok(mut theme) => {
                 for skipped in theme.skipped() {
                     report.warnings.push(Problem::at(
                         format!("{}/{skipped}", theme_dir.display()),
                         "is a link that leads outside the theme's folder; it was skipped",
                     ));
                 }
+                for warning in theme.warnings() {
+                    report
+                        .warnings
+                        .push(Problem::new(format!("{}/{warning}", theme_dir.display())));
+                }
+                let chosen = theme.choose(&settings.theme);
+                for (list, issues) in [
+                    (&mut report.errors, &chosen.errors),
+                    (&mut report.warnings, &chosen.warnings),
+                ] {
+                    list.extend(
+                        issues
+                            .iter()
+                            .map(|i| Problem::at(SETTINGS_FILE, i.describe())),
+                    );
+                }
                 Some(theme)
             }
             Err(e) => {
-                report
-                    .errors
-                    .push(Problem::new(format!("the theme could not be loaded: {e}")));
+                report.errors.extend(
+                    e.0.iter()
+                        .map(|why| Problem::new(format!("the theme could not be loaded: {why}"))),
+                );
                 None
             }
         }
@@ -299,6 +330,9 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
 
     let redirects = redirect_pages(settings, &site, &files, &public, &mut report);
 
+    // What the header would block in a reader's browser, said to the owner first.
+    inspect_built(&files, &redirects, &theme, &site, &mut report);
+
     if options.strict {
         let warnings = std::mem::take(&mut report.warnings);
         report.errors.extend(warnings);
@@ -310,6 +344,7 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         .iter()
         .filter(|f| f.path.starts_with("tales/") && f.path.ends_with(".md"))
         .count();
+    let description = theme.description();
     Ok(Prepared {
         warnings: report.warnings,
         files,
@@ -317,7 +352,69 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         redirects,
         out,
         tales: tales_built,
+        theme: ThemeUsed {
+            name: description.name.clone(),
+            version: description.version.clone(),
+            scripts: description.scripts.len(),
+        },
     })
+}
+
+/// A finding of the checks: in a page or a stylesheet, at a line, and what it is.
+type Found = (&'static str, usize, String);
+
+/// The checks of every page the build writes, and of the theme's stylesheets
+/// ([`crate::inspect`]): each finding is an error, with its page and line. A journal's own files
+/// (`public/`) are its owner's, and are not read.
+fn inspect_built(
+    files: &[OutputFile],
+    redirects: &[OutputFile],
+    theme: &Theme,
+    site: &Site,
+    report: &mut Report,
+) {
+    let scripts = theme.script_addresses();
+    let rules = Rules {
+        scripts: &scripts,
+        site_url: &site.url,
+    };
+    let stylesheets = theme.stylesheet_paths();
+    // Each finding, with every page it is found in at the same line.
+    let mut seen: Vec<(Found, Vec<&String>)> = Vec::new();
+    let pages = files.iter().map(|f| (f, f.path.ends_with(".html")));
+    // A redirect's page is a page whatever its address ends in (`old/feed.xml`).
+    for (file, is_page) in pages.chain(redirects.iter().map(|f| (f, true))) {
+        let is_style = !is_page && stylesheets.contains(&file.path);
+        if !is_page && !is_style {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&file.bytes);
+        let found = if is_page {
+            inspect::page(&text, &file.path, &rules)
+        } else {
+            inspect::stylesheet(&text, &file.path, &rules)
+        };
+        let what = if is_page { "page" } else { "stylesheet" };
+        for f in found {
+            let key = (what, f.line, f.message);
+            match seen.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, paths)) => paths.push(&file.path),
+                None => seen.push((key, vec![&file.path])),
+            }
+        }
+    }
+    // One mistake in a template shared by every page is one error, not one a page.
+    for ((what, line, message), paths) in seen {
+        let more = match paths.len() - 1 {
+            0 => String::new(),
+            1 => " (and on 1 more page)".to_owned(),
+            n => format!(" (and on {n} more pages)"),
+        };
+        report.errors.push(Problem::new(format!(
+            "the built {what} {}, line {line}{more}: {message}",
+            paths[0]
+        )));
+    }
 }
 
 /// Each redirect's page (D30), after the checks only the build can make: a redirect never
