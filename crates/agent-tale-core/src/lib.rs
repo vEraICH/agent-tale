@@ -32,6 +32,7 @@ mod series;
 mod series_file;
 mod settings;
 mod tale;
+mod theme_file;
 mod topics;
 mod traverse;
 mod wikilinks;
@@ -60,6 +61,10 @@ pub use settings::{
 pub use tale::{
     Body, Tale, body_of, find_tales, parse_options, parse_tale, read_body, read_tales,
     slug_from_path,
+};
+pub use theme_file::{
+    CONTRACT, Chosen, OptionValue, Supports, THEME_FILE, ThemeDescription, ThemeFileRead,
+    ThemeOption, parse_theme_file,
 };
 pub use topics::{Topic, TopicMerge, TopicSet};
 pub use traverse::{GraphStats, RELATED_LIMIT};
