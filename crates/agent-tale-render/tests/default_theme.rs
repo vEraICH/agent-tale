@@ -98,7 +98,7 @@ fn the_working_draft_builds_with_the_built_in_theme_and_passes_check_strict() {
     assert!(summary.warnings.is_empty(), "{:?}", summary.warnings);
     assert_eq!(summary.theme.name, "default");
     assert_eq!(summary.theme.version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(summary.theme.scripts, 0);
+    assert_eq!(summary.theme.scripts, 1);
     assert_eq!(summary.tales, 7);
     let s = site(&dir);
     for path in [
@@ -268,9 +268,13 @@ fn each_word_left_out_leaves_its_part_out_cleanly() {
 #[test]
 fn the_spotlight_s_pictures_are_each_their_own_lazy_image() {
     let home = text(&site(&working_draft()), "index.html");
-    assert!(home.contains("<div class=\"spot-pic spot-pic-narrow\"><img class=\"pic-wide\" src=\"/images/flamewatch.svg\""));
+    assert!(home.contains("<div class=\"spot-pic spot-pic-narrow spot-dark spot-dark-narrow\"><img class=\"pic-wide\" src=\"/images/flamewatch.svg\""));
     assert!(home.contains("<img class=\"pic-small\" src=\"/images/flamewatch-narrow.svg\""));
-    assert_eq!(home.matches("loading=\"lazy\"").count(), 2);
+    assert!(home.contains("<img class=\"pic-wide-dark\" src=\"/images/flamewatch-dark.svg\""));
+    assert!(
+        home.contains("<img class=\"pic-small-dark\" src=\"/images/flamewatch-narrow-dark.svg\"")
+    );
+    assert_eq!(home.matches("loading=\"lazy\"").count(), 4);
     assert!(!home.contains("<picture") && !home.contains("<source"));
 }
 
@@ -389,7 +393,7 @@ fn every_language_s_table_has_the_same_words() {
 // ─── 7 and 8 ───
 
 #[test]
-fn no_page_has_a_style_attribute_a_style_block_or_a_script() {
+fn no_page_has_a_style_attribute_a_style_block_or_any_script_but_the_listed_one() {
     let s = site(&working_draft());
     let mut pages = 0;
     for file in &s.files {
@@ -398,11 +402,25 @@ fn no_page_has_a_style_attribute_a_style_block_or_a_script() {
         }
         pages += 1;
         let html = String::from_utf8_lossy(&file.bytes);
-        for banned in [" style=", "<style", "<script"] {
+        for banned in [" style=", "<style"] {
             assert!(!html.contains(banned), "{}: {banned}", file.path);
         }
+        assert_eq!(html.matches("<script").count(), 1, "{}", file.path);
+        assert!(
+            html.contains("<script src=\"/assets/mode.js\"></script>"),
+            "{}",
+            file.path
+        );
     }
     assert_eq!(pages, 25);
+    let scripts: Vec<&str> = s
+        .files
+        .iter()
+        .map(|f| f.path.as_str())
+        .filter(|p| p.ends_with(".js"))
+        .collect();
+    assert_eq!(scripts, ["assets/mode.js"]);
+    assert_eq!(s.summary.theme.scripts, 1);
 }
 
 #[test]
@@ -410,4 +428,48 @@ fn two_builds_of_the_same_journal_are_identical() {
     let a = site(&working_draft());
     let b = site(&Temp::copy("again", |s| s).0);
     assert_eq!(a.files, b.files);
+}
+
+// ─── rust-09b: light and dark ───
+
+#[test]
+fn the_mode_control_is_in_the_page_hidden_until_its_script_shows_it() {
+    let s = site(&working_draft());
+    for path in [
+        "index.html",
+        "tales/what-i-got-wrong-about-the-cache/index.html",
+        "404.html",
+    ] {
+        let html = text(&s, path);
+        assert!(
+            html.contains("<div class=\"mode\" role=\"group\" aria-label=\"Light or dark\" data-mode-control hidden><button type=\"button\" data-mode-choice=\"auto\" aria-pressed=\"true\">Auto</button><button type=\"button\" data-mode-choice=\"light\" aria-pressed=\"false\">Light</button><button type=\"button\" data-mode-choice=\"dark\" aria-pressed=\"false\">Dark</button></div>"),
+            "{path}"
+        );
+        // The script comes before the stylesheets, in the head.
+        let head = &html[..html.find("</head>").unwrap_or(0)];
+        let script = head
+            .find("<script src=\"/assets/mode.js\"></script>")
+            .unwrap_or(usize::MAX);
+        assert!(
+            script < head.find("rel=\"stylesheet\"").unwrap_or(0),
+            "{path}"
+        );
+    }
+    let js = text(&s, "assets/mode.js");
+    assert_eq!(js.matches("localStorage.getItem(KEY)").count(), 1);
+    assert!(js.contains("var KEY = \"agent-tale-mode\";"));
+    for word in [
+        "fetch(",
+        "XMLHttpRequest",
+        "sendBeacon",
+        "import(",
+        "eval(",
+        "innerHTML",
+    ] {
+        assert!(!js.contains(word), "{word}");
+    }
+    // Auto, Light and Dark stay in English in the Thai table, and so does the group's name.
+    let j = Temp::copy("thai-mode", |s| s.replace("language: en", "language: th"));
+    let home = text(&site(&j.0), "index.html");
+    assert!(home.contains("aria-label=\"Light or dark\" data-mode-control hidden><button type=\"button\" data-mode-choice=\"auto\" aria-pressed=\"true\">Auto</button>"));
 }

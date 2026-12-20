@@ -1025,7 +1025,10 @@ fn a_cover_reaches_the_tale_s_page_and_its_rows_and_a_withdrawn_tale_gives_none(
     // A linked tale's row carries it too: next links welcome, so welcome is linked from next.
     let next = text(&s, "tales/next/index.html");
     assert!(next.contains("\ncover=|\n"));
-    assert!(next.contains("\nlinked_covers=|welcome:/images/c.png;\n"), "{next}");
+    assert!(
+        next.contains("\nlinked_covers=|welcome:/images/c.png;\n"),
+        "{next}"
+    );
     // Withdrawn: no cover anywhere.
     let j = with_cover(
         "cover-withdrawn",

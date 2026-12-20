@@ -257,8 +257,15 @@ words, never a journal's text.
 - **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
   journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
   a singular and a plural.
-- **No script and no inline style** in `modern`. A map and a dark-mode control, each a listed script file, come with
-  later styles' briefs.
+- **Light and dark** (rust-09b): a page follows the reader's device with no script. One listed script file,
+  `assets/mode.js` (about 2 kB), reads the word a reader chose, sets it on `<html>` (`data-mode`) and answers the
+  control in the footer: Auto, Light, Dark. It keeps that one word on the reader's device under the key
+  `agent-tale-mode`, sends nothing and loads nothing, and is loaded in `<head>`, before the page is drawn. The
+  control is in every page with the `hidden` attribute, and the script shows it: with scripts off there is none.
+  The spotlight's dark pictures follow the reader's choice too, and a browser downloads only the picture it shows.
+- **Each style's fonts** are in its own asset folder (`assets/style-modern/`, with `fonts.css` and `OFL.txt`),
+  published only when the journal chooses that style (D44).
+- **No inline script and no inline style**, in any page.
 
 ## Safety belongs to the engine
 

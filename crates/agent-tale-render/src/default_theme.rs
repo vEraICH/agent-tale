@@ -53,6 +53,7 @@ theme_files![
     "templates/words/th.html",
     "assets/default.css",
     "assets/icons/LICENSE.txt",
+    "assets/mode.js",
     "assets/style-modern/OFL.txt",
     "assets/style-modern/fonts.css",
     "assets/style-modern/instrument-sans-italic.woff2",

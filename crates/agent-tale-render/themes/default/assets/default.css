@@ -25,6 +25,32 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
+/* modern in dark (D39, docs/design/default-theme/tokens.md). It follows the reader's device with
+   no script at all; the control in the footer (assets/mode.js) sets data-mode on <html> when a
+   reader chooses Light or Dark. */
+:root[data-style="modern"][data-mode="dark"] {
+  --ground: #0f1114;
+  --text: #f2f4f7;
+  --quiet: #a3abb5;
+  --line: #2a2f36;
+  --accent: #8fb0ff;
+  --soft: #1a1d22;
+  --on-accent: #0f1114;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="modern"]:not([data-mode="light"]) {
+    --ground: #0f1114;
+    --text: #f2f4f7;
+    --quiet: #a3abb5;
+    --line: #2a2f36;
+    --accent: #8fb0ff;
+    --soft: #1a1d22;
+    --on-accent: #0f1114;
+    color-scheme: dark;
+  }
+}
+
 /* The measures, the same in every style for now. */
 :root {
   --pad: 1.25rem;
@@ -387,15 +413,16 @@ a {
   gap: 0.5rem 1rem;
   margin: 1.25rem 0 0;
 }
+/* Up to four pictures, each its own lazy image, and only one is displayed, for the width and
+   the mode: a lazy image not displayed is not fetched, so a browser downloads only the one it
+   shows (rust-16). The rules for a phone and for dark come below. */
 .spot-pic img {
-  display: block;
+  display: none;
   width: 100%;
   border-radius: 0.75rem;
 }
-/* Each picture is its own lazy image and only one is displayed: a lazy image not displayed is
-   not fetched (rust-16). */
-.spot-pic .pic-small {
-  display: none;
+.spot-pic .pic-wide {
+  display: block;
 }
 
 /* ─── A tale ─── */
@@ -989,23 +1016,18 @@ section > .label {
 }
 
 /* ─── Anything to tap is at least 44 pixels high ───
-   A row's title link covers its whole row; the author's link inside stays on top of it. */
-.row,
-.latest,
-.compact-row,
-.part,
-.link-list li,
-.author-row {
-  position: relative;
-}
-.row-title a::after,
-.latest-title a::after,
-.compact-title a::after,
-.link-list li > a::after,
-.author-name a::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+   A tale's title in a list is a link whose own area is at least 44 pixels high: padding widens
+   it, and a margin of the same size takes the room back, so the text and its spacing stay as a
+   reader sees them. */
+.row-title a,
+.latest-title a,
+.compact-title a,
+.link-list li > a,
+.author-name a,
+.topic-name {
+  display: inline-block;
+  padding-block: 0.75rem;
+  margin-block: -0.75rem;
 }
 .who a,
 .latest .more {
@@ -1026,4 +1048,71 @@ section > .label {
 :root:lang(th) .kind {
   text-transform: none;
   letter-spacing: 0;
+}
+
+/* ─── Light and dark ───
+   The control: three buttons in a labelled group, each 44 pixels high. It is hidden in the page
+   (the hidden attribute) and shown by assets/mode.js, so with scripts off there is none and the
+   device decides. */
+.mode:not([hidden]) {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.mode button {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.mode button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.foot-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+/* The spotlight's dark pictures, in dark: the wide one, and on a phone the narrow one. */
+:root[data-mode="dark"] .spot-dark .pic-wide {
+  display: none;
+}
+:root[data-mode="dark"] .spot-dark .pic-wide-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .spot-dark .pic-wide {
+    display: none;
+  }
+  :root:not([data-mode="light"]) .spot-dark .pic-wide-dark {
+    display: block;
+  }
+}
+@media (max-width: 47.99rem) {
+  :root[data-mode="dark"] .spot-pic-narrow .pic-wide-dark,
+  :root[data-mode="dark"] .spot-dark-narrow .pic-small {
+    display: none;
+  }
+  :root[data-mode="dark"] .spot-dark-narrow .pic-small-dark {
+    display: block;
+  }
+}
+@media (max-width: 47.99rem) and (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .spot-pic-narrow .pic-wide-dark,
+  :root:not([data-mode="light"]) .spot-dark-narrow .pic-small {
+    display: none;
+  }
+  :root:not([data-mode="light"]) .spot-dark-narrow .pic-small-dark {
+    display: block;
+  }
 }

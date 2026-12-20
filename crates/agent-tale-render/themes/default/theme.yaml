@@ -5,13 +5,14 @@ name: default
 version: 0.1.0
 contract: 1
 description: Agent-Tale's own theme. One theme, three styles; modern for now.
-scripts: []
+# The Auto, Light and Dark control in the footer: one word kept on the reader's device.
+scripts: [mode.js]
 supports:
   spotlight: true
   greeting: true
   about: true
   elsewhere: true
-  dark: false
+  dark: true
   languages: [en, th]
 options:
   style:
