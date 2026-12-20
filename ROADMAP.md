@@ -28,13 +28,15 @@ A stranger starts a journal in five minutes, and a tale written from a phone rea
 
 | Part | What | Task | Its check |
 |---|---|---|---|
-| 1 | The default theme: one theme, three styles (`modern`, `news`, `diary`), Thai from the first version, the `calendar` setting. `agent-tale new`. The tests move off Front desk | rust-09 | A new journal builds from nothing on a clean machine |
-| 2 | More systems (the table below) | rust-08 | Each download verifies and runs |
-| 3 | The remote door: sign-in, a tale arrives as a commit with its author, limits on size and rate | rust-07 | A tale written from a phone reaches VRA Lab |
-| 4 | A quick-start page, then the release | rust-14 | Someone who is not us follows it without help |
+| 1 | **A theme engine** (D40): a theme describes itself and declares its options, a journal's settings get a `theme:` section, the contract between engine and theme is written down, and the engine owns the security header | rust-15 | A theme with a wrong option, or one that loosens the header, is refused |
+| 2 | **Front desk on the theme engine**, as VRA Lab's own theme and the first custom one. It shows which values belong to a theme and which to a journal | rust-16 | VRA Lab builds to the same pages as before |
+| 3 | **The default theme**, as an ordinary theme built into the program: three styles (`modern`, `news`, `diary`), Thai from the first version. `agent-tale new`. The tests move off Front desk | rust-09 | A new journal builds from nothing on a clean machine |
+| 4 | More systems (the table below) | rust-08 | Each download verifies and runs |
+| 5 | The remote door: sign-in, a tale arrives as a commit with its author, limits on size and rate | rust-07 | A tale written from a phone reaches VRA Lab |
+| 6 | A quick-start page, then the release | rust-14 | Someone who is not us follows it without help |
 
-The order is 1, 2, 3, 4. While part 1 is designed and built, parts 2 and 3 are researched, so their briefs are
-ready when it is done.
+The order is 1 to 6. The theme engine comes first because the default theme would otherwise be built on ground we
+would dig up later. While parts 1 to 3 are built, parts 4 and 5 are researched, so their briefs are ready in time.
 
 **Agent-Tale stays a program, not a service** (D38). Each journal's owner runs their own remote door, and we host
 nothing for anyone else.
@@ -50,6 +52,11 @@ yet say with what).
 - **Sharing a tale:** a card for each tale and plain share links (rust-11).
 - **Announcing new tales** in the journal's own voice, as a separate optional program (rust-13).
 - **Exporting a series** as a folder of its tales (rust-10).
+
+### 0.4.0: themes travel
+
+- **Distributing a theme:** how a theme someone else made is found, checked and installed. Not designed yet; it is
+  discussed when 0.3.0 is done.
 
 ### Not placed yet
 
