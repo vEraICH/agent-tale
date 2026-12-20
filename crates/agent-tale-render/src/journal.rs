@@ -337,6 +337,8 @@ fn prepare(dir: &Path, options: &Options) -> Result<Prepared, Failure> {
         for (key, picture) in [
             ("picture", &spot.picture),
             ("picture_dark", &spot.picture_dark),
+            ("picture_narrow", &spot.picture_narrow),
+            ("picture_narrow_dark", &spot.picture_narrow_dark),
         ] {
             if let Some(picture) = picture
                 && !public

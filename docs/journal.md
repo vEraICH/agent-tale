@@ -69,6 +69,8 @@ spotlight:
   more: { label: Read how we built it, to: /tales/how-we-built-it/ }
   picture: /images/board.png
   picture_dark: /images/board-night.png
+  picture_narrow: /images/board-narrow.png
+  picture_narrow_dark: /images/board-narrow-night.png
   picture_alt: A board with three cards.
 about:
   title: About this journal
@@ -93,7 +95,9 @@ elsewhere:
 | `more` | | label 30 | `{ label, to }`: a second link |
 | `picture` | | | A picture in the journal, by its address in the site: `/images/board.png` |
 | `picture_dark` | | | The same picture for a dark page. Needs `picture` |
-| `picture_alt` | with a picture | 200 | What the picture shows, in words |
+| `picture_narrow` | | | The picture for a narrow screen, such as a phone, when the wide one does not read well small. Needs `picture` |
+| `picture_narrow_dark` | | | The narrow picture for a dark page. Needs `picture_narrow` |
+| `picture_alt` | with a picture | 200 | What the pictures show, in words: one text for all of them, since they show the same thing |
 
 **`greeting`**: how the journal greets a reader. `headline` (required, up to 120) and `line` (up to 60).
 
@@ -106,7 +110,7 @@ The rules for all four:
 - **Plain text only.** No markdown and no HTML: a value is shown exactly as written, `<b>` and `**` included. A line break is an error, except in `about.text`.
 - **Limits are in characters** (a Thai vowel mark is a character of its own). Going over one is an error that names the field and the limit.
 - **An address (`to`)** is a page in the journal, starting with `/` (a `#fragment` is fine: `/#top`), or a full `https://` address. Nothing else: not `http://`, not `#top` alone, not `mailto:`.
-- **A picture** is a path in the journal that starts with `/`, with no query or fragment, and the file must be in `public/`. A missing file is an error.
+- **A picture** is a path in the journal that starts with `/`, with no query or fragment, and the file must be in `public/`. A missing file is an error. Leave the narrow pictures out and a theme shows `picture` (or `picture_dark`) at every width.
 - A field these words do not have is a warning, as for any other setting.
 
 ### The calendar

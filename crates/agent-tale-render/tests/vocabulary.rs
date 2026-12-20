@@ -167,6 +167,25 @@ fn a_spotlight_picture_must_be_a_file_of_the_journal() {
     );
     j.write("public/images/board-night.png", "a picture\n");
     site(&j);
+    // The narrow pictures, each a file of the journal too.
+    let narrow = format!(
+        "{}  picture_narrow: /images/board-narrow.png\n  picture_narrow_dark: /images/board-narrow-night.png\n",
+        settings.trim_end_matches("  picture_alt: A board.\n")
+    ) + "  picture_alt: A board.\n";
+    j.write(
+        "agent-tale.yaml",
+        &format!("title: Test Journal\naddress: https://journal.example\n{narrow}"),
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "agent-tale.yaml: spotlight.picture_narrow: /images/board-narrow.png is not a file in public/; put the picture there",
+            "agent-tale.yaml: spotlight.picture_narrow_dark: /images/board-narrow-night.png is not a file in public/; put the picture there",
+        ]
+    );
+    j.write("public/images/board-narrow.png", "a picture\n");
+    j.write("public/images/board-narrow-night.png", "a picture\n");
+    site(&j);
 }
 
 #[test]

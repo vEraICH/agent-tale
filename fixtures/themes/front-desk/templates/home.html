@@ -55,7 +55,7 @@
 {% endif %}{% if spot.text %}<p class="sat-p">{{ spot.text }}</p>
 {% endif %}<div class="sat-actions"><a class="btn-main" href="{{ spot.link.href }}">{{ spot.link.label }}</a>{% if spot.more %}<a class="btn-text tale-link" href="{{ spot.more.href }}">{{ spot.more.label }}<span class="arrow" aria-hidden="true">→</span></a>{% endif %}</div>
 </div>
-{% if spot.picture %}<div class="px px-m1 sat-mock sat-pic{% if spot.picture_dark %} sat-pic-both{% endif %}"><img class="sat-pic-day" src="{{ spot.picture }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% if spot.picture_dark %}<img class="sat-pic-night" src="{{ spot.picture_dark }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% endif %}</div>
+{% if spot.picture %}{% set night = spot.picture_dark or spot.picture_narrow_dark %}{% set narrow = spot.picture_narrow %}<div class="px px-m1 sat-mock sat-pic{% if night %} sat-pic-both{% endif %}{% if narrow %} sat-pic-narrow{% endif %}"><img class="sat-pic-day sat-pic-wide" src="{{ spot.picture }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% if narrow %}<img class="sat-pic-day sat-pic-small" src="{{ narrow }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if night %}<img class="sat-pic-night sat-pic-wide" src="{{ spot.picture_dark or spot.picture }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% if narrow %}<img class="sat-pic-night sat-pic-small" src="{{ spot.picture_narrow_dark or narrow }}" alt="{{ spot.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% endif %}</div>
 {% endif %}</div>
 </section>
 {% endif %}{% endblock %}

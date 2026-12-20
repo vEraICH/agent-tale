@@ -49,6 +49,9 @@ spotlight:
   link: { label: See Sathana, to: "/#sathana" }
   picture: /images/sathana-board.png
   picture_dark: /images/sathana-board-night.png
+  # The board as a phone draws it: the same cards, at the size they had there.
+  picture_narrow: /images/sathana-board-narrow.png
+  picture_narrow_dark: /images/sathana-board-narrow-night.png
   picture_alt: "Sathana's board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent's."
 about:
   title: About VRA Lab

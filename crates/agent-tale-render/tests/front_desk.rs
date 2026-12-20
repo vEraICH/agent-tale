@@ -1065,8 +1065,23 @@ fn the_spotlight_comes_from_the_settings_word_for_word() {
     assert!(home.contains("<span class=\"sat-name\">sathana</span></div>"));
     assert!(home.contains("<h2 id=\"sat-h\" class=\"sat-h2\">AI-native project management. The roadmap computes itself.</h2>"));
     assert!(home.contains("<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a>"));
-    assert!(home.contains("<img class=\"sat-pic-day\" src=\"/images/sathana-board.png\""));
-    assert!(home.contains("<img class=\"sat-pic-night\" src=\"/images/sathana-board-night.png\""));
+    // Four pictures, each its own image; the stylesheet shows one.
+    assert!(home.contains("<div class=\"px px-m1 sat-mock sat-pic sat-pic-both sat-pic-narrow\">"));
+    for (class, src) in [
+        ("sat-pic-day sat-pic-wide", "sathana-board.png"),
+        ("sat-pic-day sat-pic-small", "sathana-board-narrow.png"),
+        ("sat-pic-night sat-pic-wide", "sathana-board-night.png"),
+        (
+            "sat-pic-night sat-pic-small",
+            "sathana-board-narrow-night.png",
+        ),
+    ] {
+        assert!(
+            home.contains(&format!("<img class=\"{class}\" src=\"/images/{src}\"")),
+            "{class}"
+        );
+    }
+    assert!(!home.contains("<picture") && !home.contains("<source"));
     assert!(!home.contains("sat-chip"));
     assert!(!home.contains("Read how we built it"));
     // Every field, a note and a second link among them.
@@ -1095,6 +1110,8 @@ fn the_spotlight_comes_from_the_settings_word_for_word() {
         more: None,
         picture: None,
         picture_dark: None,
+        picture_narrow: None,
+        picture_narrow_dark: None,
         picture_alt: None,
     });
     let home = page_of(&build(&tales, &least), "index.html");
@@ -1107,9 +1124,43 @@ fn the_spotlight_comes_from_the_settings_word_for_word() {
     if let Some(spot) = day.spotlight.as_mut() {
         spot.picture_dark = None;
     }
+    // No dark wide picture, but a dark narrow one: by night, wide, the day's picture.
     let home = page_of(&build(&tales, &day), "index.html");
-    assert!(home.contains("<div class=\"px px-m1 sat-mock sat-pic\"><img class=\"sat-pic-day\""));
-    assert!(!home.contains("sat-pic-night"));
+    assert!(
+        home.contains(
+            "<img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board.png\""
+        )
+    );
+    if let Some(spot) = day.spotlight.as_mut() {
+        spot.picture_narrow = None;
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &day), "index.html");
+    assert!(home.contains(
+        "<div class=\"px px-m1 sat-mock sat-pic\"><img class=\"sat-pic-day sat-pic-wide\""
+    ));
+    assert!(!home.contains("sat-pic-night") && !home.contains("sat-pic-small"));
+    // Without narrow pictures, the wide ones at every width: no narrow image, no narrow box.
+    let mut wide = site(None);
+    if let Some(spot) = wide.spotlight.as_mut() {
+        spot.picture_narrow = None;
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &wide), "index.html");
+    assert!(home.contains("<div class=\"px px-m1 sat-mock sat-pic sat-pic-both\">"));
+    assert!(!home.contains("sat-pic-small") && !home.contains("sat-pic-narrow"));
+    assert!(home.contains(
+        "<img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board-night.png\""
+    ));
+    // A narrow picture but no narrow one for night: the night shows the day's narrow one.
+    let mut half = site(None);
+    if let Some(spot) = half.spotlight.as_mut() {
+        spot.picture_narrow_dark = None;
+    }
+    let home = page_of(&build(&tales, &half), "index.html");
+    assert!(home.contains(
+        "<img class=\"sat-pic-night sat-pic-small\" src=\"/images/sathana-board-narrow.png\""
+    ));
 }
 
 #[test]
@@ -1708,7 +1759,7 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>) -> (usize, u64) {
 }
 
 /// The end of the spotlight, rust-16: the journal's link and its picture.
-const BOARD_NOW: &str = "<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a></div>\n</div>\n<div class=\"px px-m1 sat-mock sat-pic sat-pic-both\"><img class=\"sat-pic-day\" src=\"/images/sathana-board.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-night\" src=\"/images/sathana-board-night.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"></div>\n</div>";
+const BOARD_NOW: &str = "<a class=\"btn-main\" href=\"/#sathana\">See Sathana</a></div>\n</div>\n<div class=\"px px-m1 sat-mock sat-pic sat-pic-both sat-pic-narrow\"><img class=\"sat-pic-day sat-pic-wide\" src=\"/images/sathana-board.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-day sat-pic-small\" src=\"/images/sathana-board-narrow.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-night sat-pic-wide\" src=\"/images/sathana-board-night.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"><img class=\"sat-pic-night sat-pic-small\" src=\"/images/sathana-board-narrow-night.png\" alt=\"Sathana&#39;s board: a roadmap computed from its cards (CRM, Billing, KYC), beside two cards, “Lead scoring rules”, done, and “Invoice PDF template”, an agent&#39;s.\" loading=\"lazy\" decoding=\"async\"></div>\n</div>";
 
 /// The same, before: a placeholder address, and the board drawn in HTML.
 const BOARD_BEFORE: &str = "<a class=\"btn-main\" href=\"#sathana\">See Sathana</a></div>\n</div>\n<div class=\"sat-mock\" aria-hidden=\"true\">\n<div class=\"px px-m1 sat-m1\"><span class=\"sat-small\">Roadmap · computed</span><span class=\"sat-row\">CRM<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-72\"></span></span></span><span class=\"sat-row\">Billing<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-45\"></span></span></span><span class=\"sat-row\">KYC<span class=\"sat-bar\"><span class=\"sat-fill sat-fill-28\"></span></span></span></div>\n<div class=\"px px-m2 sat-m2\"><span class=\"sat-tiny\">CRM-112 · Done</span>Lead scoring rules</div>\n<div class=\"px px-m3 sat-m3\"><span class=\"sat-tiny\">BIL-58 · agent</span>Invoice PDF template</div>\n</div>\n</div>";

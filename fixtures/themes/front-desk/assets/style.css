@@ -3222,9 +3222,15 @@ a.azl:hover {
   font-size: 15px;
   font-weight: 600;
 }
-/* The spotlight's picture: the journal's own file, one for day and one for night. It sits in
-   the board's box, 440 by 340, and reaches 20px past it on each side (the picture is 480 by
-   380), as the cards it shows tilt out of the box. */
+/* The spotlight's picture: the journal's own files, one for day and one for night, each with a
+   narrow one for phones if the journal has it (below this sheet's 640px). It sits in the
+   board's box, 440 by 340 (on a phone with a narrow picture, 310 by 270), and reaches 20px past
+   it on each side (the pictures are 480 by 380, and 350 by 310), as the cards it shows tilt out
+   of the box.
+
+   Each picture is its own lazy <img>, and this sheet displays exactly one: a lazy image that is
+   not displayed is not fetched, so a browser downloads only the picture it shows. (A <picture>
+   with a matching <source> is fetched even when it is not displayed, so there is none.) */
 .sat-pic img {
   position: absolute;
   top: -20px;
@@ -3234,21 +3240,46 @@ a.azl:hover {
   max-width: none;
   object-fit: contain;
   object-position: left top;
-}
-.sat-pic-night {
   display: none;
 }
-:root[data-theme="dark"] .sat-pic-both .sat-pic-day {
+.sat-pic .sat-pic-day.sat-pic-wide {
+  display: block;
+}
+:root[data-theme="dark"] .sat-pic-both .sat-pic-day.sat-pic-wide {
   display: none;
 }
-:root[data-theme="dark"] .sat-pic-both .sat-pic-night {
+:root[data-theme="dark"] .sat-pic-both .sat-pic-night.sat-pic-wide {
   display: block;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .sat-pic-both .sat-pic-day {
+  :root:not([data-theme]) .sat-pic-both .sat-pic-day.sat-pic-wide {
     display: none;
   }
-  :root:not([data-theme]) .sat-pic-both .sat-pic-night {
+  :root:not([data-theme]) .sat-pic-both .sat-pic-night.sat-pic-wide {
+    display: block;
+  }
+}
+@media (max-width: 640px) {
+  .sat-pic-narrow .sat-pic-day.sat-pic-wide {
+    display: none;
+  }
+  .sat-pic-narrow .sat-pic-day.sat-pic-small {
+    display: block;
+  }
+  :root[data-theme="dark"] .sat-pic-both.sat-pic-narrow .sat-pic-night.sat-pic-wide,
+  :root[data-theme="dark"] .sat-pic-both.sat-pic-narrow .sat-pic-day.sat-pic-small {
+    display: none;
+  }
+  :root[data-theme="dark"] .sat-pic-both.sat-pic-narrow .sat-pic-night.sat-pic-small {
+    display: block;
+  }
+}
+@media (max-width: 640px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sat-pic-both.sat-pic-narrow .sat-pic-night.sat-pic-wide,
+  :root:not([data-theme]) .sat-pic-both.sat-pic-narrow .sat-pic-day.sat-pic-small {
+    display: none;
+  }
+  :root:not([data-theme]) .sat-pic-both.sat-pic-narrow .sat-pic-night.sat-pic-small {
     display: block;
   }
 }
@@ -3541,6 +3572,9 @@ a.azl:hover {
     flex-basis: 100%;
     height: auto;
     aspect-ratio: 440 / 340;
+  }
+  .sat-pic-narrow {
+    aspect-ratio: 310 / 270;
   }
 }
 

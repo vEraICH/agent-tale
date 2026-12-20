@@ -160,7 +160,7 @@ text, escaped like any other: a theme never gets markup from these.
 
 | Value | Fields |
 |---|---|
-| `site.spotlight` | `title`; `link` (`label`, `href`); and when set: `label`, `note`, `lead`, `text`, `more` (`label`, `href`), `picture` and `picture_dark` (addresses in the site), `picture_alt` (set whenever a picture is) |
+| `site.spotlight` | `title`; `link` (`label`, `href`); and when set: `label`, `note`, `lead`, `text`, `more` (`label`, `href`), `picture`, `picture_dark`, `picture_narrow` and `picture_narrow_dark` (addresses in the site; a narrow one only with `picture`, its dark one only with it), `picture_alt` (set whenever a picture is, and for all of them) |
 | `site.greeting` | `headline`; `line` when set |
 | `site.about` | `title`, `text` (as written), `paragraphs` (a list: a blank line in `text` starts a new one) |
 | `site.elsewhere` | a list, maybe empty, of `label`, `href`, and `name` when set |
@@ -168,6 +168,15 @@ text, escaped like any other: a theme never gets markup from these.
 | `site.calendar` | `gregorian` or `buddhist` |
 
 A theme leaves a part out cleanly when its word is not set: no empty box, no heading over nothing.
+
+**Choosing among the spotlight's pictures** (up to four: wide and narrow, day and night) is the theme's, with no script
+and no inline style, and a reader's browser should download only the one it shows. What Front desk does, and why:
+each picture is its own lazy `<img>`, and its stylesheet displays exactly one, by width (its 640 px) and by its day
+and night. A lazy image that is not displayed is not fetched. A `<picture>` with `<source media>` is not used for
+the width: Chrome fetches a `<picture>` whose `<source>` matches even when it is not displayed (seen on 20 Dec
+2026). The day and night choice cannot be a media query in Front desk, since a reader can choose against their
+system. Tried in Chrome: a phone downloads the narrow picture of its colour only, and a desktop the wide one of its
+colour only; Firefox and Safari follow the same rule for lazy images, untested here.
 
 ### The shapes the pages share
 

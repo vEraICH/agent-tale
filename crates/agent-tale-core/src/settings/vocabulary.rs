@@ -29,6 +29,11 @@ pub struct Spotlight {
     pub picture: Option<String>,
     /// The same picture for a dark page.
     pub picture_dark: Option<String>,
+    /// The picture for a narrow screen, when the wide one does not read well small.
+    pub picture_narrow: Option<String>,
+    /// The narrow picture for a dark page.
+    pub picture_narrow_dark: Option<String>,
+    /// What the pictures show: all of them show the same thing.
     pub picture_alt: Option<String>,
 }
 
@@ -118,7 +123,7 @@ pub fn primary_language(tag: &str) -> String {
 /// At most this many places in `elsewhere`.
 pub const ELSEWHERE_LIMIT: usize = 8;
 
-const SPOTLIGHT_KEYS: [&str; 10] = [
+const SPOTLIGHT_KEYS: [&str; 12] = [
     "title",
     "link",
     "label",
@@ -128,6 +133,8 @@ const SPOTLIGHT_KEYS: [&str; 10] = [
     "more",
     "picture",
     "picture_dark",
+    "picture_narrow",
+    "picture_narrow_dark",
     "picture_alt",
 ];
 
@@ -265,6 +272,12 @@ impl Reader {
         let more = self.word_link(&["spotlight", "more"], get("more"), false);
         let picture = self.word_picture(&["spotlight", "picture"], get("picture"));
         let picture_dark = self.word_picture(&["spotlight", "picture_dark"], get("picture_dark"));
+        let picture_narrow =
+            self.word_picture(&["spotlight", "picture_narrow"], get("picture_narrow"));
+        let picture_narrow_dark = self.word_picture(
+            &["spotlight", "picture_narrow_dark"],
+            get("picture_narrow_dark"),
+        );
         let picture_alt = self.word(
             &["spotlight", "picture_alt"],
             get("picture_alt"),
@@ -278,13 +291,29 @@ impl Reader {
                 "needs `picture`: it is the same picture, for a dark page",
             );
         }
-        if (picture.is_some() || picture_dark.is_some()) && picture_alt.is_none() {
+        if picture_narrow.is_some() && picture.is_none() {
+            self.error(
+                &["spotlight", "picture_narrow"],
+                "needs `picture`: it is the same picture, for a narrow screen",
+            );
+        }
+        if picture_narrow_dark.is_some() && picture_narrow.is_none() {
+            self.error(
+                &["spotlight", "picture_narrow_dark"],
+                "needs `picture_narrow`: it is the narrow picture, for a dark page",
+            );
+        }
+        let any_picture = picture.is_some()
+            || picture_dark.is_some()
+            || picture_narrow.is_some()
+            || picture_narrow_dark.is_some();
+        if any_picture && picture_alt.is_none() {
             self.error(
                 &["spotlight", "picture_alt"],
                 "is required with a picture: what the picture shows, in words",
             );
         }
-        if picture_alt.is_some() && picture.is_none() && picture_dark.is_none() {
+        if picture_alt.is_some() && !any_picture {
             self.warn(
                 &["spotlight", "picture_alt"],
                 "says what a picture shows, and there is no picture; it is ignored",
@@ -300,6 +329,8 @@ impl Reader {
             more,
             picture,
             picture_dark,
+            picture_narrow,
+            picture_narrow_dark,
             picture_alt,
         })
     }
@@ -440,6 +471,8 @@ mod tests {
   more: {label: Read how we built it, to: /tales/how/}
   picture: /images/board.png
   picture_dark: /images/board-night.png
+  picture_narrow: /images/board-narrow.png
+  picture_narrow_dark: /images/board-narrow-night.png
   picture_alt: A board with three cards.
 ";
 
@@ -455,6 +488,14 @@ mod tests {
             Some("/images/board-night.png")
         );
         assert_eq!(spot.note.as_deref(), Some("v1.2"));
+        assert_eq!(
+            spot.picture_narrow.as_deref(),
+            Some("/images/board-narrow.png")
+        );
+        assert_eq!(
+            spot.picture_narrow_dark.as_deref(),
+            Some("/images/board-narrow-night.png")
+        );
         // The least: a title and a link.
         let s = settings("spotlight: {title: x, link: {label: Go, to: \"/#here\"}}\n");
         assert!(
@@ -528,6 +569,32 @@ mod tests {
                 "spotlight: {title: x, link: {label: Go, to: /}, picture_dark: /a.png, picture_alt: A}\n"
             ),
             ["spotlight.picture_dark: needs `picture`: it is the same picture, for a dark page"]
+        );
+        assert_eq!(
+            errors(
+                "spotlight: {title: x, link: {label: Go, to: /}, picture_narrow: /n.png, picture_alt: A}\n"
+            ),
+            [
+                "spotlight.picture_narrow: needs `picture`: it is the same picture, for a narrow screen"
+            ]
+        );
+        assert_eq!(
+            errors(
+                "spotlight: {title: x, link: {label: Go, to: /}, picture: /a.png, picture_narrow_dark: /n.png, picture_alt: A}\n"
+            ),
+            [
+                "spotlight.picture_narrow_dark: needs `picture_narrow`: it is the narrow picture, for a dark page"
+            ]
+        );
+        assert_eq!(
+            errors(
+                "spotlight: {title: x, link: {label: Go, to: /}, picture: /a.png, picture_narrow: /n.png}\n"
+            ),
+            ["spotlight.picture_alt: is required with a picture: what the picture shows, in words"]
+        );
+        assert_eq!(
+            errors("spotlight: {title: x, link: {label: Go, to: /}, picture: /a.png, picture_narrow: \"https://cdn.example/n.png\", picture_alt: A}\n").len(),
+            1
         );
         for bad in [
             "https://cdn.example/a.png",

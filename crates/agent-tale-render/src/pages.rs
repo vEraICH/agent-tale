@@ -989,8 +989,8 @@ fn site_value(site: &Site, path: &str) -> Value {
 }
 
 /// The spotlight as a template gets it: `title`, `link` and `more` (each `label`, `href`),
-/// `label`, `note`, `lead`, `text`, `picture`, `picture_dark`, `picture_alt`. A field not set is
-/// missing.
+/// `label`, `note`, `lead`, `text`, `picture`, `picture_dark`, `picture_narrow`,
+/// `picture_narrow_dark`, `picture_alt`. A field not set is missing.
 fn spotlight_value(s: &agent_tale_core::Spotlight) -> Value {
     let link = |l: &agent_tale_core::SettingsLink| context! { label => l.label.clone(), href => l.to.clone() };
     context! {
@@ -1003,6 +1003,8 @@ fn spotlight_value(s: &agent_tale_core::Spotlight) -> Value {
         text => maybe(s.text.clone()),
         picture => maybe(s.picture.clone()),
         picture_dark => maybe(s.picture_dark.clone()),
+        picture_narrow => maybe(s.picture_narrow.clone()),
+        picture_narrow_dark => maybe(s.picture_narrow_dark.clone()),
         picture_alt => maybe(s.picture_alt.clone()),
     }
 }
