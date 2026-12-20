@@ -5,28 +5,25 @@
 
 ## Current focus
 
-**0.2.0, part 3: rust-09b**: files that go with a choice (D44), a tale's cover, and dark mode in `modern`. In
-review: branch `feat/rust-09b-dark-cover-assets`, pull request into `develop`.
+**rust-05d: a cover through the door.** In review: branch `feat/rust-05d-door-cover`, pull request into `develop`.
+rust-09b (#78) is merged.
 
 ## This session (2026-12-20)
 
-- `assets:` on a choice (core `theme_file.rs`; render `Theme::published_assets`, `unpublished_addresses`; `inspect`
-  reads every address attribute, `url()` and `@import "…"`).
-- `cover` and `coverAlt` in the frontmatter; the file check is in core `journal::read`; templates get `cover` on
-  every row.
-- Dark values; `assets/mode.js` (key `agent-tale-mode`); the control in the footer, hidden until the script shows
-  it; the spotlight's four images.
-- Tale titles in lists: the link is 44 px through padding and a matching negative margin.
+- `NewTale` and `Revise` gain `cover` and `cover_alt`; `Revise` gains `remove_cover`. `compose` writes them; `edit`
+  sets them or drops their lines.
+- `TaleRead.cover`: `None` for a withdrawn tale. MCP `read_tale` shows "Cover: …, described as: …" and a
+  `cover` object.
+- `Door::cover_problems`: the refusal, in words, for `check-tale` (new optional arguments `cover` and `cover_alt`).
+- `docs/door.md`: "It adds no picture" beside "It writes only tales".
 
-## Open (asked in the pull request)
+## Open
 
-1. The door and `cover`: the door writes a fixed set of fields. Adding cover means new fields in `NewTale` and the
-   MCP schema. I stopped before changing it.
-2. In a 4000 px tall frame, Chrome fetched all four spotlight pictures. A normal window fetches only one.
+- Nothing asked. `list_tales` left without a cover, by choice (said in the pull request).
 
 ## Next
 
-09c: `news` and `diary`, after Merlin's brief and font sources.
+09c: `news` and `diary`, after Merlin's brief.
 
 ## Good to know
 

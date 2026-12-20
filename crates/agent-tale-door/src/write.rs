@@ -117,6 +117,72 @@ fn one_line_fields(
     Ok(())
 }
 
+/// The cover's two fields, each one line of plain text. Their other rules are the core's: the
+/// journal's checks see them in the tale the door writes.
+fn cover_lines(cover: Option<&str>, alt: Option<&str>) -> Result<(), Refusal> {
+    if let Some(c) = cover {
+        one_line("cover", c)?;
+    }
+    if let Some(a) = alt {
+        one_line("cover's words (cover_alt)", a)?;
+    }
+    Ok(())
+}
+
+/// What is wrong with a cover and its words, as the door would refuse them, in plain words: the
+/// one-line rule, the core's rules for the two fields, and the core's check that the file is in
+/// the journal. Nothing is written. Empty when both are fine (or neither is given).
+pub(crate) fn cover_problems(
+    opened: &Opened,
+    before: &Report,
+    cover: Option<&str>,
+    alt: Option<&str>,
+) -> Vec<String> {
+    if cover.is_none() && alt.is_none() {
+        return Vec::new();
+    }
+    let reason = |r: Refusal| {
+        r.message
+            .trim_start_matches("the tale fails the journal's checks: ")
+            .to_owned()
+    };
+    if let Err(r) = cover_lines(cover, alt) {
+        return vec![reason(r)];
+    }
+    // The core's rules, on a small tale of just the two fields: then its file, in the journal.
+    let mut text = String::from("---\ntitle: \"Cover check\"\ndate: 2000-01-01\n");
+    if let Some(c) = cover {
+        text.push_str(&format!("cover: {}\n", quoted(c)));
+    }
+    if let Some(a) = alt {
+        text.push_str(&format!("coverAlt: {}\n", quoted(a)));
+    }
+    text.push_str("---\n");
+    let file = "agent-tale-door-cover-check.md";
+    let candidate = parse_tale(file, &text);
+    if let Err(e) = &candidate.frontmatter {
+        return describe_error(e).split("; ").map(str::to_owned).collect();
+    }
+    let mut after = Report::default();
+    journal::read(opened, Some(candidate), &mut after);
+    after
+        .errors
+        .iter()
+        .filter(|e| !before.errors.contains(e))
+        .filter(|e| e.file.as_deref().is_some_and(|f| f.ends_with(file)))
+        .map(|e| e.message.clone())
+        .collect()
+}
+
+/// What a revision does to the cover.
+#[derive(Clone, Copy)]
+enum CoverEdit<'a> {
+    /// Set it, or change it: both fields.
+    Set(&'a str, &'a str),
+    /// Take it away: both fields go.
+    Remove,
+}
+
 /// The author must have a valid file. Gives their slug.
 fn author_rule(contents: &Contents, name: &str, role: &str) -> Result<String, Refusal> {
     contents
@@ -195,6 +261,7 @@ pub(crate) fn new_tale(
         tale.series.as_deref(),
         tale.model.as_deref(),
     )?;
+    cover_lines(tale.cover.as_deref(), tale.cover_alt.as_deref())?;
     let slug = slug_from_title(&tale.title).ok_or_else(|| {
         refuse(
             Code::EmptySlug,
@@ -236,6 +303,12 @@ fn compose(tale: &NewTale, author: &str, now: Date) -> String {
     out.push_str(&format!("title: {}\n", quoted(&tale.title)));
     if let Some(d) = &tale.description {
         out.push_str(&format!("description: {}\n", quoted(d)));
+    }
+    if let Some(c) = &tale.cover {
+        out.push_str(&format!("cover: {}\n", quoted(c)));
+    }
+    if let Some(a) = &tale.cover_alt {
+        out.push_str(&format!("coverAlt: {}\n", quoted(a)));
     }
     out.push_str(&format!("date: {now}\n"));
     out.push_str(&format!("author: {}\n", quoted(author)));
@@ -308,6 +381,7 @@ pub(crate) fn revise(
         None,
         None,
     )?;
+    cover_lines(r.cover.as_deref(), r.cover_alt.as_deref())?;
     let reason = r.reason.trim();
     one_line("reason", reason)?;
     if reason.is_empty() || reason.encode_utf16().count() > MAX_REASON {
@@ -329,8 +403,35 @@ pub(crate) fn revise(
         .filter(|d| fm.description.as_ref() != Some(*d));
     let tags = r.tags.as_ref().filter(|t| **t != fm.tags);
     let body = r.body.as_ref().filter(|b| !same_body(b));
-    let given =
-        r.title.is_some() || r.description.is_some() || r.tags.is_some() || r.body.is_some();
+    // The cover: left as it is when nothing is said; set or changed with both fields; taken away.
+    let cover_given = r.cover.is_some() || r.cover_alt.is_some() || r.remove_cover;
+    if r.remove_cover && (r.cover.is_some() || r.cover_alt.is_some()) {
+        return Err(refuse(
+            Code::Invalid,
+            "remove_cover takes the cover away, so it comes without cover or cover_alt",
+        ));
+    }
+    let cover: Option<CoverEdit> = if r.remove_cover {
+        fm.cover.is_some().then_some(CoverEdit::Remove)
+    } else if r.cover.is_some() || r.cover_alt.is_some() {
+        // Both, or the core says which is missing.
+        cover_rule(fm, r.cover.as_deref(), r.cover_alt.as_deref())?;
+        match (r.cover.as_deref(), r.cover_alt.as_deref()) {
+            (Some(c), Some(a))
+                if fm.cover.as_deref() != Some(c) || fm.cover_alt.as_deref() != Some(a) =>
+            {
+                Some(CoverEdit::Set(c, a))
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let given = r.title.is_some()
+        || r.description.is_some()
+        || r.tags.is_some()
+        || r.body.is_some()
+        || cover_given;
     match r.kind {
         RevisionKind::Withdraw if given => {
             return Err(refuse(
@@ -351,11 +452,15 @@ pub(crate) fn revise(
             ));
         }
         RevisionKind::Correct
-            if title.is_none() && description.is_none() && tags.is_none() && body.is_none() =>
+            if title.is_none()
+                && description.is_none()
+                && tags.is_none()
+                && body.is_none()
+                && cover.is_none() =>
         {
             return Err(refuse(
                 Code::NoChange,
-                "a correction changes at least one of the title, description, tags or body; these are the same",
+                "a correction changes at least one of the title, description, tags, body or cover; these are the same",
             ));
         }
         _ => {}
@@ -372,7 +477,19 @@ pub(crate) fn revise(
         kind: r.kind,
         reason: reason.to_owned(),
     };
-    let text = edit(&tale.raw, fm, title, description, tags, body, &mark, now)?;
+    let text = edit(
+        &tale.raw,
+        fm,
+        Changes {
+            title,
+            description,
+            tags,
+            body,
+            cover,
+        },
+        &mark,
+        now,
+    )?;
     let mut expected = fm.clone();
     if let Some(t) = title {
         expected.title.clone_from(t);
@@ -382,6 +499,17 @@ pub(crate) fn revise(
     }
     if let Some(t) = tags {
         expected.tags.clone_from(t);
+    }
+    match cover {
+        Some(CoverEdit::Set(c, a)) => {
+            expected.cover = Some(c.to_owned());
+            expected.cover_alt = Some(a.to_owned());
+        }
+        Some(CoverEdit::Remove) => {
+            expected.cover = None;
+            expected.cover_alt = None;
+        }
+        None => {}
     }
     expected.updated = Some(now);
     expected.revisions.push(mark);
@@ -409,6 +537,29 @@ pub(crate) fn revise(
         date: now,
         warnings,
     })
+}
+
+/// A cover a revision sets must pass the frontmatter's own rules, as a new tale's does: checked
+/// with the core on a small frontmatter of the two fields as given.
+fn cover_rule(fm: &Frontmatter, cover: Option<&str>, alt: Option<&str>) -> Result<(), Refusal> {
+    let mut text = format!("---\ntitle: {}\ndate: {}\n", quoted(&fm.title), fm.date);
+    if let Some(c) = cover {
+        text.push_str(&format!("cover: {}\n", quoted(c)));
+    }
+    if let Some(a) = alt {
+        text.push_str(&format!("coverAlt: {}\n", quoted(a)));
+    }
+    text.push_str("---\n");
+    match parse_tale("check.md", &text).frontmatter {
+        Ok(_) => Ok(()),
+        Err(e) => Err(refuse(
+            Code::Invalid,
+            format!(
+                "the tale fails the journal's checks: {}",
+                describe_error(&e)
+            ),
+        )),
+    }
 }
 
 /// The values a revision sets must pass the frontmatter's own rules: checked with the core, on a
@@ -538,19 +689,32 @@ fn entries(lines: &[&str]) -> Vec<(String, usize, usize)> {
     found
 }
 
-/// The tale's text with only what the revision changes: the keys it sets, `updated`, the new mark
-/// at the end of `revisions`, and the body. Every other line, and the fences, stay as they were.
-#[allow(clippy::too_many_arguments)]
+/// What a revision changes, each only when it changes.
+struct Changes<'a> {
+    title: Option<&'a String>,
+    description: Option<&'a String>,
+    tags: Option<&'a Vec<String>>,
+    body: Option<&'a String>,
+    cover: Option<CoverEdit<'a>>,
+}
+
+/// The tale's text with only what the revision changes: the keys it sets or takes away, `updated`,
+/// the new mark at the end of `revisions`, and the body. Every other line, and the fences, stay as
+/// they were.
 fn edit(
     raw: &str,
     fm: &Frontmatter,
-    title: Option<&String>,
-    description: Option<&String>,
-    tags: Option<&Vec<String>>,
-    body: Option<&String>,
+    changes: Changes,
     mark: &Revision,
     now: Date,
 ) -> Result<String, Refusal> {
+    let Changes {
+        title,
+        description,
+        tags,
+        body,
+        cover,
+    } = changes;
     let cannot = || {
         refuse(
             Code::CannotEdit,
@@ -581,6 +745,21 @@ fn edit(
     }
     if let Some(t) = tags {
         set(&mut lines, "tags", &list(t));
+    }
+    match cover {
+        Some(CoverEdit::Set(c, a)) => {
+            set(&mut lines, "cover", &quoted(c));
+            set(&mut lines, "coverAlt", &quoted(a));
+        }
+        Some(CoverEdit::Remove) => {
+            for key in ["cover", "coverAlt"] {
+                let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+                if let Some((_, i, j)) = entries(&refs).into_iter().find(|(k, _, _)| k == key) {
+                    lines.drain(i..j);
+                }
+            }
+        }
+        None => {}
     }
     set(&mut lines, "updated", &now.to_string());
 

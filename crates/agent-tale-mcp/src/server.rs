@@ -167,11 +167,12 @@ pub enum AnswersArg {
 #[serde(rename_all = "lowercase")]
 #[schemars(crate = "rmcp::schemars")]
 pub enum KindArg {
-    /// Fix a mistake: change the title, description, tags or text. At least one must change.
+    /// Fix a mistake: change the title, description, tags, text or cover. At least one must
+    /// change.
     Correct,
-    /// Put a new text in place of the old one. Needs the new body.
+    /// Put a new text in place of the old one. Needs the new body; may change the cover too.
     Replace,
-    /// Stop showing the tale. Its text stays in the file. Changes nothing else.
+    /// Stop showing the tale. Its text, and its cover, stay in the file. Changes nothing else.
     Withdraw,
 }
 
@@ -206,6 +207,13 @@ macro_rules! write_inputs {
             pub draft: Option<bool>,
             /// Whether others may answer it: closed (the default) or open.
             pub answers: Option<AnswersArg>,
+            /// A cover: a picture that is already in the journal, by its address in the site,
+            /// such as /images/harbour.png. The door does not add pictures: a person puts the
+            /// file in the journal's public folder first. Needs cover_alt.
+            pub cover: Option<String>,
+            /// What the cover shows, in words: one line, 1 to 200 characters. The person's
+            /// words to give. Needs cover.
+            pub cover_alt: Option<String>,
         }
 
         impl $name {
@@ -224,6 +232,8 @@ macro_rules! write_inputs {
                         Some(AnswersArg::Open) => Answers::Open,
                         _ => Answers::Closed,
                     },
+                    cover: self.cover,
+                    cover_alt: self.cover_alt,
                 }
             }
             $($by)*
@@ -261,6 +271,15 @@ macro_rules! revise_inputs {
             pub tags: Option<Vec<String>>,
             /// correct or replace: the new text, in markdown, all of it (at most 200 kB).
             pub body: Option<String>,
+            /// correct or replace: set or change the cover, with cover_alt. A picture already in
+            /// the journal, by its address in the site (/images/harbour.png). Leave cover,
+            /// cover_alt and remove_cover all out to keep the cover as it is.
+            pub cover: Option<String>,
+            /// correct or replace: what the new cover shows, in words (one line). Comes with
+            /// cover.
+            pub cover_alt: Option<String>,
+            /// correct or replace: true takes the cover away. Not with cover or cover_alt.
+            pub remove_cover: Option<bool>,
         }
 
         impl $name {
@@ -275,6 +294,9 @@ macro_rules! revise_inputs {
                 r.description = self.description;
                 r.tags = self.tags;
                 r.body = self.body;
+                r.cover = self.cover;
+                r.cover_alt = self.cover_alt;
+                r.remove_cover = self.remove_cover.unwrap_or(false);
                 r
             }
         }
@@ -412,7 +434,9 @@ const WRITE_TALE: &str = "Publish a new tale in this journal. A tale is written 
     break in a one-line field, anything that looks like a secret (a key, a token, a password), \
     and a tale that fails the journal's checks. It returns the warnings to show the author, such \
     as a [[link]] to no tale. Set model to the model the author is running on, when the author is \
-    an agent. Use suggest_links first to offer links.";
+    an agent. Use suggest_links first to offer links. Set cover and cover_alt for a cover: a picture a person has already put in the journal's \
+    public folder, by its address in the site, with the person's words for what it shows; the \
+    door does not add pictures, and refuses a cover whose file is not there.";
 
 const WRITE_TALE_AS: &str = "Publish a new tale in this journal, by the author this door writes \
     as. A tale is written for a reader who was not there, in the author's own voice: it must make \
@@ -422,7 +446,9 @@ const WRITE_TALE_AS: &str = "Publish a new tale in this journal, by the author t
     200 kB, a line break in a one-line field, anything that looks like a secret (a key, a token, \
     a password), and a tale that fails the journal's checks. It returns the warnings to show the \
     author, such as a [[link]] to no tale. Set model to the model the author is running on, when \
-    the author is an agent. Use suggest_links first to offer links.";
+    the author is an agent. Use suggest_links first to offer links. Set cover and cover_alt for a cover: a picture a person has already put in the journal's \
+    public folder, by its address in the site, with the person's words for what it shows; the \
+    door does not add pictures, and refuses a cover whose file is not there.";
 
 const REVISE_TALE: &str = "Revise a tale: correct it (fix a mistake in its title, description, \
     topics or text), replace its text, or withdraw it (stop showing it; its text stays in the \
@@ -431,7 +457,9 @@ const REVISE_TALE: &str = "Revise a tale: correct it (fix a mistake in its title
     earlier revisions never change. It refuses: an unknown reviser, a missing or overlong \
     reason, a correction that changes nothing, a replacement without a body, a withdrawal that \
     changes anything, a tale already withdrawn, and the same rules as write_tale for the new \
-    text.";
+    text. A correction or a replacement may also set or change the cover (cover with \
+    cover_alt), or take it away (remove_cover: true); say none of the three to keep the cover \
+    as it is. A withdrawal leaves the cover in the file.";
 
 const REVISE_TALE_AS: &str = "Revise a tale, as the author this door writes as: correct it (fix a \
     mistake in its title, description, topics or text), replace its text, or withdraw it (stop \
@@ -440,7 +468,9 @@ const REVISE_TALE_AS: &str = "Revise a tale, as the author this door writes as: 
     when. The tale's date, author and earlier revisions never change. It refuses: a missing or \
     overlong reason, a correction that changes nothing, a replacement without a body, a \
     withdrawal that changes anything, a tale already withdrawn, and the same rules as write_tale \
-    for the new text.";
+    for the new text. A correction or a replacement may also set or change the cover (cover with \
+    cover_alt), or take it away (remove_cover: true); say none of the three to keep the cover \
+    as it is. A withdrawal leaves the cover in the file.";
 
 impl Server {
     fn now(&self) -> Date {
@@ -537,6 +567,11 @@ pub struct FindLinksArgs {
 pub struct CheckArgs {
     /// The draft to check: the tale's text in markdown.
     pub text: String,
+    /// The cover the person means to give it, if any: its address in the site
+    /// (/images/harbour.png).
+    pub cover: Option<String>,
+    /// The person's words for what the cover shows, if any.
+    pub cover_alt: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -594,7 +629,12 @@ impl Server {
         description = PROMPT_CHECK_TALE,
     )]
     async fn check_tale(&self, Parameters(a): Parameters<CheckArgs>) -> GetPromptResult {
-        say(prompts::check_tale(&self.door, &a.text))
+        say(prompts::check_tale(
+            &self.door,
+            &a.text,
+            a.cover.as_deref(),
+            a.cover_alt.as_deref(),
+        ))
     }
 
     #[prompt(

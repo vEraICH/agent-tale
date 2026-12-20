@@ -88,7 +88,10 @@ pub fn new_tale(mode: &Mode, about: Option<&str>) -> String {
          4. Take the person's own text. Point out what a reader might not follow, typing \
          mistakes and gaps; do not fix them silently, and do not add ideas.\n\
          5. Before publishing, check it with them: no secret (a key, a token, a password), \
-         [[links]] that name real tales, a title of one line, a text under 200 kB.\n\
+         [[links]] that name real tales, a title of one line, a text under 200 kB. A tale may \
+         have a cover: only a picture the person has already put in the journal's public \
+         folder (the door adds no pictures), with words for what it shows that are theirs to \
+         give, not yours.\n\
          {publish}\n\n\
          {DATA}",
         questions()
@@ -180,11 +183,20 @@ pub fn find_links(door: &Door, slug: Option<&str>, text: Option<&str>) -> String
 }
 
 /// What the door finds in a draft, before it is published.
-pub fn check_tale(door: &Door, text: &str) -> String {
+pub fn check_tale(door: &Door, text: &str, cover: Option<&str>, cover_alt: Option<&str>) -> String {
     let mut found = Vec::new();
     let has_frontmatter = text.starts_with("---");
+    // The cover as given, or else as the draft's own frontmatter names it.
+    let (mut cover, mut cover_alt) = (cover.map(str::to_owned), cover_alt.map(str::to_owned));
     let body = if has_frontmatter {
         let tale = parse_tale("draft.md", text);
+        if let Ok(fm) = &tale.frontmatter
+            && cover.is_none()
+            && cover_alt.is_none()
+        {
+            cover.clone_from(&fm.cover);
+            cover_alt.clone_from(&fm.cover_alt);
+        }
         match &tale.frontmatter {
             Ok(_) => found.push(
                 "The text begins with frontmatter (a --- block), and it reads. But write_tale \
@@ -211,6 +223,20 @@ pub fn check_tale(door: &Door, text: &str) -> String {
              hold a secret: take it out.",
             s.line, s.kind, s.start, s.length
         ));
+    }
+    // The cover: what the door would refuse, in plain words.
+    match door.cover_problems(cover.as_deref(), cover_alt.as_deref()) {
+        Ok(problems) => found.extend(problems.into_iter().map(|p| {
+            format!(
+                "The cover: {p}. The door refuses a tale whose cover breaks this; a cover must \
+                 be a picture already in the journal's public folder, with words for what it \
+                 shows."
+            )
+        })),
+        Err(e) => found.push(format!(
+            "The door could not check the cover: {}.",
+            e.message
+        )),
     }
     // Links to no tale.
     let known: BTreeSet<String> = door
@@ -298,7 +324,10 @@ pub fn revise_tale(mode: &Mode, slug: &str) -> String {
          changes.\n\
          4. Remind them that the reason is shown to readers, beside the tale, with who revised \
          it and when: one line, 1 to 300 characters, written for a reader. The tale's date, its \
-         author and its earlier revisions never change. A withdrawn tale is not revised again.\n\
+         author and its earlier revisions never change. A withdrawn tale is not revised again. \
+         A correction or a replacement may also set, change or take away the cover: only a \
+         picture already in the journal's public folder, with words for what it shows that the \
+         person gives.\n\
          {act}\n\n\
          {DATA}"
     )

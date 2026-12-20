@@ -868,3 +868,386 @@ fn a_withdrawn_tale_is_listed_and_found_by_title_but_not_its_description_or_text
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(s.is_empty(), "{s:?}");
 }
+
+// ─── A cover (rust-05d) ───
+
+/// The journal, with two pictures a person has already put in `public/`.
+fn with_pictures(name: &str) -> Temp {
+    let j = journal(name);
+    j.write("public/images/harbour.png", "a picture");
+    j.write("public/images/quay.png", "another picture");
+    j
+}
+
+fn covered(title: &str, cover: Option<&str>, alt: Option<&str>) -> NewTale {
+    let mut t = new(title, "ann", "Text.\n");
+    t.cover = cover.map(Into::into);
+    t.cover_alt = alt.map(Into::into);
+    t
+}
+
+#[test]
+fn a_new_tale_may_have_a_cover_already_in_the_journal() {
+    let j = with_pictures("cover-write");
+    let d = door(&j);
+    let t = covered(
+        "Harbour Days",
+        Some("/images/harbour.png"),
+        Some("Boats at a grey quay, early morning"),
+    );
+    let done = d.write_tale(&t, now()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        j.read("tales/harbour-days.md"),
+        "---\ntitle: \"Harbour Days\"\ncover: \"/images/harbour.png\"\ncoverAlt: \"Boats at a grey quay, early morning\"\ndate: 2026-12-19T10:00:00.000Z\nauthor: \"ann\"\nanswers: closed\n---\nText.\n"
+    );
+    assert!(done.warnings.is_empty(), "{:?}", done.warnings);
+    check_passes(&j);
+    let read = d
+        .read_tale("harbour-days", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        read.cover,
+        Some((
+            "/images/harbour.png".to_owned(),
+            "Boats at a grey quay, early morning".to_owned()
+        ))
+    );
+    // A tale with no cover reads as one.
+    let plain = d
+        .read_tale("graph-notes", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(plain.cover, None);
+}
+
+#[test]
+fn a_bad_cover_is_refused_and_the_tale_not_written() {
+    let j = with_pictures("cover-refused");
+    let d = door(&j);
+    let fake = format!("ghp_{}", "FAKE0".repeat(8));
+    let secret_alt = format!("A quay, token {fake}");
+    let cases: [(Option<&str>, Option<&str>, Code, &str); 8] = [
+        (
+            Some("/images/harbour.png"),
+            None,
+            Code::Invalid,
+            "coverAlt: is required with a cover",
+        ),
+        (
+            None,
+            Some("Boats"),
+            Code::Invalid,
+            "coverAlt: says what a cover shows, and the tale has no cover",
+        ),
+        (
+            Some("/images/missing.png"),
+            Some("Boats"),
+            Code::Invalid,
+            "cover: /images/missing.png is not a file in public/; put the picture there",
+        ),
+        (
+            Some("https://pictures.example/harbour.png"),
+            Some("Boats"),
+            Code::Invalid,
+            "never another site",
+        ),
+        (
+            Some("//pictures.example/harbour.png"),
+            Some("Boats"),
+            Code::Invalid,
+            "never another site",
+        ),
+        (
+            Some("/images/../../secret.png"),
+            Some("Boats"),
+            Code::Invalid,
+            "never another site",
+        ),
+        (
+            Some("/images/harbour.png"),
+            Some("Boats\nat a quay"),
+            Code::ControlCharacter,
+            "cover_alt",
+        ),
+        (
+            Some("/images/harbour.png"),
+            Some(&secret_alt),
+            Code::Secret,
+            "looks like a GitHub token",
+        ),
+    ];
+    for (cover, alt, want, says) in cases {
+        let e = d
+            .write_tale(&covered("Harbour Days", cover, alt), now())
+            .err()
+            .unwrap_or_else(|| panic!("written: {cover:?} {alt:?}"));
+        assert_eq!(e.code, want, "{cover:?} {alt:?}: {}", e.message);
+        assert!(e.message.contains(says), "{cover:?} {alt:?}: {}", e.message);
+        assert!(!e.message.contains(&fake));
+        assert!(!j.0.join("tales/harbour-days.md").exists(), "{cover:?}");
+    }
+    // A link in public/ that leads out of it is not a picture of the journal's.
+    #[cfg(unix)]
+    {
+        let outside = Temp::new("cover-outside");
+        outside.write("away.png", "not the journal's");
+        std::os::unix::fs::symlink(
+            outside.0.join("away.png"),
+            j.0.join("public/images/away.png"),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let e = d
+            .write_tale(
+                &covered("Harbour Days", Some("/images/away.png"), Some("Boats")),
+                now(),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("written through a link"));
+        assert!(
+            e.message.contains("is not a file in public/"),
+            "{}",
+            e.message
+        );
+    }
+}
+
+/// The frontmatter of graph-notes, as the journal holds it, with what a revision adds.
+const GRAPH_NOTES: &str = "---\ntitle: Graph Notes\ndate: 2026-04-01\nauthor: ann\ntags: [graph, notes]\ndescription: How the graph works.\n";
+
+fn mark(at: &str, by: &str, kind: &str, reason: &str) -> String {
+    format!("  - date: {at}\n    by: \"{by}\"\n    kind: {kind}\n    reason: \"{reason}\"\n")
+}
+
+#[test]
+fn a_revision_sets_changes_and_takes_away_the_cover_and_says_why() {
+    let j = with_pictures("cover-revise");
+    let d = door(&j);
+    let first = at("2026-12-19T10:00:00Z");
+    let second = at("2026-12-19T11:00:00Z");
+    let third = at("2026-12-19T12:00:00Z");
+    let fourth = at("2026-12-19T13:00:00Z");
+
+    // Set, on a tale that had none.
+    let mut r = revise(
+        "graph-notes",
+        "tim",
+        RevisionKind::Correct,
+        "Added a cover.",
+    );
+    r.cover = Some("/images/harbour.png".into());
+    r.cover_alt = Some("A harbour".into());
+    d.revise_tale(&r, first).unwrap_or_else(|e| panic!("{e}"));
+    let m1 = mark(
+        "2026-12-19T10:00:00.000Z",
+        "tim",
+        "correct",
+        "Added a cover.",
+    );
+    assert_eq!(
+        j.read("tales/graph-notes.md"),
+        format!(
+            "{GRAPH_NOTES}cover: \"/images/harbour.png\"\ncoverAlt: \"A harbour\"\nupdated: 2026-12-19T10:00:00.000Z\nrevisions:\n{m1}---\nNodes and edges.\n"
+        )
+    );
+    check_passes(&j);
+
+    // Change it, in a replacement.
+    let mut r = revise(
+        "graph-notes",
+        "ann",
+        RevisionKind::Replace,
+        "A better picture.",
+    );
+    r.body = Some("Nodes, edges, weights.\n".into());
+    r.cover = Some("/images/quay.png".into());
+    r.cover_alt = Some("A quay at dusk".into());
+    d.revise_tale(&r, second).unwrap_or_else(|e| panic!("{e}"));
+    let m2 = mark(
+        "2026-12-19T11:00:00.000Z",
+        "ann",
+        "replace",
+        "A better picture.",
+    );
+    assert_eq!(
+        j.read("tales/graph-notes.md"),
+        format!(
+            "{GRAPH_NOTES}cover: \"/images/quay.png\"\ncoverAlt: \"A quay at dusk\"\nupdated: 2026-12-19T11:00:00.000Z\nrevisions:\n{m1}{m2}---\nNodes, edges, weights.\n"
+        )
+    );
+
+    // Say nothing of the cover: it stays.
+    let mut r = revise("graph-notes", "ann", RevisionKind::Correct, "A typo.");
+    r.title = Some("Graph Notes!".into());
+    d.revise_tale(&r, third).unwrap_or_else(|e| panic!("{e}"));
+    let read = d
+        .read_tale("graph-notes", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        read.cover,
+        Some(("/images/quay.png".to_owned(), "A quay at dusk".to_owned()))
+    );
+
+    // Take it away.
+    let mut r = revise(
+        "graph-notes",
+        "ann",
+        RevisionKind::Correct,
+        "No picture after all.",
+    );
+    r.remove_cover = true;
+    d.revise_tale(&r, fourth).unwrap_or_else(|e| panic!("{e}"));
+    let m3 = mark("2026-12-19T12:00:00.000Z", "ann", "correct", "A typo.");
+    let m4 = mark(
+        "2026-12-19T13:00:00.000Z",
+        "ann",
+        "correct",
+        "No picture after all.",
+    );
+    assert_eq!(
+        j.read("tales/graph-notes.md"),
+        format!(
+            "---\ntitle: \"Graph Notes!\"\ndate: 2026-04-01\nauthor: ann\ntags: [graph, notes]\ndescription: How the graph works.\nupdated: 2026-12-19T13:00:00.000Z\nrevisions:\n{m1}{m2}{m3}{m4}---\nNodes, edges, weights.\n"
+        )
+    );
+    let read = d
+        .read_tale("graph-notes", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read.cover, None);
+    assert_eq!(read.summary.date, at("2026-04-01"), "the date stays");
+    assert_eq!(
+        read.summary.author.and_then(|a| a.slug).as_deref(),
+        Some("ann")
+    );
+    assert_eq!(read.revisions.len(), 4, "every mark stays, in order");
+    check_passes(&j);
+}
+
+#[test]
+fn a_cover_revision_is_refused_by_the_same_rules() {
+    let j = with_pictures("cover-revise-rules");
+    let d = door(&j);
+    let before = j.read("tales/graph-notes.md");
+    let base = revise("graph-notes", "ann", RevisionKind::Correct, "A cover.");
+    let mut cases = Vec::new();
+    // A cover without its words, and words without a cover.
+    let mut r = base.clone();
+    r.cover = Some("/images/harbour.png".into());
+    cases.push((r, Code::Invalid, "coverAlt: is required with a cover"));
+    let mut r = base.clone();
+    r.cover_alt = Some("A harbour".into());
+    cases.push((r, Code::Invalid, "the tale has no cover"));
+    // A file not in public/.
+    let mut r = base.clone();
+    r.cover = Some("/images/missing.png".into());
+    r.cover_alt = Some("A harbour".into());
+    cases.push((r, Code::Invalid, "is not a file in public/"));
+    // Set and take away at once.
+    let mut r = base.clone();
+    r.cover = Some("/images/harbour.png".into());
+    r.cover_alt = Some("A harbour".into());
+    r.remove_cover = true;
+    cases.push((r, Code::Invalid, "remove_cover takes the cover away"));
+    // Taking away a cover the tale does not have changes nothing.
+    let mut r = base.clone();
+    r.remove_cover = true;
+    cases.push((r, Code::NoChange, "these are the same"));
+    // A line break in its words.
+    let mut r = base.clone();
+    r.cover = Some("/images/harbour.png".into());
+    r.cover_alt = Some("A\nharbour".into());
+    cases.push((r, Code::ControlCharacter, "cover_alt"));
+    // A withdrawal touches no cover field.
+    let mut r = revise("graph-notes", "ann", RevisionKind::Withdraw, "Gone.");
+    r.remove_cover = true;
+    cases.push((
+        r,
+        Code::WithdrawTakesNoChanges,
+        "a withdrawal changes nothing",
+    ));
+    for (r, want, says) in cases {
+        let e = d
+            .revise_tale(&r, now())
+            .err()
+            .unwrap_or_else(|| panic!("{r:?}"));
+        assert_eq!(e.code, want, "{r:?}: {}", e.message);
+        assert!(e.message.contains(says), "{r:?}: {}", e.message);
+        assert_eq!(j.read("tales/graph-notes.md"), before);
+    }
+    // The same cover, again, is no change either.
+    let mut r = base.clone();
+    r.cover = Some("/images/harbour.png".into());
+    r.cover_alt = Some("A harbour".into());
+    d.revise_tale(&r, now()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(code(d.revise_tale(&r, now())), Code::NoChange);
+}
+
+#[test]
+fn a_withdrawal_leaves_the_cover_in_the_file() {
+    let j = with_pictures("cover-withdraw");
+    let d = door(&j);
+    d.write_tale(
+        &covered(
+            "Harbour Days",
+            Some("/images/harbour.png"),
+            Some("A harbour"),
+        ),
+        now(),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let r = revise("harbour-days", "ann", RevisionKind::Withdraw, "Not ready.");
+    d.revise_tale(&r, at("2026-12-19T11:00:00Z"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let text = j.read("tales/harbour-days.md");
+    assert!(
+        text.contains("cover: \"/images/harbour.png\"\ncoverAlt: \"A harbour\"\n"),
+        "{text}"
+    );
+    // The door, like the pages, shows no cover for a withdrawn tale.
+    let read = d
+        .read_tale("harbour-days", false)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(read.cover, None);
+    check_passes(&j);
+}
+
+#[test]
+fn a_cover_through_the_door_reaches_a_template_as_one_written_by_hand() {
+    let pages = |j: &Temp| -> (String, String) {
+        let out = j.0.join("_site");
+        agent_tale_render::journal::build(
+            &j.0,
+            &agent_tale_render::journal::Options {
+                out: Some(out.clone()),
+                ..agent_tale_render::journal::Options::default()
+            },
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let read = |p: &str| fs::read_to_string(out.join(p)).unwrap_or_else(|e| panic!("{p}: {e}"));
+        (read("index.html"), read("tales/harbour-days/index.html"))
+    };
+    let by_door = with_pictures("cover-door");
+    door(&by_door)
+        .write_tale(
+            &covered(
+                "Harbour Days",
+                Some("/images/harbour.png"),
+                Some("A harbour, \"early\""),
+            ),
+            now(),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+    let by_hand = with_pictures("cover-hand");
+    by_hand.write(
+        "tales/harbour-days.md",
+        "---\ntitle: Harbour Days\ndate: 2026-12-19T10:00:00Z\nauthor: ann\ncover: /images/harbour.png\ncoverAlt: 'A harbour, \"early\"'\n---\nText.\n",
+    );
+    let (home, tale) = pages(&by_door);
+    assert!(
+        tale.contains("cover=/images/harbour.png|A harbour, &quot;early&quot;"),
+        "{tale}"
+    );
+    assert!(
+        home.contains("harbour-days:/images/harbour.png|A harbour"),
+        "{home}"
+    );
+    assert_eq!((home, tale), pages(&by_hand));
+}

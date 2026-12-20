@@ -44,6 +44,9 @@ pub struct TaleRead {
     pub series: Option<(String, Option<u32>)>,
     pub model: Option<String>,
     pub answers: Answers,
+    /// The tale's cover and its words, when it has one: a picture in the journal's `public/`.
+    /// `None` when the tale is withdrawn, as its pages show none.
+    pub cover: Option<(String, String)>,
     /// The text after the frontmatter, unchanged. `None` when the tale is withdrawn.
     pub body: Option<String>,
     pub revisions: Vec<Revision>,
@@ -267,6 +270,11 @@ pub(crate) fn tale(contents: &Contents, slug: &str, drafts: bool) -> Result<Tale
         series: fm.series.clone().map(|s| (s, fm.series_order)),
         model: fm.model.clone(),
         answers: fm.answers,
+        cover: fm
+            .cover
+            .clone()
+            .filter(|_| !withdrawn)
+            .map(|c| (c, fm.cover_alt.clone().unwrap_or_default())),
         body: (!withdrawn).then(|| body_of(&t.raw).to_owned()),
         revisions: fm.revisions.clone(),
         links_to: refs(contents.graph.outlinks(slug), &shown_set),

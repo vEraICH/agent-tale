@@ -188,6 +188,9 @@ pub fn tale(t: &TaleRead) -> CallToolResult {
     if let Some(m) = &t.model {
         lines.push(format!("Written on the model: {m}"));
     }
+    if let Some((src, alt)) = &t.cover {
+        lines.push(format!("Cover: {src}, described as: {alt}"));
+    }
     if s.draft {
         lines.push("A draft: not published.".to_owned());
     }
@@ -240,6 +243,7 @@ pub fn tale(t: &TaleRead) -> CallToolResult {
         "updated": t.updated.map(|u| u.to_string()),
         "series": t.series.as_ref().map(|(name, part)| json!({ "name": name, "part": part })),
         "model": t.model,
+        "cover": t.cover.as_ref().map(|(src, alt)| json!({ "src": src, "alt": alt })),
         "answers": t.answers.as_str(),
         "revisions": t.revisions.iter().map(revision).collect::<Vec<_>>(),
         "links_to": refs(&t.links_to),
