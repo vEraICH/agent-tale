@@ -70,6 +70,14 @@ pub struct Frontmatter {
     pub canonical: Option<String>,
     #[serde(rename = "ogImage", skip_serializing_if = "Option::is_none")]
     pub og_image: Option<String>,
+    /// The tale's cover: a picture in the journal, by its address in the site (`/images/a.png`),
+    /// for a theme to show. Not the share picture. Its file must be in `public/` (checked where
+    /// the journal is read).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    /// What the cover shows, in words: plain text, 1 to 200 characters. Required with a cover.
+    #[serde(rename = "coverAlt", skip_serializing_if = "Option::is_none")]
+    pub cover_alt: Option<String>,
     /// The model the tale was written on, as its writer recorded it. Up to 100 characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -271,6 +279,8 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
         applies_to: check.optional(Check::text_list, "applies_to"),
         canonical: check.optional(Check::url, "canonical"),
         og_image: check.optional(Check::any_text, "ogImage"),
+        cover: check.optional(Check::cover, "cover"),
+        cover_alt: check.optional(Check::cover_alt, "coverAlt"),
         model: check.optional(|c, k| c.text(k, 100), "model"),
         series: check.optional(|c, k| c.text(k, 100), "series"),
         series_order: check.optional(Check::series_order, "seriesOrder").flatten(),
@@ -283,6 +293,18 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
     };
     if fm.series_order.is_some() && fm.series.is_none() {
         check.refuse_key("seriesOrder", "needs a series");
+    }
+    if fm.cover.is_some() && fm.cover_alt.is_none() {
+        check.refuse_key(
+            "coverAlt",
+            "is required with a cover: what the picture shows, in words",
+        );
+    }
+    if fm.cover_alt.is_some() && fm.cover.is_none() {
+        check.refuse_key(
+            "coverAlt",
+            "says what a cover shows, and the tale has no cover",
+        );
     }
     if check.issues.is_empty() {
         Ok(fm)
@@ -361,6 +383,48 @@ impl Check<'_> {
                 String::new()
             }
         }
+    }
+
+    /// A cover: a path in the journal, starting with `/`; never another site, a `data:` address,
+    /// a query or a fragment.
+    fn cover(&mut self, key: &str) -> String {
+        let value = self.any_text(key);
+        let fine = value.starts_with('/')
+            && !value.starts_with("//")
+            && value.len() <= 2048
+            && !value.chars().any(|c| {
+                c.is_control()
+                    || c.is_whitespace()
+                    || matches!(c, '\\' | '?' | '#' | '"' | '\'' | '<' | '>')
+            })
+            && value
+                .split('/')
+                .skip(1)
+                .all(|part| !part.is_empty() && !part.starts_with('.'));
+        if !value.is_empty() && !fine {
+            self.refuse_key(
+                key,
+                "must be a picture in the journal, by its address in the site, such as /images/cover.png (put the file in public/); never another site",
+            );
+        }
+        value
+    }
+
+    /// What a cover shows: plain text on one line, 1 to 200 characters.
+    fn cover_alt(&mut self, key: &str) -> String {
+        let value = self.any_text(key);
+        let count = value.chars().count();
+        if value.trim().is_empty() {
+            self.refuse_key(key, "must say what the cover shows, in words");
+        } else if count > 200 {
+            self.refuse_key(
+                key,
+                &format!("must be at most 200 characters long; it has {count}"),
+            );
+        } else if value.contains(['\n', '\r']) {
+            self.refuse_key(key, "must be one line: it holds a line break");
+        }
+        value
     }
 
     fn date(&mut self, key: &str) -> Option<Date> {
@@ -575,6 +639,53 @@ mod revision_tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_cover_is_a_picture_in_the_journal_with_its_words() {
+        let base = "";
+        let ok = fm(&format!(
+            "{base}cover: /images/c.png\ncoverAlt: A harbour at dawn.\n"
+        ))
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(ok.cover.as_deref(), Some("/images/c.png"));
+        assert_eq!(ok.cover_alt.as_deref(), Some("A harbour at dawn."));
+        assert_eq!(
+            issues(&format!("{base}cover: /images/c.png\n")),
+            ["coverAlt: is required with a cover: what the picture shows, in words"]
+        );
+        assert_eq!(
+            issues(&format!("{base}coverAlt: A harbour.\n")),
+            ["coverAlt: says what a cover shows, and the tale has no cover"]
+        );
+        for bad in [
+            "https://pictures.example/c.png",
+            "//pictures.example/c.png",
+            "data:image/png;base64,AA==",
+            "images/c.png",
+            "/../c.png",
+            "/c.png?v=2",
+            "/a b.png",
+        ] {
+            assert_eq!(
+                issues(&format!("{base}cover: \"{bad}\"\ncoverAlt: A.\n")),
+                [
+                    "cover: must be a picture in the journal, by its address in the site, such as /images/cover.png (put the file in public/); never another site"
+                ],
+                "{bad}"
+            );
+        }
+        assert_eq!(
+            issues(&format!(
+                "{base}cover: /c.png\ncoverAlt: {}\n",
+                "x".repeat(201)
+            )),
+            ["coverAlt: must be at most 200 characters long; it has 201"]
+        );
+        assert_eq!(
+            issues(&format!("{base}cover: /c.png\ncoverAlt: \"\"\n")),
+            ["coverAlt: must say what the cover shows, in words"]
+        );
     }
 
     #[test]

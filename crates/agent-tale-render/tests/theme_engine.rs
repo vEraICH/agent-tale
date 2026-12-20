@@ -950,3 +950,89 @@ fn a_page_or_stylesheet_pointing_at_a_file_the_site_does_not_hold_stops_the_buil
         ]
     );
 }
+
+// ─── rust-09b: a tale's cover ───
+
+/// The welcome tale with these frontmatter lines added.
+fn with_cover(name: &str, lines: &str) -> Temp {
+    let j = journal(name, "");
+    let file = j.read("tales/welcome.md");
+    j.write(
+        "tales/welcome.md",
+        &file.replacen("author: ann\n", &format!("author: ann\n{lines}"), 1),
+    );
+    j
+}
+
+#[test]
+fn a_cover_needs_its_words_its_file_and_the_journal_s_own_site() {
+    let each = |name: &str, lines: &str| {
+        let j = with_cover(name, lines);
+        j.write("public/images/c.png", "a picture\n");
+        errors(&j)
+    };
+    let one = |errors: Vec<String>, end: &str| {
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("tales/welcome.md: "), "{errors:?}");
+        assert!(errors[0].ends_with(end), "{errors:?}");
+    };
+    one(
+        each("cover-no-alt", "cover: /images/c.png\n"),
+        "coverAlt: is required with a cover: what the picture shows, in words",
+    );
+    one(
+        each("alt-no-cover", "coverAlt: A picture.\n"),
+        "coverAlt: says what a cover shows, and the tale has no cover",
+    );
+    one(
+        each(
+            "cover-away",
+            "cover: \"https://pictures.example/c.png\"\ncoverAlt: A picture.\n",
+        ),
+        "never another site",
+    );
+    let j = with_cover(
+        "cover-missing",
+        "cover: /images/gone.png\ncoverAlt: A picture.\n",
+    );
+    assert_eq!(
+        errors(&j),
+        [
+            "tales/welcome.md: cover: /images/gone.png is not a file in public/; put the picture there"
+        ]
+    );
+}
+
+#[test]
+fn a_cover_reaches_the_tale_s_page_and_its_rows_and_a_withdrawn_tale_gives_none() {
+    let j = with_cover(
+        "cover-shown",
+        "cover: /images/c.png\ncoverAlt: A harbour & a boat.\n",
+    );
+    j.write("public/images/c.png", "a picture\n");
+    let s = site(&j);
+    let page = text(&s, "tales/welcome/index.html");
+    assert!(
+        page.contains("\ncover=/images/c.png|A harbour &amp; a boat.\n"),
+        "{page}"
+    );
+    let home = text(&s, "index.html");
+    assert!(
+        home.contains("welcome:/images/c.png|A harbour &amp; a boat.;"),
+        "{home}"
+    );
+    assert!(home.contains("next:|;"));
+    // A linked tale's row carries it too: next links welcome, so welcome is linked from next.
+    let next = text(&s, "tales/next/index.html");
+    assert!(next.contains("\ncover=|\n"));
+    assert!(next.contains("\nlinked_covers=|welcome:/images/c.png;\n"), "{next}");
+    // Withdrawn: no cover anywhere.
+    let j = with_cover(
+        "cover-withdrawn",
+        "cover: /images/c.png\ncoverAlt: A harbour.\nrevisions:\n  - date: 2026-04-03T10:00:00Z\n    by: ann\n    kind: withdraw\n    reason: No longer true.\n",
+    );
+    j.write("public/images/c.png", "a picture\n");
+    let s = site(&j);
+    assert!(text(&s, "tales/welcome/index.html").contains("\ncover=|\n"));
+    assert!(text(&s, "index.html").contains("welcome:|;"));
+}
