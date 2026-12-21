@@ -167,9 +167,9 @@ The settings, all named words:
 Only what a reader sees changes. A tale's date in its file, in the feed and in the other machine files stays as it
 is.
 
-Companion fonts used in the test, each small (about 7 to 12 KB a weight) and chosen as open-licence; **each licence
-is to be checked before a file is bundled:** Anuphan for `modern`, Noto Sans Thai for `news`, IBM Plex Sans Thai for
-`diary`.
+Companion fonts, as built (D47, rust-09d): Anuphan for `modern`, IBM Plex Sans Thai for `news` and for `diary`. The
+test used Noto Sans Thai for `news`; it has no web-font file from its maker, so `news` shares `diary`'s (Vashira,
+21 Dec). Each licence was checked, and the sources and checksums are in the theme's `SOURCES.md`.
 
 **Not tested:** Safari and Firefox (the browser breaks Thai lines, and only Chrome was used); real devices; the Thai
 wording, which Merlin wrote and Vashira has not corrected yet. `screens/<style>-<page>-phone-thai.png` are the fixed
@@ -177,7 +177,8 @@ versions; they show the first board's shorter harbour story.
 
 ## As built: where the theme differs from the screens
 
-Decided by Vashira on 20 Dec 2026, in the review of rust-09a. The theme follows these, not the screens.
+Decided by Vashira on 20 and 21 Dec 2026, in the reviews of rust-09a to rust-09d. The theme follows these, not the
+screens.
 
 | The screens show | The theme does | Why |
 |---|---|---|
@@ -187,11 +188,21 @@ Decided by Vashira on 20 Dec 2026, in the review of rust-09a. The theme follows 
 | "Retelling" beside a tale in "Linked from" | The author and the date only | Nothing lets a tale say it is a retelling yet (`TASKS.md`, rust-17) |
 | "See the change" in the edit mark | Left out | The engine gives a theme nothing to link it to |
 | Three tales under the first on a phone's home page, five on desktop | The same; the page holds five and the stylesheet hides two on a phone | Kept as drawn |
+| `news`'s top bar without "Tales" on desktop | The journal's whole menu, in every style | A journal's menu is the journal's words (D46) |
+| `news`'s "Latest" as a section of its own | "Latest" goes to the front page, and is marked there only | The front page is the latest (Vashira, 20 Dec) |
+| `diary`'s dates as "DEC 26" | "DEC 2026" | Clearer, and it holds in the Buddhist era |
+| `diary`'s name as "working-draft /" | The journal's title, then " /" | A journal has no such short name |
+| `news` in Thai with Noto Sans Thai | IBM Plex Sans Thai, headings in Bold | D47 |
+| The map with the tale "What I got wrong about the cache" selected, in a drawn shape | The most linked tale selected at first; the shape is the engine's layout of the journal's own links | The page is complete with scripts off, and the picture is true to the journal |
+| "Most linked" on a journal of seven tales | Hidden under ten tales, ordered by the tales that link to a tale | Vashira, 20 Dec |
 
 **The theme's Thai words** were approved by Vashira on 20 Dec. His rules: "Tale" stays in English with a capital
 T, in one form; "agent", "human", "Draft", "Replaced" and "Withdrawn" stay in English, and so do "Auto", "Light"
 and "Dark" on the dark-mode control; a series is ซีรีส์. The
 table is `crates/agent-tale-render/themes/default/templates/words/th.html`.
+
+**A known limit:** in a journal of some hundreds of tales the map's dots are too small to tap on a phone. The
+keyboard and the list under the map still reach every tale. To look at again when a journal is that big.
 
 ## Still open, for the brief
 
