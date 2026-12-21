@@ -1,9 +1,16 @@
 {#- Every page. The style is a word on <html> (data-style), so a stylesheet can tell the styles apart
     with one set of templates. The theme's own words come from one table for each language
-    (words/<language>.html); a language with no table reads English. -#}
+    (words/<language>.html); a language with no table reads English.
+
+    Parts only one style shows, each behind a test on the style: news's dark bar, its phone menu
+    and its section strip (parts/head-news.html); diary's side column, which on desktop holds the
+    name, the navigation, the counts and the dark-mode control (parts/head-diary.html and the
+    frame around the page); and news's Latest rail on the list pages (parts/rail.html). A style's
+    own stylesheet, beside its fonts, comes after default.css (D44). -#}
 {%- import "words/en.html" as en -%}{%- import "words/th.html" as th -%}
 {%- set lang = (site.language | split("-") | first) | lower -%}
 {%- set t = th.words if lang == "th" else en.words -%}
+{%- set style = theme.options.style -%}
 <!doctype html>
 <html lang="{{ site.language }}" data-style="{{ theme.options.style }}">
 <head>
@@ -30,10 +37,12 @@
 {% if share.image %}<meta name="twitter:image" content="{{ share.image }}">
 {% endif %}{% endif %}<script src="/assets/mode.js"></script>
 {% include "style/" ~ theme.options.style ~ ".html" %}<link rel="stylesheet" href="/assets/default.css">
-</head>
+{% if style != "modern" %}<link rel="stylesheet" href="/assets/style-{{ style }}/{{ style }}.css">
+{% endif %}</head>
 <body>
 <a class="skip" href="#main">{{ t.skip }}</a>
-<header class="site-head">
+{% if style == "diary" %}<div class="frame">
+{% include "parts/head-diary.html" %}{% elif style == "news" %}{% include "parts/head-news.html" %}{% else %}<header class="site-head">
 <div class="wrap head-row">
 <a class="site-name" href="/">{{ site.title }}</a>
 {% if site.menu %}<nav class="site-nav" aria-label="{{ t.main_nav }}">
@@ -41,10 +50,10 @@
 {% endfor %}</nav>
 {% endif %}</div>
 </header>
-<main id="main" class="{% block main_class %}wrap{% endblock %}">
+{% endif %}{% block before_main %}{% endblock %}<main id="main" class="{% block main_class %}wrap{% endblock %}">
 {% block main %}{% endblock %}
-</main>
-<footer class="site-foot">
+{% block rail %}{% endblock %}</main>
+{% block after_main %}{% endblock %}<footer class="site-foot">
 <div class="wrap foot-row">
 <p class="foot-name">{{ site.title }}</p>
 <div class="foot-tools">
@@ -53,5 +62,6 @@
 {% endif %}</div>
 </div>
 </footer>
-</body>
+{% if style == "diary" %}</div>
+{% endif %}</body>
 </html>

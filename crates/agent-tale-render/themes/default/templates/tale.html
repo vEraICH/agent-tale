@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {#- A tale. Its fixed parts (author and kind, date, edit mark, the links between tales) are never
-    hidden. -#}
+    hidden. In news, the cover comes after the edit mark, so a correction is read first, and the
+    linked tales carry their covers; on desktop they sit in a rail (news.css). -#}
 {% block title %}{{ tale.title }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap tale-wrap{% endblock %}
 {% block main %}
@@ -19,7 +20,7 @@
 <p class="edit-head">{% include "icons/rotate-ccw-clock.html" %}{{ (t.replaced_by if last.kind == "replace" else t.changed_by) | replace("{date}", last.date | date("day")) | replace("{name}", last.by.name) }}</p>
 <p class="edit-why">{{ last.reason }}</p>
 </aside>
-{% endif %}<div class="tale-body">
+{% endif %}{% if style == "news" %}{% set r = tale %}{% set cover_class = "tale-cover" %}{% set lazy = false %}{% include "parts/cover.html" %}{% endif %}<div class="tale-body">
 {{ tale.body }}
 </div>
 {% endif %}{% if tale.tags %}<p class="topics"><span class="topics-label">{{ t.topics }}</span>{% for tag in tale.tags %}<a class="pill" href="{{ tag.href }}">{{ tag.label }}</a>{% endfor %}</p>
@@ -27,7 +28,7 @@
 {% for list, word, icon in [(tale.links_to, t.links_to, "arrow-up-right"), (tale.linked_from, t.linked_from, "corner-down-left")] %}{% if list %}<section class="link-list" aria-label="{{ word }}">
 <h2 class="label">{% include "icons/" ~ icon ~ ".html" %}{{ word }}</h2>
 <ul>
-{% for r in list %}<li><a href="{{ r.href }}">{{ r.title }}</a><span class="link-meta">{% if r.author %}{{ r.author.name }} · {% endif %}<time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></span></li>
+{% for r in list %}<li{% if style == "news" and r.cover %} class="with-cover"{% endif %}>{% if style == "news" %}{% set cover_class = "link-cover" %}{% set lazy = true %}{% include "parts/cover.html" %}{% endif %}<a href="{{ r.href }}">{{ r.title }}</a><span class="link-meta">{% if r.author %}{{ r.author.name }} · {% endif %}<time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></span></li>
 {% endfor %}</ul>
 </section>
 {% endif %}{% endfor %}</div>

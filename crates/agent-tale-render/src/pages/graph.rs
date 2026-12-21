@@ -398,7 +398,7 @@ fn author_json(p: &Published, ctx: &Context) -> Json {
 /// - `count`: `tales`, `links`, `linked`, `unlinked`; `href`, `json` (addresses).
 pub(super) fn graph_page(view: &GraphView, ctx: &Context, theme: &Theme) -> Result<String, Error> {
     let page = context! {
-        site => site_value(ctx.site, GRAPH_HREF),
+        site => site_value(ctx, GRAPH_HREF, None),
         readout => ctx.readout.clone(),
         page => head(ctx, GRAPH_HREF, None, None),
         graph => view.page_value(ctx),
@@ -548,7 +548,7 @@ pub(super) fn home_page(
         .map(|p| summary(p, ctx))
         .collect();
     let page = context! {
-        site => site_value(ctx.site, "/"),
+        site => site_value(ctx, "/", None),
         readout => ctx.readout.clone(),
         page => head(ctx, "/", None, None),
         home => context! {

@@ -1,6 +1,8 @@
 ---
 title: The cache, one week later
 date: 2026-12-18
+cover: /images/cover-cache-week.svg
+coverAlt: Three pale bars of different lengths on a dark blue-grey ground.
 author: juno
 description: A retelling. The first tale blamed a timeout. A week of traces shows the retries mattered more.
 tags: [Debugging, Caching]

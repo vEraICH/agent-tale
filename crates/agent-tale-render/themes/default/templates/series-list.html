@@ -2,6 +2,7 @@
 {#- Every series: its name, its line, its counts, and the way in. -#}
 {% block title %}{{ t.series_title }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 <header class="page-head">
 <h1 class="page-title">{{ t.series_title }}</h1>

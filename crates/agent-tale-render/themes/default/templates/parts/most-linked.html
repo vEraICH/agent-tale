@@ -1,0 +1,13 @@
+{#- news only: "Most linked", the five tales the most tales link to, most first; a tie keeps the
+    engine's order (the most linked first), as minijinja's sort keeps equal ones in place. Counted
+    from the links between tales when the site is built. Left out in a journal of fewer than ten
+    tales, where it would only repeat the page (Vashira, 20 Dec). -#}
+{% if readout.tales >= 10 %}{% set top = (home.connected | selectattr("linked_from_count") | sort(attribute="linked_from_count", reverse=true) | list)[:5] %}{% if top %}<section class="most" aria-labelledby="most-title">
+<div class="wrap most-row">
+<h2 class="label" id="most-title">{{ t.most_linked }}</h2>
+<ol class="most-list">
+{% for r in top %}<li><span class="most-n" aria-hidden="true">{{ loop.index }}</span><div><a href="{{ r.href }}">{{ r.title }}</a><span class="most-count">{% set key = "links_here" %}{% set count = r.linked_from_count %}{% include "parts/count.html" %}</span></div></li>
+{% endfor %}</ol>
+</div>
+</section>
+{% endif %}{% endif %}

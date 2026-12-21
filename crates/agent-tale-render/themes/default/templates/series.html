@@ -2,6 +2,7 @@
 {#- One series: its name, its line, its counts, then its tales in reading order. -#}
 {% block title %}{{ series.name }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
+{% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
 {% set sr = series %}<header class="page-head">
 <p class="label">{{ t.series_title }}</p>

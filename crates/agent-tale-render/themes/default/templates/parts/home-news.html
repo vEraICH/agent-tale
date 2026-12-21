@@ -1,0 +1,33 @@
+{#- news's front page: the lead tale with its cover, which is the page's main heading; the next
+    three in a feed with small covers (on desktop, the Latest rail beside the lead); three more as
+    cards on desktop; then the spotlight. "Most linked" follows, under the page
+    (parts/most-linked.html). -#}
+<div class="news-top">
+{% set r = home.newest %}{% if not r and not site.greeting %}<section class="intro">
+<h1 class="page-title">{{ site.title }}</h1>
+{% if site.description %}<p class="lede">{{ site.description }}</p>
+{% endif %}</section>
+{% endif %}{% if r %}<article class="lead{% if r.cover %} with-cover{% endif %}">
+{% set cover_class = "lead-cover" %}{% set lazy = false %}{% include "parts/cover.html" %}{% include "parts/section-label.html" %}<h1 class="lead-title"><a href="{{ r.href }}">{{ r.title }}</a></h1>
+{% if r.description %}<p class="lead-desc">{{ r.description }}</p>
+{% endif %}{% set with_min = true %}{% include "parts/meta.html" %}
+</article>
+{% endif %}{% set feed = home.tales[1:4] %}{% if feed %}<section class="feed" aria-labelledby="feed-title">
+<h2 class="label rail-title" id="feed-title">{{ t.latest_title }}</h2>
+{% for r in feed %}<article class="feed-row{% if r.cover %} with-cover{% endif %}">
+<p class="rail-date"><time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></p>
+{% include "parts/section-label.html" %}<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
+{% if r.description and not r.cover %}<p class="row-desc">{{ r.description }}</p>
+{% endif %}{% set with_min = false %}{% include "parts/meta.html" %}
+{% set cover_class = "feed-cover" %}{% set lazy = true %}{% include "parts/cover.html" %}</article>
+{% endfor %}<p class="rail-more"><a class="more" href="{{ all_tales.href }}">{{ t.all_tales }}{% include "icons/arrow-right.html" %}</a></p>
+</section>
+{% endif %}</div>
+{% set cards = home.tales[4:7] %}{% if cards %}<div class="cards">
+{% for r in cards %}<article class="card{% if r.cover %} with-cover{% endif %}">
+{% set cover_class = "card-cover" %}{% set lazy = true %}{% include "parts/cover.html" %}{% include "parts/section-label.html" %}<h2 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h2>
+{% if r.description %}<p class="row-desc">{{ r.description }}</p>
+{% endif %}{% set with_min = false %}{% include "parts/meta.html" %}
+</article>
+{% endfor %}</div>
+{% endif %}{% include "parts/spotlight.html" %}

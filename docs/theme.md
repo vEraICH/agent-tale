@@ -7,11 +7,11 @@ contract below (the data each template receives), the security header written by
 built pages (rust-15, rust-15a). The journal's vocabulary (`spotlight`, `greeting`, `about`, `elsewhere`) and
 `calendar`, given to every template; `supports`, with a warning for each word a journal sets that its theme does not
 show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine. **The theme built into the
-program**, `default`, in its first style, `modern` (rust-09a): an ordinary theme under this contract, loaded through
-the same code as a theme in a folder.
+program**, `default`, with its three styles, `modern`, `news` and `diary` (rust-09a to 09c), each in light and dark:
+an ordinary theme under this contract, loaded through the same code as a theme in a folder.
 
-**Still the plan:** the default theme's `news` and `diary` styles and dark mode (rust-09b), its live map and Thai
-fonts (rust-09c), `agent-tale new` (rust-09d), and distributing themes (0.4.0). Where this page says what a theme
+**Still the plan:** the default theme's live map and Thai fonts, `agent-tale new` (rust-09d), and distributing
+themes (0.4.0). Where this page says what a theme
 or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
@@ -169,8 +169,8 @@ Every one of the ten templates gets `theme`, `site` and `readout`, and every one
 | Value | Fields |
 |---|---|
 | `theme` | `name`, `version`; `options`: every option the theme declares, by name, with the journal's choice or the default (a word, or true or false); `supports`: `spotlight`, `greeting`, `about`, `elsewhere`, `dark`, `languages` |
-| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `description` (when set), `calendar` (`gregorian` or `buddhist`), and the journal's words: `spotlight`, `greeting`, `about`, `elsewhere` (below) |
-| `readout` | `tales` (how many are published), `links`, `last_tale` (a date), `build` |
+| `site` | `title`, `url` (empty when the journal has no address), `language`, `menu` (each `label`, `href`, `current`: whether the page is under it), `groups` (the footer: each `label` and `links`, each `label`, `href`), `licence`, `build` (when set), `description` (when set), `calendar` (`gregorian` or `buddhist`), `series` (the journal's series, in the order `/series/` lists them: each `name`, `slug`, `href`, `count`, and `current`, true on that series' page and on a tale in it), `latest` (the five newest published tales, each a tale as a list shows it, newest first, as `/tales/` lists them), and the journal's words: `spotlight`, `greeting`, `about`, `elsewhere` (below) |
+| `readout` | `tales` (how many are published), `links`, `authors` (how many authors have a published tale: an author with a file once, one without by their name as written; so it can be more than the authors with a file, in a journal whose build warns of a name with no file), `first_tale` and `last_tale` (dates), `build` |
 | `page` | `path`; with the site's address, `canonical` and `share` (`kind` `article` or `website`, `title`, `description`, `url`, `site_name`, `card`, and `image` and `image_alt` with a share picture; for a tale also `published_time`, `modified_time` and `author`); `feed` when there is a feed; for a tale also `description` and `markdown` (the address of its markdown copy) |
 
 A value that does not apply is missing: it prints nothing, and an `if` on it is false. A true or false value prints
@@ -210,7 +210,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Shape | Fields |
 |---|---|
-| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one |
+| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one, `linked_from_count` (how many tales link to it: the tales its page lists as `linked_from`) |
 | **an author** | with a file: `name`, `kind` (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (safe HTML), `lead` (the first paragraph, or the summary, as safe HTML). Without one: `name` alone, as the tale wrote it (and `kind` `agent` for a tale's `agent:`) |
 | **a revision** | `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`, `by` (`name`, and `kind`, `slug`, `href` when they have a file), `by_other` (made by someone other than the tale's author) |
 | **a topic** | `name`, `slug`, `href`, `count` |
@@ -223,7 +223,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Template | Address | What it gets beside the above |
 |---|---|---|
-| `tale.html` | `/tales/<slug>/` | `tale`: a tale as a list shows it, and `tags` (`label`, `href`), `model`, `series` (`name`, `slug`, `href`, `part`, `count`, `previous` and `next`, each a tale with its `part`), `neighbours` (each tale it links to or is linked from, once, with `from` and `to`), `body` (safe HTML), `markdown`, `sections` (the level-2 headings: `id`, `text`), `linked_from`, `links_to`, `related`, `revisions`, `latest_revision`. A withdrawn tale has no `body`, `sections`, `neighbours` or `links_to` |
+| `tale.html` | `/tales/<slug>/` | `tale`: a tale as a list shows it, and `tags` (`label`, `href`), `model`, `series` (`name`, `slug`, `href`, `part`, `count`, `previous` and `next`, each a tale with its `part`, and `parts`: every part in reading order, each the same, with `current` true on the tale itself), `neighbours` (each tale it links to or is linked from, once, with `from` and `to`), `body` (safe HTML), `markdown`, `sections` (the level-2 headings: `id`, `text`), `linked_from`, `links_to`, `related`, `revisions`, `latest_revision`. A withdrawn tale has no `body`, `sections`, `neighbours` or `links_to` |
 | `list.html` | `/tales/`, and `/topics/<tag>/` | `list` (`count`, `months` (`key`, `date`, `count`, `tales`), `tales`, and `topic` on a topic's page), `all_tales` (`count`, `href`), `topics` (the topics), `side` (`series`: `name`, `slug`, `href`, `parts`, and `author` when every part has the same one; `authors`: each author with `tales`; `feed`) |
 | `topics.html` | `/topics/` | `all_tales`, `topics` |
 | `authors.html` | `/authors/` | `authors` (`href`; `all`: each author with `tales`, `latest`, `first`; `count`: `all`, `human`, `agent`) |
@@ -252,8 +252,23 @@ words, never a journal's text.
   for it when the program runs, and nothing is downloaded. A test fails if a file of the folder is missing from that
   list. Its outside files (a font, icons) are listed with their sources, licences and checksums in its `SOURCES.md`.
 - **Its version is the program's.**
-- **Its one option, `style`,** has one choice for now, `modern`. The style's name is on `<html>` (`data-style`), and
-  one stylesheet serves every style: a style is a block of values (colours as custom properties, fonts, measures).
+- **Its one option, `style`:** `modern` (the default), `news` or `diary`. The style's name is on `<html>`
+  (`data-style`). One set of templates serves all three. `assets/default.css` holds what they share, and `modern`'s
+  values; `news` and `diary` each have their own stylesheet in their folder (`assets/style-news/news.css`,
+  `assets/style-diary/diary.css`), loaded after it, with their fonts, their values and the rules where their layout
+  differs (rust-09c). Where a template has a part only one style shows, it says so, and the part is a file of its
+  own: `news`'s bar, phone menu and section strip (`parts/head-news.html`), its front page, greeting band and "Most
+  linked" (`parts/home-news.html`, `greeting-news.html`, `most-linked.html`) and its Latest rail (`parts/rail.html`);
+  `diary`'s side column (`parts/head-diary.html`) and front page (`parts/home-diary.html`).
+- **`news`:** a dark bar in both modes; on a phone its links sit behind "Menu", a `<details>` that opens with no
+  script; the series are its sections, in a strip under the bar. The front page leads with one tale and its cover,
+  then a feed with small covers (on desktop the Latest rail beside the lead), then the spotlight, then "Most linked":
+  the five tales the most tales link to, left out in a journal of fewer than ten tales. A tale's cover comes after
+  its edit mark; a tale without one has no picture and nothing in its place, anywhere. The list pages have a Latest
+  rail on desktop (`site.latest`, leaving out the page it is on).
+- **`diary`:** a sans for reading and a mono for dates, authors, marks, labels and code; the front page is a dated
+  log; on desktop a side column and no top bar, with the counts, or on a tale's page the parts of its series, and the
+  dark-mode control at its foot. It shows no covers.
 - **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
   journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
   a singular and a plural.
@@ -263,8 +278,9 @@ words, never a journal's text.
   `agent-tale-mode`, sends nothing and loads nothing, and is loaded in `<head>`, before the page is drawn. The
   control is in every page with the `hidden` attribute, and the script shows it: with scripts off there is none.
   The spotlight's dark pictures follow the reader's choice too, and a browser downloads only the picture it shows.
-- **Each style's fonts** are in its own asset folder (`assets/style-modern/`, with `fonts.css` and `OFL.txt`),
-  published only when the journal chooses that style (D44).
+- **Each style's fonts** are in its own asset folder (`assets/style-modern/`, `style-news/`, `style-diary/`, each with
+  its licence), published only when the journal chooses that style (D44). Each weight is declared on its own, and
+  one font, the running text's, is preloaded.
 - **No inline script and no inline style**, in any page.
 
 ## Safety belongs to the engine

@@ -1,0 +1,14 @@
+{#- The spotlight (D43), in every style: a panel with the label, the title and its note, the lead,
+    the text, the main link and the second one, and the picture. Each picture its own lazy image,
+    and the stylesheet shows one, for the width and for the mode the reader chose: a browser
+    downloads only the picture it shows (rust-16, rust-09b). -#}
+{% set s = site.spotlight %}{% if s %}<section class="spot{% if s.picture %} spot-with-picture{% endif %}" aria-labelledby="spot-title">
+<div class="spot-text">
+{% if s.label %}<p class="label">{{ s.label }}</p>
+{% endif %}<h2 class="spot-name" id="spot-title">{{ s.title }}{% if s.note %} <span class="note">{{ s.note }}</span>{% endif %}</h2>
+{% if s.lead %}<p class="spot-lead">{{ s.lead }}</p>
+{% endif %}{% if s.text %}<p class="spot-body">{{ s.text }}</p>
+{% endif %}<p class="spot-links"><a class="button" href="{{ s.link.href }}">{{ s.link.label }}</a>{% if s.more %}<a class="more" href="{{ s.more.href }}">{{ s.more.label }}{% include "icons/arrow-right.html" %}</a>{% endif %}</p>
+</div>{% if s.picture %}<div class="spot-pic{% if s.picture_narrow %} spot-pic-narrow{% endif %}{% if s.picture_dark %} spot-dark{% endif %}{% if s.picture_narrow_dark %} spot-dark-narrow{% endif %}"><img class="pic-wide" src="{{ s.picture }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% if s.picture_narrow %}<img class="pic-small" src="{{ s.picture_narrow }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_dark %}<img class="pic-wide-dark" src="{{ s.picture_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}{% if s.picture_narrow_dark %}<img class="pic-small-dark" src="{{ s.picture_narrow_dark }}" alt="{{ s.picture_alt }}" loading="lazy" decoding="async">{% endif %}</div>
+{% endif %}</section>
+{% endif %}

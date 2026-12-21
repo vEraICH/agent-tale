@@ -1039,3 +1039,201 @@ fn a_cover_reaches_the_tale_s_page_and_its_rows_and_a_withdrawn_tale_gives_none(
     assert!(text(&s, "tales/welcome/index.html").contains("\ncover=|\n"));
     assert!(text(&s, "index.html").contains("welcome:|;"));
 }
+
+// ─── What every page gets, added for the default theme's news and diary (rust-09c) ───
+
+/// What the new values print, at the start of every page's body.
+const FACTS: &str = "\nFACTS series=[{% for s in site.series %}{{ s.slug }}:{{ s.name }}:{{ s.href }}:{{ s.count }}:{{ s.current }};{% endfor %}] authors={{ readout.authors }} first={{ readout.first_tale | date(\"ymd\") if readout.first_tale }} last={{ readout.last_tale | date(\"ymd\") if readout.last_tale }}{% if tale %} parts=[{% for p in tale.series.parts %}{{ p.part }}:{{ p.slug }}:{{ p.current }};{% endfor %}] linked={{ tale.linked_from_count }}/{{ tale.linked_from | length }}{% endif %}{% if home %} rows=[{% for r in home.tales %}{{ r.slug }}:{{ r.linked_from_count }};{% endfor %}]{% endif %} END\n";
+
+/// `site.latest`, on a line of its own.
+const LATEST: &str = "\nLATEST [{% for r in site.latest %}{{ r.slug }}{% if r.withdrawn %}(w){% endif %};{% endfor %}]\n";
+
+fn latest(site: &SiteFiles, path: &str) -> String {
+    let page = text(site, path);
+    let start = page
+        .find("LATEST [")
+        .unwrap_or_else(|| panic!("{path}: {page}"));
+    let end = page[start..]
+        .find(']')
+        .map_or(page.len(), |e| start + e + 1);
+    page[start + 7..end].to_owned()
+}
+
+fn facts(site: &SiteFiles, path: &str) -> String {
+    let page = text(site, path);
+    let start = page
+        .find("FACTS ")
+        .unwrap_or_else(|| panic!("{path}: {page}"));
+    let end = page[start..].find(" END").map_or(page.len(), |e| start + e);
+    page[start + 6..end].to_owned()
+}
+
+/// The journal of `journal`, with three more tales: one in no series by someone with no file,
+/// one withdrawn as the series' third part (by an agent named only in the tale), and a draft,
+/// the earliest, by a fourth author.
+fn with_series_and_counts(name: &str) -> Temp {
+    let j = journal(name, "");
+    j.write(
+        "tales/solo.md",
+        "---\ntitle: Solo\ndate: 2026-04-05\nauthor: Bob\n---\nAlone, after [[welcome]].\n",
+    );
+    j.write(
+        "tales/gone.md",
+        "---\ntitle: Gone\ndate: 2026-04-03\nagent: Cy\nseries: Pair\nseriesOrder: 3\nrevisions:\n  - date: 2026-04-04T10:00:00Z\n    by: ann\n    kind: withdraw\n    reason: No longer true.\n---\nIt said [[welcome]].\n",
+    );
+    j.write(
+        "tales/early.md",
+        "---\ntitle: Early\ndate: 2026-03-01\nauthor: Dee\nseries: Pair\nseriesOrder: 4\ndraft: true\n---\nNot yet.\n",
+    );
+    j.base("", &format!("{FACTS}{LATEST}"));
+    j
+}
+
+#[test]
+fn every_page_gets_the_series_the_authors_and_the_first_tale() {
+    let j = with_series_and_counts("facts");
+    let s = site(&j);
+    // The withdrawn tale counts and stands in its series as it does in previous and next; the
+    // draft does not, outside dev.
+    let none =
+        "series=[pair:Pair:/series/pair/:3:False;] authors=3 first=2026-04-01 last=2026-04-05";
+    for path in [
+        "index.html",
+        "tales/index.html",
+        "topics/index.html",
+        "authors/index.html",
+        "authors/ann/index.html",
+        "series/index.html",
+        "graph/index.html",
+        "404.html",
+        "tales/solo/index.html",
+    ] {
+        assert!(
+            facts(&s, path).starts_with(none),
+            "{path}: {}",
+            facts(&s, path)
+        );
+        // The newest first, the withdrawn tale among them as the list of all tales has it.
+        assert_eq!(latest(&s, path), "[solo;gone(w);next;welcome;]", "{path}");
+    }
+    // The current series: its own page, and a tale in it.
+    let current = "series=[pair:Pair:/series/pair/:3:True;]";
+    for path in [
+        "series/pair/index.html",
+        "tales/welcome/index.html",
+        "tales/gone/index.html",
+    ] {
+        assert!(
+            facts(&s, path).starts_with(current),
+            "{path}: {}",
+            facts(&s, path)
+        );
+    }
+    // A tale's series, every part in reading order, the tale itself current.
+    assert!(
+        facts(&s, "tales/next/index.html")
+            .contains(" parts=[1:welcome:False;2:next:True;3:gone:False;] "),
+        "{}",
+        facts(&s, "tales/next/index.html")
+    );
+    // A tale in no series has no parts.
+    assert!(facts(&s, "tales/solo/index.html").contains(" parts=[] "));
+    // How many tales link to a tale: the same tales its page lists as linked from.
+    let welcome = facts(&s, "tales/welcome/index.html");
+    let shown = welcome
+        .rsplit("linked=")
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    let (count, listed) = shown.split_once('/').unwrap_or_default();
+    assert_eq!(count, listed, "{welcome}");
+    assert!(count.parse::<usize>().unwrap_or(0) >= 2, "{welcome}");
+    assert!(
+        facts(&s, "index.html").ends_with(&format!("rows=[solo:0;gone:0;next:0;welcome:{count};]")),
+        "{}",
+        facts(&s, "index.html")
+    );
+
+    // With drafts shown (dev), the draft counts as dev shows it.
+    let dev_latest = journal::site(
+        &j.0,
+        &Options {
+            drafts: true,
+            ..Options::default()
+        },
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(
+        latest(&dev_latest, "404.html"),
+        "[solo;gone(w);next;welcome;early;]"
+    );
+    let dev = journal::site(
+        &j.0,
+        &Options {
+            drafts: true,
+            ..Options::default()
+        },
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(
+        facts(&dev, "index.html")
+            .starts_with("series=[pair:Pair:/series/pair/:4:False;] authors=4 first=2026-03-01"),
+        "{}",
+        facts(&dev, "index.html")
+    );
+}
+
+#[test]
+fn a_journal_with_no_series_gets_none_and_its_tales_no_parts() {
+    let j = journal("facts-no-series", "");
+    for file in ["tales/welcome.md", "tales/next.md"] {
+        let text = j.read(file);
+        let without: String = text
+            .lines()
+            .filter(|l| !l.starts_with("series"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        j.write(file, &without);
+    }
+    j.base("", FACTS);
+    let s = site(&j);
+    for path in [
+        "index.html",
+        "series/index.html",
+        "tales/next/index.html",
+        "404.html",
+    ] {
+        assert!(
+            facts(&s, path).starts_with("series=[] authors=1 first=2026-04-01 last=2026-04-02"),
+            "{path}: {}",
+            facts(&s, path)
+        );
+    }
+    assert!(facts(&s, "tales/next/index.html").contains(" parts=[] linked=0/0"));
+    assert!(facts(&s, "tales/welcome/index.html").contains(" parts=[] linked=1/1"));
+}
+
+#[test]
+fn site_latest_holds_the_five_newest_tales_on_every_page() {
+    let j = journal("facts-latest", "");
+    for day in 3..=9 {
+        j.write(
+            &format!("tales/day-{day}.md"),
+            &format!("---\ntitle: Day {day}\ndate: 2026-04-0{day}\n---\nWords.\n"),
+        );
+    }
+    j.base("", LATEST);
+    let s = site(&j);
+    for path in [
+        "index.html",
+        "tales/day-3/index.html",
+        "authors/index.html",
+        "404.html",
+    ] {
+        assert_eq!(
+            latest(&s, path),
+            "[day-9;day-8;day-7;day-6;day-5;]",
+            "{path}"
+        );
+    }
+}

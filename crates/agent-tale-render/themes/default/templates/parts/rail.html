@@ -1,0 +1,11 @@
+{#- news only, on desktop: the Latest rail beside a list page, the three newest tales (site.latest),
+    leaving out the page the reader is on. -#}
+{% if style == "news" %}{% set rail = (site.latest | rejectattr("href", "eq", page.path) | list)[:3] %}{% if rail %}<aside class="rail" aria-labelledby="rail-title">
+<h2 class="label rail-title" id="rail-title">{{ t.latest_title }}</h2>
+{% for r in rail %}<article class="feed-row">
+<p class="rail-date"><time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></p>
+<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
+{% set with_min = false %}{% include "parts/meta.html" %}
+</article>
+{% endfor %}</aside>
+{% endif %}{% endif %}

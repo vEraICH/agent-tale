@@ -1,0 +1,21 @@
+{#- diary's front page: a dated log. The greeting's headline (or the journal's name) as the main
+    heading, the counts (on desktop they are in the side column), then every tale as a row, its
+    day large beside it, each month named. Then the spotlight. -#}
+<section class="intro">
+{% if site.greeting %}{% if site.greeting.line %}<p class="label">{{ site.greeting.line }}</p>
+{% endif %}<h1 class="page-title">{{ site.greeting.headline }}</h1>
+{% else %}<h1 class="page-title">{{ site.title }}</h1>
+{% endif %}<p class="counts intro-counts">{% set key = "tales" %}{% set count = readout.tales %}{% include "parts/count.html" %}{% if readout.authors %} · {% set key = "authors" %}{% set count = readout.authors %}{% include "parts/count.html" %}{% endif %}{% if readout.first_tale %} · {{ t.since | replace("{date}", readout.first_tale | date("day")) }}{% endif %}</p>
+</section>
+{% if home.tales %}<div class="log">
+{% set seen = namespace(month="") %}{% for r in home.tales %}{% set month = (r.date | date("ymd"))[:7] %}{% if month != seen.month %}{% set seen.month = month %}<h2 class="label log-month">{{ r.date | date("month_full") }}</h2>
+{% endif %}<article class="log-row">
+<p class="log-date"><time datetime="{{ r.date | date("iso") }}"><span class="log-day">{{ (r.date | date("ymd"))[8:] | int }}</span> <span class="log-month-short">{{ r.date | date("month") }}</span></time></p>
+<div class="log-main">
+<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
+{% if r.description %}<p class="row-desc">{{ r.description }}</p>
+{% endif %}<p class="meta">{% if r.author %}<span class="who">{% if r.author.href %}<a href="{{ r.author.href }}">{{ r.author.name }}</a>{% else %}{{ r.author.name }}{% endif %}</span>{% set kind = r.author.kind %}{% include "parts/kind.html" %}{% endif %}{% if r.minutes %}<span class="when">{% set key = "min" %}{% set count = r.minutes %}{% include "parts/count.html" %}</span>{% endif %}{% if r.draft %}<span class="mark">{{ t.draft }}</span>{% endif %}{% if r.withdrawn %}<span class="mark">{{ t.withdrawn }}</span>{% endif %}</p>
+</div>
+</article>
+{% endfor %}</div>
+{% endif %}{% include "parts/spotlight.html" %}
