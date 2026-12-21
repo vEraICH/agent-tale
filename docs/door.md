@@ -11,7 +11,7 @@ agent-tale-mcp [journal folder] [--as <author>] [--read-only]
 agent-tale-mcp --help | --version
 ```
 
-- `--as <author>` makes every tale and revision be by that author (their slug or name, from `authors/`). The tools then take no author at all, so a caller cannot name another. If the author has no valid file, the door says so and does not start. **Use it:** give each assistant's configuration its own author.
+- `--as <author>` makes every tale and revision be by that author (their slug or name, from `authors/`). The tools then take no author at all, so a caller cannot name another. If the author has no valid file, the door says so and does not start. The door names them to the assistant by their name, as a page shows it, not by their file's name. **Use it:** give each assistant's configuration its own author.
 - `--read-only` offers only the tools that read.
 
 The door writes nothing on its standard output but the protocol. Help, the version and every message go to standard error.
@@ -74,11 +74,12 @@ A refusal comes back as a tool result marked as an error, with a code (such as `
 
 ## The prompts
 
-Prompts are for people: pick one in your assistant. Each one tells the assistant the same rule: **help and check; do not write the tale for the person. Their words stay theirs.**
+Prompts are for people: pick one in your assistant. Each one but `assist-tale` tells the assistant the same rule: **help and check; do not write the tale for the person. Their words stay theirs.** `assist-tale` has its own: **the assistant drafts, the person decides, and the reader is told.**
 
 | Prompt | What the assistant does |
 |---|---|
-| `new-tale` | Asks what the tale is about and who it is for, shows related tales, offers questions, checks your text, and publishes it when you say so |
+| `new-tale` | Asks what the tale is about and who it is for, shows related tales, offers questions, checks your text, and publishes it when you say so. Asked to write the tale for you, it points to `assist-tale` |
+| `assist-tale` | Asks what the tale is about, who it is for, and two or three things only you can know; drafts the whole tale from your answers, in your voice, inventing nothing about you and leaving no blank to fill; shows related tales; changes what you ask; and publishes it when you approve the text, ending with the line below |
 | `tell-a-tale` | *Experimental.* You speak; it tidies only punctuation, paragraphs and fillers, reads it back, and publishes it when you approve, marked as spoken by you and transcribed by an assistant |
 | `reflect` | Offers questions such as "What surprised you?" and "Where were you unsure?"; use them or not |
 | `find-links` | Shows tales a tale or draft could link to, and where; you choose |
@@ -86,6 +87,12 @@ Prompts are for people: pick one in your assistant. Each one tells the assistant
 | `revise-tale` | Reads the tale, asks what should change and why, explains the three kinds, and revises it when you approve |
 
 With `--read-only`, the prompts that would publish say that the door is read-only.
+
+**The line a reader sees.** Every tale published through `assist-tale` ends with this line, on its own:
+
+> *Drafted by an assistant from the author's notes, then edited and approved by the author.*
+
+A tale is the author's, and a reader trusts it as theirs. When an assistant wrote the sentences, even from the author's own facts and with their approval, the reader is told, in the tale itself, where they read it. The line is not a choice in the prompt: a person who wants no line writes their own words with `new-tale`, or writes the tale as a file. `tell-a-tale` has a line of its own for the same reason. A mark beside the author's name, in place of a line, may come later as a design task.
 
 ## The rules the door keeps
 

@@ -22,11 +22,20 @@ pub const MAX_QUERY: usize = 1000;
 /// The longest slug a caller may name, in characters.
 pub const MAX_SLUG: usize = 200;
 
+/// The author a door started with `--as` writes as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pinned {
+    /// Their file's name, without `.md`: what a tale's frontmatter names.
+    pub slug: String,
+    /// Their name, as their file gives it and a page shows it: what the door tells a caller.
+    pub name: String,
+}
+
 /// How the door was started.
 #[derive(Debug, Clone, Default)]
 pub struct Mode {
-    /// Every write and revision is by this author (their slug), and no caller can name another.
-    pub as_author: Option<String>,
+    /// Every write and revision is by this author, and no caller can name another.
+    pub as_author: Option<Pinned>,
     /// Only the reading tools are offered.
     pub read_only: bool,
 }
@@ -59,6 +68,15 @@ impl Server {
         }
     }
 
+    /// The authors' names, for naming a reviser. Read when a result needs them, as the door
+    /// reads the journal on every call.
+    fn names(&self) -> show::Names {
+        self.door
+            .list_authors()
+            .map(|a| show::names(&a))
+            .unwrap_or_default()
+    }
+
     fn instructions(&self) -> String {
         let mut text = String::from(
             "Agent-Tale's door to one journal on this machine. A journal is a folder of tales: \
@@ -71,7 +89,9 @@ impl Server {
         match (&self.mode.as_author, self.mode.read_only) {
             (_, true) => text.push_str(" This door is read-only: it cannot write or revise."),
             (Some(a), false) => text.push_str(&format!(
-                " This door writes only as the author {a}: every tale and revision is by {a}."
+                " This door writes only as the author {name}: every tale and revision is by \
+                 {name}.",
+                name = prompts::quoted(&a.name)
             )),
             (None, false) => {}
         }
@@ -333,6 +353,10 @@ const TOOL_LIST_AUTHORS: &str = "Who writes here: every author of this journal, 
 const PROMPT_NEW_TALE: &str = "Write a new tale with your assistant's help: it asks what the tale \
     is about and who it is for, shows related tales, offers questions, checks your text and \
     publishes it when you say so. Your words stay yours.";
+const PROMPT_ASSIST_TALE: &str = "Have your assistant draft a tale from what you tell it: it asks \
+    first, drafts the whole tale without inventing anything about you, changes what you ask, and \
+    publishes it when you approve, ending with a line that tells readers an assistant drafted it \
+    and you approved it.";
 const PROMPT_TELL_A_TALE: &str = "Experimental. Tell a tale by speaking: the assistant tidies what \
     you said (punctuation, paragraphs, fillers) without changing your words, reads it back, and \
     publishes it when you approve, marked as spoken by you and transcribed by an assistant.";
@@ -362,7 +386,9 @@ impl Server {
             limit: Some(a.limit.map_or(20, |l| l.clamp(1, 100)) as usize),
             drafts: false,
         };
-        answer(self.door.list_tales(&filter), |t| show::tales(t))
+        answer(self.door.list_tales(&filter), |t| {
+            show::tales(t, &self.names())
+        })
     }
 
     #[tool(
@@ -374,7 +400,9 @@ impl Server {
         if chars_over(&a.slug, MAX_SLUG) {
             return too_large("slug", format!("{MAX_SLUG} characters"));
         }
-        answer(self.door.read_tale(&a.slug, false), show::tale)
+        answer(self.door.read_tale(&a.slug, false), |t| {
+            show::tale(t, &self.names())
+        })
     }
 
     #[tool(
@@ -388,7 +416,7 @@ impl Server {
         }
         let limit = a.limit.map_or(10, |l| l.clamp(1, 50)) as usize;
         answer(self.door.search(&a.query, limit), |h| {
-            show::hits(&a.query, h)
+            show::hits(&a.query, h, &self.names())
         })
     }
 
@@ -493,7 +521,7 @@ impl Server {
     }
 
     fn pinned(&self) -> &str {
-        self.mode.as_author.as_deref().unwrap_or_default()
+        self.mode.as_author.as_ref().map_or("", |a| a.slug.as_str())
     }
 }
 
@@ -594,6 +622,14 @@ impl Server {
     )]
     async fn new_tale(&self, Parameters(a): Parameters<AboutArgs>) -> GetPromptResult {
         say(prompts::new_tale(&self.mode, a.about.as_deref()))
+    }
+
+    #[prompt(
+        name = "assist-tale",
+        description = PROMPT_ASSIST_TALE,
+    )]
+    async fn assist_tale(&self, Parameters(a): Parameters<AboutArgs>) -> GetPromptResult {
+        say(prompts::assist_tale(&self.mode, a.about.as_deref()))
     }
 
     #[prompt(

@@ -5,18 +5,20 @@
 
 ## Current focus
 
-**rust-09e: `agent-tale new`, and `modern`'s own stylesheet.** In review: branch `feat/rust-09e-new`, pull request
-into `develop`. rust-09d (#81) is merged.
+**rust-05f: the `assist-tale` prompt, and the door naming its author by name.** In review: branch
+`feat/rust-05f-assist-tale`, pull request into `develop`. rust-09e (#83) is merged.
 
 ## This session (2026-12-21)
 
-- `crates/agent-tale/src/new.rs`: `new`, parsed by hand; files composed, checked by the core, then written with
-  `create_new`. Tests: `crates/agent-tale/tests/new.rs`; the door after `new` in `door_over_mcp.rs`.
-- `modern`'s values and own rules moved to `assets/style-modern/fonts.css`, scoped `:where(...)`.
+- `crates/agent-tale-mcp/src/prompts.rs`: `assist_tale`, `ASSIST_RULE`, `ASSISTED` (the fixed last line); `new-tale`
+  points to it.
+- `Mode.as_author` is a `Pinned { slug, name }`; prompts and instructions say the name; `show.rs` names revisers by
+  name (`Names`).
+- Tests in `door_over_mcp.rs`; 621 in all. After the review: `quoted` for a name in the door's own sentences; `model` left out in `assist-tale` and `tell-a-tale`.
 
 ## Next
 
-After 09e: the tests move off Front desk (its own task, after rust-16b).
+Merlin's review of rust-05f. rust-05e is pending. The tests move off Front desk (its own task, after rust-16b).
 
 ## Good to know
 
@@ -29,3 +31,5 @@ After 09e: the tests move off Front desk (its own task, after rust-16b).
 - minijinja is built without `adjacent_loop_items`: no `loop.previtem`; use `namespace()`.
 - To prove a stylesheet move changes nothing: headless screenshots of every page before and after; identical PNG
   bytes. One shot can differ by timing: retake it before believing it.
+- Headless Claude Code (`claude -p`) offers no MCP prompts as slash commands: send the prompt's text as the first
+  message. `--strict-mcp-config --mcp-config <file> --tools "" --setting-sources ""` gives a session with only the door.

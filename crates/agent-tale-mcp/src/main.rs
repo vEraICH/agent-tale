@@ -20,7 +20,7 @@ use agent_tale_door::Door;
 use rmcp::ServiceExt;
 use rmcp::transport::async_rw::AsyncRwTransport;
 
-use crate::server::{Mode, Server};
+use crate::server::{Mode, Pinned, Server};
 
 const HELP: &str = "agent-tale-mcp: the door to a journal, for an assistant on this machine.
 
@@ -136,7 +136,8 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    // --as must name an author with a valid file; the door then writes as their slug.
+    // --as must name an author with a valid file; the door then writes as their slug, and
+    // names them to a caller by their name.
     let as_author = match as_author {
         None => None,
         Some(name) => {
@@ -148,7 +149,10 @@ fn main() -> ExitCode {
                 }
             };
             match authors.iter().find(|a| a.slug == name || a.name == name) {
-                Some(a) => Some(a.slug.clone()),
+                Some(a) => Some(Pinned {
+                    slug: a.slug.clone(),
+                    name: a.name.clone(),
+                }),
                 None => {
                     eprintln!(
                         "agent-tale-mcp: --as {name:?}: no author with that slug or name has a \
