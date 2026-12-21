@@ -276,15 +276,15 @@ fn news_s_home_leads_with_one_tale_then_a_feed_cards_and_the_spotlight() {
 fn a_tale_without_a_cover_has_no_picture_and_nothing_in_its_place() {
     let s = site(&styled("news").0);
     let home = text(&s, "index.html");
-    // notes-to-the-engineer has no cover: its feed row is plain, with its description instead.
+    // The Thai tale has no cover: its feed row is plain, with its description instead.
     let row = home
         .split("<article class=\"feed-row")
         .map(|r| r.split("</article>").next().unwrap_or_default())
-        .find(|r| r.contains("notes-to-the-engineer-who-inherits-this"))
+        .find(|r| r.contains("write-it-down-before-you-forget"))
         .unwrap_or_default();
     assert!(row.starts_with("\">"), "{row}");
     assert!(!row.contains("<img"), "{row}");
-    assert!(row.contains("<p class=\"row-desc\">"), "{row}");
+    assert!(row.contains("<p class=\"row-desc\" lang=\"th\">"), "{row}");
     // A card without one.
     let card = home
         .split("<article class=\"card")
@@ -376,9 +376,10 @@ fn with_more_tales(name: &str, more: usize) -> Temp {
 
 #[test]
 fn most_linked_waits_for_ten_tales_and_then_lists_five_most_linked_first() {
-    let nine = text(&site(&with_more_tales("nine", 2).0), "index.html");
+    // The Working Draft has eight tales: one more makes nine, two make ten.
+    let nine = text(&site(&with_more_tales("nine", 1).0), "index.html");
     assert!(!nine.contains("class=\"most\""));
-    let ten = text(&site(&with_more_tales("ten", 3).0), "index.html");
+    let ten = text(&site(&with_more_tales("ten", 2).0), "index.html");
     let band = &ten[ten.find("<section class=\"most\"").unwrap_or(0)..];
     assert!(band.contains("<h2 class=\"label\" id=\"most-title\">Most linked</h2>"));
     let rows: Vec<&str> = band.split("<li>").skip(1).collect();
@@ -451,7 +452,7 @@ fn diary_is_a_dated_log_with_a_side_column_and_its_control_in_it() {
     let s = site(&styled("diary").0);
     let home = text(&s, "index.html");
     // Every tale a row, no lead tale; the month named once.
-    assert_eq!(home.matches("<article class=\"log-row\">").count(), 7);
+    assert_eq!(home.matches("<article class=\"log-row\">").count(), 8);
     assert_eq!(home.matches("<h2 class=\"label log-month\">").count(), 1);
     assert!(home.contains("<span class=\"log-day\">18</span>"));
     assert!(!home.contains("class=\"latest\"") && !home.contains("class=\"lead"));
@@ -459,7 +460,7 @@ fn diary_is_a_dated_log_with_a_side_column_and_its_control_in_it() {
     assert!(
         home.contains("The Working Draft<span class=\"slash\" aria-hidden=\"true\">/</span></a>")
     );
-    assert!(home.contains("<p class=\"side-counts\"><span>7 tales</span><span>3 authors</span><span>since 8 Dec 2026</span></p>"));
+    assert!(home.contains("<p class=\"side-counts\"><span>8 tales</span><span>3 authors</span><span>since 8 Dec 2026</span></p>"));
     // One frame around the page, with the footer and its control inside it: on desktop the
     // footer is the bottom of the side column (diary.css).
     assert_eq!(home.matches("<div class=\"frame\">").count(), 1);
@@ -711,7 +712,7 @@ fn with_scripts_off_the_map_page_holds_the_picture_the_most_linked_tale_s_panel_
             page.contains("<p class=\"section-line\" id=\"map-list-line\">"),
             "{style}"
         );
-        assert_eq!(page.matches("<li class=\"part\">").count(), 7, "{style}");
+        assert_eq!(page.matches("<li class=\"part\">").count(), 8, "{style}");
         // The map's script and stylesheet, on this page only.
         assert!(page.contains("<link rel=\"stylesheet\" href=\"/assets/map.css\">\n<script src=\"/assets/map.js\" defer></script>"));
         for file in s
@@ -787,10 +788,10 @@ fn a_journal_with_no_links_or_no_tales_has_no_empty_picture() {
             "{style}"
         );
         assert!(
-            page.contains("<p class=\"counts\">7 tales · 0 links</p>"),
+            page.contains("<p class=\"counts\">8 tales · 0 links</p>"),
             "{style}"
         );
-        assert_eq!(page.matches("<li class=\"part\">").count(), 7, "{style}");
+        assert_eq!(page.matches("<li class=\"part\">").count(), 8, "{style}");
         // No tales: the counts only.
         let j = Temp::copy("map-no-tales", style, |s| s);
         for entry in fs::read_dir(j.0.join("tales"))
@@ -908,11 +909,19 @@ fn a_thai_tale_in_an_english_journal_carries_lang_on_its_page_and_rows_and_nothi
             let other = thai
                 .get(&file.path)
                 .unwrap_or_else(|| panic!("{}", file.path));
-            let a = String::from_utf8_lossy(&file.bytes).into_owned();
+            // The journal has a Thai tale of its own, marked in both builds alike.
+            let a = String::from_utf8_lossy(&file.bytes)
+                .replace(" lang=\"th\"", "")
+                .replace(" data-lang=\"th\"", "");
             let b = String::from_utf8_lossy(&other.bytes)
                 .replace(" lang=\"th\"", "")
-                .replace(" data-lang=\"th\"", "")
-                .replacen("lang: th\n", "", 1);
+                .replace(" data-lang=\"th\"", "");
+            // The one file the test changed: its line, in its markdown copy.
+            let b = if file.path == "tales/what-i-got-wrong-about-the-cache.md" {
+                b.replacen("lang: th\n", "", 1)
+            } else {
+                b
+            };
             assert_eq!(a, b, "{style}: {}", file.path);
         }
     }

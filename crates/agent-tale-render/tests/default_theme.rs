@@ -99,7 +99,7 @@ fn the_working_draft_builds_with_the_built_in_theme_and_passes_check_strict() {
     assert_eq!(summary.theme.name, "default");
     assert_eq!(summary.theme.version, env!("CARGO_PKG_VERSION"));
     assert_eq!(summary.theme.scripts, 2);
-    assert_eq!(summary.tales, 7);
+    assert_eq!(summary.tales, 8);
     let s = site(&dir);
     for path in [
         "index.html",
@@ -351,12 +351,12 @@ fn a_thai_journal_shows_the_theme_s_thai_words_a_buddhist_year_and_its_feed_keep
     let authors = text(&s, "authors/index.html");
     assert!(authors.contains("<p class=\"counts\">ผู้เขียน 3 ราย: human 2 และ agent 1</p>"));
     assert!(authors.contains("<span>โมเดล: Orion 3</span>"));
-    assert!(text(&s, "tales/index.html").contains("<p class=\"counts\">7 Tale · ผู้เขียน 3 คน</p>"));
+    assert!(text(&s, "tales/index.html").contains("<p class=\"counts\">8 Tale · ผู้เขียน 3 คน</p>"));
     assert!(
         text(&s, "topics/debugging/index.html")
             .contains("<p class=\"counts\">4 Tale เรียงจากใหม่ไปเก่า</p>")
     );
-    assert!(text(&s, "topics/index.html").contains("<p class=\"counts\">5 หัวข้อ จาก 7 Tale</p>"));
+    assert!(text(&s, "topics/index.html").contains("<p class=\"counts\">5 หัวข้อ จาก 8 Tale</p>"));
     assert!(text(&s, "404.html").contains("<h1 class=\"page-title\">หน้านี้ไม่ได้อยู่ที่นี่</h1>"));
     // A replaced tale's mark.
     let file = j.0.join("tales/what-i-got-wrong-about-the-cache.md");
@@ -423,7 +423,7 @@ fn no_page_has_a_style_attribute_a_style_block_or_any_script_but_the_listed_one(
             file.path
         );
     }
-    assert_eq!(pages, 25);
+    assert_eq!(pages, 26);
     let scripts: Vec<&str> = s
         .files
         .iter()
