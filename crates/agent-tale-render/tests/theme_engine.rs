@@ -883,11 +883,9 @@ fn a_bad_assets_is_refused_naming_it() {
     assert_eq!(
         refused(
             "assets-twice",
-            "      plain: style-plain/\n      loud: style-plain/\n"
+            "      plain: [style-plain/, style-plain/]\n"
         ),
-        [
-            "options.style.assets.plain: style-plain/ is named for options.style.assets.loud as well; a folder goes with one word only"
-        ]
+        ["options.style.assets.plain.1: style-plain/ is named twice for this word"]
     );
     let j = journal("assets-switch", "");
     let file = j.read("theme/theme.yaml");
@@ -1319,4 +1317,38 @@ fn a_bad_lang_is_an_error_that_names_the_tale() {
         errors(&j),
         ["tales/welcome.md: lang: must be a language tag, such as en or th"]
     );
+}
+
+#[test]
+fn a_folder_two_words_share_is_published_for_either_and_not_for_a_third() {
+    // plain and loud share thai/; a third word, quiet, names its own folder only.
+    let shared = "      plain: [style-plain/, thai/]\n      loud: [style-loud/, thai/]\n";
+    let with = |name: &str, settings: &str, assets: &str| {
+        let j = journal(name, settings);
+        with_style_folders(&j, assets);
+        j.write("theme/assets/thai/thai.woff2", "thai font\n");
+        j
+    };
+    for (name, style) in [("shared-plain", "plain"), ("shared-loud", "loud")] {
+        let j = with(name, &format!("theme:\n  style: {style}\n"), shared);
+        let s = site(&j);
+        assert!(s.get("assets/thai/thai.woff2").is_some(), "{style}");
+        assert_eq!(
+            s.get("assets/style-plain/plain.css").is_some(),
+            style == "plain"
+        );
+        assert_eq!(
+            s.get("assets/style-loud/loud.css").is_some(),
+            style == "loud"
+        );
+    }
+    // Named by a word the journal did not choose, and by no chosen one: left out.
+    let j = with(
+        "shared-none",
+        "theme:\n  style: loud\n",
+        "      plain: [style-plain/, thai/]\n",
+    );
+    let s = site(&j);
+    assert!(s.get("assets/thai/thai.woff2").is_none());
+    assert!(s.get("assets/style-plain/plain.css").is_none());
 }

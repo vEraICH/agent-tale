@@ -81,10 +81,11 @@ pub enum ThemeOption {
     Choice {
         choices: Vec<String>,
         default: String,
-        /// The asset folders that go with a word (D44): `modern` → `style-modern/`, a folder under
-        /// `assets/`, written with its closing `/`. The engine publishes a word's folder only
-        /// when the journal chooses it. Empty for an option that names none.
-        assets: BTreeMap<String, String>,
+        /// The asset folders that go with a word (D44): `modern` → `[style-modern/]`, each a
+        /// folder under `assets/`, written with its closing `/`. A word may name more than one
+        /// folder, and a folder may go with more than one word: the engine publishes a folder
+        /// when the journal's choice names it. Empty for an option that names none.
+        assets: BTreeMap<String, Vec<String>>,
     },
     /// On or off, with a default.
     Switch { default: bool },
@@ -698,14 +699,14 @@ impl Reader {
         })
     }
 
-    /// `assets:` on a choice: each of its words, with a folder under `assets/`.
+    /// `assets:` on a choice: each of its words, with a folder under `assets/`, or a list of them.
     fn assets(
         &mut self,
         name: &str,
         value: &YamlOwned,
         choices: &[String],
         fine: &mut bool,
-    ) -> BTreeMap<String, String> {
+    ) -> BTreeMap<String, Vec<String>> {
         let mut assets = BTreeMap::new();
         let Some(map) = value.as_mapping() else {
             self.error(
@@ -733,24 +734,56 @@ impl Reader {
                 *fine = false;
                 continue;
             }
-            match v.as_str() {
-                Some(folder) if is_asset_folder(folder) => {
-                    assets.insert(word.to_owned(), folder.to_owned());
+            // One folder, or a list of them.
+            let given: Vec<(Option<usize>, &YamlOwned)> = match v.as_sequence() {
+                Some(list) if !list.is_empty() => {
+                    list.iter().enumerate().map(|(i, f)| (Some(i), f)).collect()
                 }
-                Some(folder) => {
+                Some(_) => {
                     self.error(
                         &at,
-                        &format!(
-                            "{folder:?} is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
-                        ),
+                        "must name at least one folder under assets/, such as style-modern/",
                     );
                     *fine = false;
+                    continue;
                 }
-                None => {
-                    self.error(&at, "must be a folder under assets/, such as style-modern/");
-                    *fine = false;
+                None => vec![(None, v)],
+            };
+            let mut folders: Vec<String> = Vec::new();
+            for (i, f) in given {
+                let index = i.map(|i| i.to_string());
+                let mut here: Vec<&str> = at.to_vec();
+                if let Some(index) = &index {
+                    here.push(index);
+                }
+                match f.as_str() {
+                    Some(folder) if is_asset_folder(folder) => {
+                        if folders.iter().any(|g| g == folder) {
+                            self.error(&here, &format!("{folder} is named twice for this word"));
+                            *fine = false;
+                        } else {
+                            folders.push(folder.to_owned());
+                        }
+                    }
+                    Some(folder) => {
+                        self.error(
+                            &here,
+                            &format!(
+                                "{folder:?} is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
+                            ),
+                        );
+                        *fine = false;
+                    }
+                    None => {
+                        self.error(
+                            &here,
+                            "must be a folder under assets/, such as style-modern/, or a list of them",
+                        );
+                        *fine = false;
+                    }
                 }
             }
+            assets.insert(word.to_owned(), folders);
         }
         assets
     }
@@ -768,14 +801,16 @@ fn is_asset_folder(text: &str) -> bool {
     })
 }
 
-/// Every folder the options name, checked across the whole file: a folder belongs to one word
-/// only, and none is inside another.
+/// Every folder the options name, checked across the whole file: none is inside another. One
+/// folder may go with several words (D44, rust-09d).
 fn check_asset_folders(options: &BTreeMap<String, ThemeOption>, r: &mut Reader) {
     let mut named: Vec<(&str, &str, &str)> = Vec::new();
     for (name, option) in options {
         if let ThemeOption::Choice { assets, .. } = option {
-            for (word, folder) in assets {
-                named.push((name, word, folder));
+            for (word, folders) in assets {
+                for folder in folders {
+                    named.push((name, word, folder));
+                }
             }
         }
     }
@@ -783,12 +818,7 @@ fn check_asset_folders(options: &BTreeMap<String, ThemeOption>, r: &mut Reader) 
         for (other_name, other_word, other) in &named[..i] {
             let at = ["options", name, "assets", word];
             if folder == other {
-                r.error(
-                    &at,
-                    &format!(
-                        "{folder} is named for options.{other_name}.assets.{other_word} as well; a folder goes with one word only"
-                    ),
-                );
+                continue;
             } else if folder.starts_with(other) || other.starts_with(folder) {
                 r.error(
                     &at,
@@ -1024,8 +1054,8 @@ mod tests {
         let ThemeOption::Choice { assets, .. } = &d.options["style"] else {
             unreachable!()
         };
-        assert_eq!(assets["modern"], "style-modern/");
-        assert_eq!(assets["news"], "styles/news/");
+        assert_eq!(assets["modern"], ["style-modern/"]);
+        assert_eq!(assets["news"], ["styles/news/"]);
         assert!(!assets.contains_key("diary"));
 
         assert_eq!(
@@ -1051,11 +1081,39 @@ mod tests {
             ]
         );
         assert_eq!(with("[style-modern/]").len(), 1);
-        assert_eq!(with("{modern: [a/]}").len(), 1);
+        // A word may name a list of folders, and a folder may go with more than one word.
+        assert!(with("{modern: [a/]}").is_empty());
+        assert!(with("{modern: [style-modern/, thai/], news: [style-news/, thai/]}").is_empty());
+        assert!(with("{modern: fonts/, news: fonts/}").is_empty());
+        let r = read(&format!(
+            "{HEAD}options:\n  style:\n    choices: [modern, news]\n    default: modern\n    assets:\n      modern: style-modern/\n      news: [style-news/, thai/]\n"
+        ));
+        let d = r.description.unwrap_or_else(|| unreachable!());
+        let ThemeOption::Choice { assets, .. } = &d.options["style"] else {
+            unreachable!()
+        };
+        assert_eq!(assets["modern"], ["style-modern/"]);
+        assert_eq!(assets["news"], ["style-news/", "thai/"]);
         assert_eq!(
-            with("{modern: fonts/, news: fonts/}"),
+            with("{modern: []}"),
             [
-                "options.style.assets.news: fonts/ is named for options.style.assets.modern as well; a folder goes with one word only"
+                "options.style.assets.modern: must name at least one folder under assets/, such as style-modern/"
+            ]
+        );
+        assert_eq!(
+            with("{modern: [a/, a/]}"),
+            ["options.style.assets.modern.1: a/ is named twice for this word"]
+        );
+        assert_eq!(
+            with("{modern: [a/, ../b/]}"),
+            [
+                "options.style.assets.modern.1: \"../b/\" is not a folder under assets/: a path such as style-modern/, with its closing /, no .. and no leading /"
+            ]
+        );
+        assert_eq!(
+            with("{modern: [a/, 3]}"),
+            [
+                "options.style.assets.modern.1: must be a folder under assets/, such as style-modern/, or a list of them"
             ]
         );
         assert_eq!(
