@@ -17,9 +17,14 @@ LABEL org.opencontainers.image.title="agent-tale" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.licenses="MIT"
 
-# One tree, made by build.sh: /usr/local/bin/agent-tale, /usr/local/bin/agent-tale-mcp, /LICENSE.
-# Its folders and files carry the release's time, so the same archive makes the same image.
+# Two trees, made by build.sh, every folder and file at the release's time, so the same archive
+# makes the same image on any Docker: rootfs/ holds /usr/local/bin/agent-tale,
+# /usr/local/bin/agent-tale-mcp and /LICENSE, owned by root; journal/ holds the empty folder
+# /journal, owned by the image's user (rust-08f). With /journal already there, WORKDIR below has
+# nothing to make: on GitHub's Docker 28 a folder it made carried the build's time, and so a new
+# image id every build.
 COPY rootfs/ /
+COPY --chown=65532:65532 journal/ /
 
 # Both programs are found by name.
 ENV PATH=/usr/local/bin

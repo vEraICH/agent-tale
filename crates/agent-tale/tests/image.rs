@@ -223,18 +223,82 @@ fn try_skips_loudly_without_docker_and_fails_where_docker_is_required() {
 
 // ─── With Docker: what try.sh refuses in an image ───
 
-/// Build an image FROM scratch from these Dockerfile lines and files, here; nothing is pulled.
-fn image_of(t: &Temp, tag: &str, arch: &str, lines: &str, files: &[&str]) -> Image {
+/// The time every test image's entries carry, and its `created` (SOURCE_DATE_EPOCH):
+/// 2023-11-14T22:13:20Z.
+const EPOCH: i64 = 1_700_000_000;
+
+/// Build an image FROM scratch, here, laid out as build.sh lays it out: `rootfs/` with these
+/// files (paths inside the image), and `journal/journal`, the working folder. Every entry is at
+/// EPOCH but those in `late`, which are 100 seconds later. Each file holds the tag's name, so no
+/// two cases share a layer in the builder's cache. Nothing is pulled.
+fn image_of(t: &Temp, tag: &str, arch: &str, lines: &str, files: &[&str], late: &[&str]) -> Image {
     let context = t.0.join(format!("context-{tag}"));
-    fs::create_dir_all(&context).unwrap_or_else(|e| panic!("{e}"));
+    let rootfs = context.join("rootfs");
+    fs::create_dir_all(context.join("journal/journal")).unwrap_or_else(|e| panic!("{e}"));
     for f in files {
-        fs::write(context.join(f), "x").unwrap_or_else(|e| panic!("{e}"));
+        let path = rootfs.join(f);
+        fs::create_dir_all(path.parent().unwrap_or(&rootfs)).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(&path, tag).unwrap_or_else(|e| panic!("{e}"));
     }
     fs::write(
         context.join("Dockerfile"),
         format!("FROM scratch\n{lines}\n"),
     )
     .unwrap_or_else(|e| panic!("{e}"));
+    // Every folder and file at EPOCH, the late ones after.
+    let stamp = |when: i64, path: &Path| {
+        // GNU touch takes `-d @<seconds>`; macOS's takes `-t`, read in TZ.
+        let ok = Command::new("touch")
+            .args(["-h", "-d"])
+            .arg(format!("@{when}"))
+            .arg(path)
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+            || Command::new("touch")
+                .args(["-h", "-t"])
+                .arg(if when == EPOCH {
+                    "202311142213.20"
+                } else {
+                    "202311142215.00"
+                })
+                .arg(path)
+                .env("TZ", "UTC")
+                .status()
+                .is_ok_and(|s| s.success());
+        assert!(ok, "could not set the time of {}", path.display());
+    };
+    let mut all = vec![
+        context.join("journal"),
+        context.join("journal/journal"),
+        rootfs.clone(),
+    ];
+    let mut i = 0;
+    while i < all.len() {
+        if all[i].is_dir() && all[i] != context.join("journal") {
+            for e in fs::read_dir(&all[i])
+                .unwrap_or_else(|e| panic!("{e}"))
+                .flatten()
+            {
+                if !all.contains(&e.path()) {
+                    all.push(e.path());
+                }
+            }
+        }
+        i += 1;
+    }
+    // Deepest first, so a folder's time is set after its contents are.
+    all.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
+    for path in &all {
+        let inside = path
+            .strip_prefix(&rootfs)
+            .map(|p| p.to_string_lossy().into_owned());
+        let when = match inside {
+            Ok(p) if late.contains(&p.as_str()) => EPOCH + 100,
+            _ => EPOCH,
+        };
+        stamp(when, path);
+    }
     let name = format!("agent-tale-test-{}:{tag}", std::process::id());
     let out = Command::new("docker")
         .args([
@@ -245,6 +309,7 @@ fn image_of(t: &Temp, tag: &str, arch: &str, lines: &str, files: &[&str]) -> Ima
             "--provenance=false",
         ])
         .arg(format!("--platform=linux/{arch}"))
+        .arg(format!("--build-arg=SOURCE_DATE_EPOCH={EPOCH}"))
         .args(["-t", &name])
         .arg(&context)
         .output()
@@ -257,8 +322,16 @@ fn image_of(t: &Temp, tag: &str, arch: &str, lines: &str, files: &[&str]) -> Ima
     Image(name)
 }
 
-const GOOD: &str = "COPY agent-tale agent-tale-mcp /usr/local/bin/\nCOPY LICENSE /LICENSE\nUSER 65532:65532\nWORKDIR /journal\nCMD [\"agent-tale\", \"--help\"]";
-const FILES: [&str; 3] = ["agent-tale", "agent-tale-mcp", "LICENSE"];
+/// The image as build.sh's Dockerfile makes it, in short.
+const GOOD: &str = "COPY rootfs/ /\nCOPY --chown=65532:65532 journal/ /\nUSER 65532:65532\nWORKDIR /journal\nCMD [\"agent-tale\", \"--help\"]";
+const FILES: [&str; 3] = [
+    "usr/local/bin/agent-tale",
+    "usr/local/bin/agent-tale-mcp",
+    "LICENSE",
+];
+
+/// A case: its tag, its Dockerfile lines, its files, its late files, and the refusal expected.
+type Case<'a> = (&'a str, String, Vec<&'a str>, Vec<&'a str>, &'a str);
 
 #[test]
 fn try_refuses_an_image_with_more_files_a_root_user_a_port_or_another_command() {
@@ -266,46 +339,73 @@ fn try_refuses_an_image_with_more_files_a_root_user_a_port_or_another_command() 
         needs_docker!("try_refuses_an_image_with_more_files_a_root_user_a_port_or_another_command");
     let t = Temp::new("try-refuses");
     let try_sh = tools("image/try.sh");
-    let cases: [(&str, String, Vec<&str>, &str); 6] = [
+    let cases: [Case; 8] = [
         (
             "extra",
-            format!("{GOOD}\nCOPY sh /bin/sh"),
-            vec!["agent-tale", "agent-tale-mcp", "LICENSE", "sh"],
+            GOOD.to_owned(),
+            vec![
+                "usr/local/bin/agent-tale",
+                "usr/local/bin/agent-tale-mcp",
+                "LICENSE",
+                "bin/sh",
+            ],
+            vec![],
             "holds 'LICENSE bin/sh usr/local/bin/agent-tale usr/local/bin/agent-tale-mcp ', not exactly",
         ),
         (
             "root",
             GOOD.replace("USER 65532:65532", "USER 0:0"),
             FILES.to_vec(),
+            vec![],
             "runs as root",
         ),
         (
             "named",
             GOOD.replace("USER 65532:65532", "USER nobody"),
             FILES.to_vec(),
+            vec![],
             "runs as 'nobody', not a user by number",
         ),
         (
             "port",
             format!("{GOOD}\nEXPOSE 8080"),
             FILES.to_vec(),
+            vec![],
             "exposes a port",
         ),
         (
             "volume",
             format!("{GOOD}\nVOLUME /journal"),
             FILES.to_vec(),
+            vec![],
             "names a volume",
         ),
         (
             "entrypoint",
             format!("{GOOD}\nENTRYPOINT [\"agent-tale\"]"),
             FILES.to_vec(),
+            vec![],
             "has an ENTRYPOINT",
         ),
+        // rust-08f: an entry at another time than the image's own, named with both times.
+        (
+            "time",
+            GOOD.to_owned(),
+            FILES.to_vec(),
+            vec!["LICENSE"],
+            "so the same archive would not make the same image: /LICENSE is at 2023-11-14T22:15:00Z, not the image's time 2023-11-14T22:13:20Z",
+        ),
+        // rust-08f: /journal not the image's user's.
+        (
+            "journal",
+            GOOD.replace("COPY --chown=65532:65532 journal/ /", "COPY journal/ /"),
+            FILES.to_vec(),
+            vec![],
+            "/journal is 'dir 0:0 755', not a folder owned by 65532:65532, mode 755",
+        ),
     ];
-    for (tag, lines, files, refusal) in cases {
-        let image = image_of(&t, tag, arch, &lines, &files);
+    for (tag, lines, files, late, refusal) in cases {
+        let image = image_of(&t, tag, arch, &lines, &files, &late);
         let (code, said) = script(&try_sh, &[&image.0, "0.2.0", arch], &[]);
         assert_eq!(code, 1, "{tag}: {said}");
         assert!(
@@ -313,25 +413,20 @@ fn try_refuses_an_image_with_more_files_a_root_user_a_port_or_another_command() 
             "{tag}: {refusal:?} missing:\n{said}"
         );
     }
-    // The right shape with programs that cannot run in an empty image (they are shell scripts):
-    // its shape passes, and running it fails.
-    let image = image_of(&t, "shape", arch, GOOD, &FILES);
+    // The right shape with programs that cannot run in an empty image (they are not programs):
+    // its shape and its times pass, and running it fails.
+    let image = image_of(&t, "shape", arch, GOOD, &FILES, &[]);
     let (code, said) = script(&try_sh, &[&image.0, "0.2.0", arch], &[]);
     assert_eq!(code, 1, "{said}");
-    assert!(
-        said.contains("runs as 65532:65532, has no port, no volume, no ENTRYPOINT"),
-        "{said}"
-    );
-    assert!(
-        said.contains(
-            "holds exactly /LICENSE, /usr/local/bin/agent-tale and /usr/local/bin/agent-tale-mcp"
-        ),
-        "{said}"
-    );
-    assert!(
-        said.contains("with no command, it did not exit 0"),
-        "{said}"
-    );
+    for line in [
+        "runs as 65532:65532, has no port, no volume, no ENTRYPOINT",
+        "holds exactly /LICENSE, /usr/local/bin/agent-tale and /usr/local/bin/agent-tale-mcp",
+        "layers is at the image's own time, 2023-11-14T22:13:20Z",
+        "/journal is a folder owned by 65532:65532, mode 755",
+        "with no command, it did not exit 0",
+    ] {
+        assert!(said.contains(line), "{line:?} missing:\n{said}");
+    }
     // An image for the other chip is refused before anything runs.
     let other = if arch == "amd64" { "arm64" } else { "amd64" };
     let (code, said) = script(&try_sh, &[&image.0, "0.2.0", other], &[]);
