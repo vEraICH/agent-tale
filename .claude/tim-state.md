@@ -5,20 +5,19 @@
 
 ## Current focus
 
-**rust-08b: the macOS release, with a rehearsal.** In review: branch `feat/rust-08b-macos-release`, pull request
-into `develop`. rust-05f (#85) is merged. After it is merged, Vashira runs a rehearsal from `develop`; Merlin checks
-its artifacts.
+**rust-08c: static Linux builds (musl) for x86-64 and ARM.** In review: branch `feat/rust-08c-static-linux`. rust-08b
+(#86, #87) is merged and rehearsed. After rust-08c is merged, Vashira rehearses again; then rust-08d, the container image.
 
 ## This session (2026-12-21)
 
-- `.github/workflows/release.yml`: `build` is a matrix (ubuntu-latest, macos-15); new `gather`; `publish` skipped in
-  a rehearsal. `tools/release/try.sh` and `gather.sh` are new; `check.sh` takes `REHEARSAL`; `pack.sh` is
-  repeatable with bsdtar.
-- Tests in `crates/agent-tale/tests/release.rs`; 627 in all.
+- `release.yml`: three build rows (musl ×2, Mac); `TARGETS` once for gather and publish.
+- `try.sh`: a static check (readelf) and an empty-root check (chroot), required in the workflow.
+- Measured in an arm64 container: musl ARM about 30% slower to build 300 tales (0.28 s against 0.21 s). Its archive is
+  4,793,541 bytes against gnu's 4,773,520.
 
 ## Next
 
-Merlin approved rust-08b after three changes (Linux runner pinned to ubuntu-24.04; try.sh prints the oldest macOS, 11.0; ROADMAP bullet). Then Vashira's rehearsal from develop with 0.1.0. rust-05e is pending. 08c (static Linux) and 08d (container) later.
+Merlin's review of rust-08c, then the rehearsal. rust-05e is pending.
 
 ## Good to know
 
@@ -35,3 +34,6 @@ Merlin approved rust-08b after three changes (Linux runner pinned to ubuntu-24.0
   message. `--strict-mcp-config --mcp-config <file> --tools "" --setting-sources ""` gives a session with only the door.
 - macOS `/bin/bash` is 3.2 (no `mapfile`); use `LC_ALL=C sort` for byte order. Docker Desktop cannot mount the
   scratchpad: mount a folder under the repo's `target/` instead.
+- To try Linux things here: the arm64 image `rust:1.100.1-bookworm` (pulled with Vashira's leave, 21 Dec). Mount the
+  repo and `~/.cargo/registry` read-only, copy the registry into the container, and build to `CARGO_TARGET_DIR=/build`.
+  `cargo --offline` then needs nothing from crates.io.

@@ -1,5 +1,5 @@
-# Makes a release of the two programs, by hand only (D31), for Linux on x86-64 and for macOS on
-# Apple silicon (rust-08b).
+# Makes a release of the two programs, by hand only (D31), for three systems: Linux on x86-64 and
+# Linux on 64-bit ARM, both static (musl, rust-08c), and macOS on Apple silicon (rust-08b).
 # The one exception to Vashira's CI rule, "pull requests only" (pull-request.yml's header), which
 # he approved on 19 Dec 2026: a journal's private repo downloads a released program instead of
 # compiling it on every publish, which spares its Actions minutes. It runs only when he starts it
@@ -14,11 +14,13 @@
 # can write: `build` and `gather` can only read; `publish` writes the release and compiles and
 # checks out nothing.
 #
-# How the files travel. Each `build` (one per system) packs its archive and a SHA256SUMS for it
-# alone, tries the archive, and uploads both as the artifact build-<target>. `gather` downloads
-# both artifacts, checks each archive against its own SHA256SUMS, and writes one SHA256SUMS
-# listing both archives (tools/release/gather.sh); it uploads the two archives and that file as
-# the artifact `release`. `publish` downloads `release`, checks it, attests and attaches it.
+# How the files travel. Each `build` (one per system) runs every test, packs its archive and a
+# SHA256SUMS for it alone, tries the archive, and uploads both as the artifact build-<target>.
+# On Linux, trying includes that the programs are static and run in an empty root.
+# `gather` downloads the three artifacts, checks each archive against its own SHA256SUMS, and
+# writes one SHA256SUMS listing all three (tools/release/gather.sh); it uploads the three
+# archives and that file as the artifact `release`. `publish` downloads `release`, checks it,
+# attests and attaches it.
 #
 # Why a rehearsal cannot write: only `publish` is given a permission that writes (contents,
 # id-token, attestations), and its `if` skips it in a rehearsal and on any ref but main. GitHub
@@ -43,6 +45,11 @@ on:
 # Nothing unless a job asks for it.
 permissions: {}
 
+# The release's targets, written once for gather and publish. The build matrix below names the
+# same three, as a matrix cannot read env; gather refuses a run whose builds are not these.
+env:
+  TARGETS: x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin
+
 # One run at a time, rehearsal or release; a second waits.
 concurrency:
   group: release
@@ -54,13 +61,25 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
+        # The same three targets as TARGETS above; gather refuses a run whose builds differ.
+        # Named images, not ubuntu-latest or macos-latest: they do not move under us.
         include:
-          # Named images, not ubuntu-latest or macos-latest: they do not move under us. A newer
-          # Ubuntu would make the Linux programs need a newer glibc, with nobody having decided it.
+          # Linux: static programs (musl), built on a glibc runner of the same chip. They need
+          # no C library on the machine they run on, so the runner's Ubuntu is not theirs to need.
           - runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-          # Apple silicon. The programs need macOS 11 or later (try.sh prints it).
+            host: x86_64-unknown-linux-gnu
+            chip: x86_64
+            target: x86_64-unknown-linux-musl
+          # GitHub's ARM runner; its image is maintained by Arm (actions/partner-runner-images).
+          - runner: ubuntu-24.04-arm
+            host: aarch64-unknown-linux-gnu
+            chip: aarch64
+            target: aarch64-unknown-linux-musl
+          # Apple silicon, built for the host as before (no --target: the same bytes as before).
+          # The programs need macOS 11 or later (try.sh prints it).
           - runner: macos-15
+            host: aarch64-apple-darwin
+            chip: arm64
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -72,6 +91,10 @@ jobs:
       VERSION: ${{ inputs.version }}
       REHEARSAL: ${{ inputs.rehearsal }}
       TARGET: ${{ matrix.target }}
+      HOST: ${{ matrix.host }}
+      CHIP: ${{ matrix.chip }}
+      # try.sh must run its empty-root check here, never skip it.
+      TRY_REQUIRE_EMPTY_ROOT: "true"
     steps:
       - name: Refuse any ref but main (or develop, in a rehearsal), before anything is checked out
         run: |
@@ -95,26 +118,40 @@ jobs:
       - name: Refuse a bad version, one the crates do not have, or one already tagged (unless a rehearsal)
         run: tools/release/check.sh "https://github.com/$GITHUB_REPOSITORY"
 
-      - name: Install the toolchain from rust-toolchain.toml
+      # The toolchain is the pinned one; a musl target is added here only, never in
+      # rust-toolchain.toml, which would make every machine that opens the repo download it.
+      # A row whose target is not its host builds and tests with --target, and its programs are
+      # in target/<target>/release; the Mac row builds for its host, in target/release.
+      - name: Install the toolchain from rust-toolchain.toml, and the target
         run: |
           rustup toolchain install
+          if [ "$TARGET" != "$HOST" ]; then
+            rustup target add "$TARGET"
+            echo "CARGO_TARGET=$TARGET" >> "$GITHUB_ENV"
+            echo "PROGRAMS=target/$TARGET/release" >> "$GITHUB_ENV"
+          else
+            echo "PROGRAMS=target/release" >> "$GITHUB_ENV"
+          fi
           rustc --version
           cargo --version
-          test "$(rustc -vV | sed -n 's/^host: //p')" = "$TARGET"
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$HOST"
+          test "$(uname -m)" = "$CHIP"
 
+      # Every test, for the target that ships: on Linux, the musl programs.
       - name: Test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked ${CARGO_TARGET:+--target "$CARGO_TARGET"}
 
       - name: Build the two programs
-        run: cargo build --release --locked -p agent-tale -p agent-tale-mcp
+        run: cargo build --release --locked ${CARGO_TARGET:+--target "$CARGO_TARGET"} -p agent-tale -p agent-tale-mcp
 
       - name: Pack
         env:
           RELEASE_COMMIT: ${{ github.sha }}
-        run: tools/release/pack.sh "$VERSION" target/release "$TARGET" dist
+        run: tools/release/pack.sh "$VERSION" "$PROGRAMS" "$TARGET" dist
 
-      # On the Mac this also checks both programs' signature (codesign -v) and architecture
-      # (lipo -archs, arm64); on Linux, that they are x86-64 programs.
+      # On the Mac this also checks both programs' signature (codesign -v), architecture
+      # (lipo -archs, arm64) and oldest macOS; on Linux, their chip, that they are static, and
+      # that they run in an empty root (TRY_REQUIRE_EMPTY_ROOT: it may not be skipped).
       - name: Try the archive as a person would, in a fresh folder
         run: tools/release/try.sh "dist/agent-tale-$VERSION-$TARGET.tar.gz" "$VERSION" "$TARGET"
 
@@ -141,20 +178,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Take the files from both builds
+      - name: Take the files from the three builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: build-*
           path: builds
 
-      - name: Check each archive against its own checksum, and write one SHA256SUMS for both
+      # $TARGETS is split into its three names on purpose.
+      - name: Check each archive against its own checksum, and write one SHA256SUMS for all
         run: |
-          tools/release/gather.sh "$VERSION" builds release \
-            x86_64-unknown-linux-gnu aarch64-apple-darwin
+          tools/release/gather.sh "$VERSION" builds release $TARGETS
           ls -l release
 
       # In a rehearsal this is what Vashira downloads and tries.
-      - name: Keep the two archives and SHA256SUMS
+      - name: Keep the three archives and SHA256SUMS
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -193,15 +230,16 @@ jobs:
           name: release
           path: dist
 
-      - name: Check them against their checksum, and that they are the two archives
+      - name: Check them against their checksum, and that they are the archives of the three targets
         working-directory: dist
         run: |
           set -euo pipefail
           ls -l
           sha256sum -c SHA256SUMS
           held=$(find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')
-          want="./SHA256SUMS ./agent-tale-$VERSION-aarch64-apple-darwin.tar.gz ./agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz "
-          if [ "$held" != "$want" ] || [ "$(wc -l < SHA256SUMS)" -ne 2 ]; then
+          want=$( { echo ./SHA256SUMS; for t in $TARGETS; do echo "./agent-tale-$VERSION-$t.tar.gz"; done; } | LC_ALL=C sort | tr '\n' ' ')
+          count=$(echo $TARGETS | wc -w)
+          if [ "$held" != "$want" ] || [ "$(wc -l < SHA256SUMS)" -ne "$count" ]; then
             echo "::error title=Release refused::the files are '$held', not '$want'"
             exit 1
           fi
@@ -217,7 +255,7 @@ jobs:
             exit 1
           fi
 
-      - name: Attest where the two archives were built
+      - name: Attest where the three archives were built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.tar.gz
@@ -225,12 +263,14 @@ jobs:
       - name: Create the release, as a draft, its tag on the commit that was built
         run: |
           set -euo pipefail
-          linux="agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          linux="agent-tale-$VERSION-x86_64-unknown-linux-musl.tar.gz"
+          arm="agent-tale-$VERSION-aarch64-unknown-linux-musl.tar.gz"
           mac="agent-tale-$VERSION-aarch64-apple-darwin.tar.gz"
           notes="Agent-Tale $VERSION, built from $GITHUB_SHA.
 
-          Two archives, each with both programs:
-          - $linux: Linux on x86-64 (a recent glibc).
+          Three archives, each with both programs:
+          - $linux: Linux on x86-64. Static: it needs no C library, and runs on any distribution, Alpine included.
+          - $arm: Linux on 64-bit ARM (aarch64). Static, the same way. Not for 32-bit ARM.
           - $mac: macOS 11 or later, on Apple silicon. Not signed with an Apple Developer ID and not notarized in this version: install it from Terminal with curl (docs/releasing.md, Installing on a Mac).
 
           Check a download, in the folder that holds it and SHA256SUMS:
