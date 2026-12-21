@@ -11,7 +11,9 @@
 # - no command: prints the help, exits 0;
 # - `agent-tale --version` says the version;
 # - with an empty folder mounted at /journal: `agent-tale new`, then `agent-tale build`, and the
-#   site is there, owned by a user that is not root;
+#   site is there, owned by a user that is not root; once as the image's own user (65532), and
+#   once as the docs tell a person to run it, `--user "$(id -u):$(id -g)"`, when the site is
+#   owned by that user;
 # - `agent-tale-mcp ... --as assistant` answers `initialize`.
 #
 # Where Docker is missing, it says so in one line and stops, passing; with IMAGE_REQUIRE_DOCKER
@@ -20,6 +22,11 @@
 # Its scratch folder, which is mounted into the container, is made in IMAGE_TRY_TMP if set, else
 # in TMPDIR or /tmp. Docker on a Mac shares only some folders with its VM (colima: the home
 # folder), so there give IMAGE_TRY_TMP a folder under your home.
+#
+# The scratch folder is removed at the end, as whoever can: on Linux the container's files belong
+# to user 65532, in folders only it may write, so where a plain `rm` cannot, `sudo -n rm` does.
+# Where neither can, it says in one line what was left behind. The clean-up never changes the
+# result: the exit status is the checks' own.
 set -euo pipefail
 
 fail() {
@@ -72,7 +79,19 @@ echo "try.sh: $image is for linux/$arch, runs as $user, has no port, no volume, 
 # The files in its layers, from `docker save`: exactly three, and nothing else but folders.
 base=${IMAGE_TRY_TMP:-${TMPDIR:-/tmp}}
 fresh=$(mktemp -d "${base%/}/agent-tale-image.XXXXXX")
-trap 'rm -rf "$fresh"' EXIT
+cleanup() {
+  local status=$?
+  set +e
+  rm -rf "$fresh" 2> /dev/null
+  if [ -e "$fresh" ] && command -v sudo > /dev/null && sudo -n true 2> /dev/null; then
+    sudo -n rm -rf "$fresh" 2> /dev/null
+  fi
+  if [ -e "$fresh" ]; then
+    echo "try.sh: left behind: $fresh (files the container wrote as another user; neither rm nor sudo -n rm could remove them)." >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
 mkdir "$fresh/saved"
 docker save "$image" | tar -xf - -C "$fresh/saved"
 layers=$(jq -r '.[0].Layers[]' "$fresh/saved/manifest.json") || fail "docker save gave no manifest"
@@ -105,25 +124,39 @@ said=$(run "$image" agent-tale --version 2>&1) || fail "agent-tale --version fai
 [ "$said" = "agent-tale $version" ] || fail "agent-tale --version says '$said'"
 echo "try.sh: $said"
 
-# An empty folder the image's user may write in, mounted as a person mounts a journal.
+# `agent-tale new`, then `agent-tale build`, in a folder mounted as a person mounts a journal.
+# <who> says as whom; the rest are more `docker run` options. Sets $owner, the site's owner.
+new_and_build() {
+  local folder=$1 who=$2
+  shift 2
+  local mounted=(-v "$folder:/journal")
+  run "${mounted[@]}" "$@" "$image" agent-tale new /journal/try > /dev/null 2> "$fresh/new.log" || {
+    cat "$fresh/new.log" >&2
+    fail "$who: agent-tale new /journal/try failed"
+  }
+  run "${mounted[@]}" "$@" "$image" agent-tale build /journal/try > /dev/null 2> "$fresh/build.log" || {
+    cat "$fresh/build.log" >&2
+    fail "$who: agent-tale build /journal/try failed"
+  }
+  local site="$folder/try/_site/index.html"
+  [ -f "$site" ] && [ -f "$folder/try/_site/tales/welcome/index.html" ] ||
+    fail "$who: agent-tale build made no site"
+  if stat -c %u "$site" > /dev/null 2>&1; then owner=$(stat -c %u "$site"); else owner=$(stat -f %u "$site"); fi
+  [ "$owner" != 0 ] || fail "$who: the site is owned by root"
+  echo "try.sh: $who: agent-tale new and build in a mounted folder: $(tail -n 1 "$fresh/build.log" | sed 's/ in \/journal.*//'); the site is owned by user $owner"
+}
+
 chmod 755 "$fresh"
+# As the image's own user: an empty folder that user may write in.
 mkdir "$fresh/journal"
 chmod 777 "$fresh/journal"
+new_and_build "$fresh/journal" "as the image's user"
+# As the docs tell a person to run it: as yourself, in a folder of your own.
+me="$(id -u):$(id -g)"
+mkdir "$fresh/as-me"
+new_and_build "$fresh/as-me" "as --user $me" --user "$me"
+[ "$owner" = "$(id -u)" ] || fail "as --user $me: the site is owned by user $owner, not $(id -u)"
 mount=(-v "$fresh/journal:/journal")
-run "${mount[@]}" "$image" agent-tale new /journal/try > /dev/null 2> "$fresh/new.log" || {
-  cat "$fresh/new.log" >&2
-  fail "agent-tale new /journal/try failed"
-}
-run "${mount[@]}" "$image" agent-tale build /journal/try > /dev/null 2> "$fresh/build.log" || {
-  cat "$fresh/build.log" >&2
-  fail "agent-tale build /journal/try failed"
-}
-site="$fresh/journal/try/_site/index.html"
-[ -f "$site" ] && [ -f "$fresh/journal/try/_site/tales/welcome/index.html" ] ||
-  fail "agent-tale build made no site"
-if stat -c %u "$site" > /dev/null 2>&1; then owner=$(stat -c %u "$site"); else owner=$(stat -f %u "$site"); fi
-[ "$owner" != 0 ] || fail "the site is owned by root"
-echo "try.sh: agent-tale new and build in a mounted folder: $(tail -n 1 "$fresh/build.log" | sed 's/ in \/journal.*//'); the site is owned by user $owner"
 
 initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"try.sh","version":"1"}}}'
 answer=$(printf '%s\n' "$initialize" | run -i "${mount[@]}" "$image" agent-tale-mcp /journal/try --as assistant 2> "$fresh/door.log" | head -n 1) || {

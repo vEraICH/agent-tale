@@ -344,6 +344,9 @@ fn try_refuses_an_image_with_more_files_a_root_user_a_port_or_another_command() 
 
 // ─── With Docker and the static programs: the whole of it ───
 
+/// Also: try.sh exits 0 on a good image and leaves no folder behind, whoever owns what the
+/// container wrote. It runs where the static programs and Docker on the same chip are (the
+/// release workflow's Linux rows), and says SKIPPED elsewhere.
 #[test]
 fn an_image_of_the_real_programs_is_built_the_same_twice_and_works_as_a_person_would() {
     let arch = needs_docker!(
@@ -398,15 +401,38 @@ fn an_image_of_the_real_programs_is_built_the_same_twice_and_works_as_a_person_w
         images.push(Image(tag));
     }
     assert_eq!(ids[0], ids[1], "two builds of the same archive differ");
-    let (code, said) = script(&tools("image/try.sh"), &[&images[0].0, version, arch], &[]);
+    // Its own scratch place, to see that nothing is left behind (rust-08d, after the first
+    // rehearsal: on Linux the container's files belong to user 65532).
+    let scratch = t.0.join("scratch");
+    fs::create_dir_all(&scratch).unwrap_or_else(|e| panic!("{e}"));
+    let scratch_s = scratch.to_string_lossy().into_owned();
+    let (code, said) = script(
+        &tools("image/try.sh"),
+        &[&images[0].0, version, arch],
+        &[("IMAGE_TRY_TMP", &scratch_s)],
+    );
     assert_eq!(code, 0, "{said}");
+    let me = Command::new("id")
+        .arg("-u")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .unwrap_or_default();
     for line in [
         "with no command it prints agent-tale's help and exits 0".to_owned(),
         format!("try.sh: agent-tale {version}"),
-        "agent-tale new and build in a mounted folder: Built 1 tale".to_owned(),
+        "as the image's user: agent-tale new and build in a mounted folder: Built 1 tale"
+            .to_owned(),
+        format!("the site is owned by user {me}"),
         "agent-tale-mcp /journal/try --as assistant answered initialize".to_owned(),
         format!("works on linux/{arch}."),
     ] {
         assert!(said.contains(&line), "{line:?} missing:\n{said}");
     }
+    assert!(!said.contains("left behind"), "{said}");
+    let left: Vec<_> = fs::read_dir(&scratch)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert!(left.is_empty(), "try.sh left {left:?} in its scratch place");
 }
