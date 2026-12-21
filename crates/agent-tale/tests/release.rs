@@ -208,7 +208,7 @@ fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
     t.program("agent-tale", "agent-tale 0.1.0");
     assert_eq!(pack(&t, "0.1.0").0, 0);
     assert_eq!(first, fs::read(&archive).unwrap_or_else(|e| panic!("{e}")));
-    // Every entry is owned by root, with the same time, in the same order.
+    // Every entry is owned by root, in the same order.
     let listed = run(
         &t.0.join("dist"),
         "tar",
@@ -229,7 +229,13 @@ fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
         ],
         "{listed}"
     );
-    assert!(listed.lines().all(|l| l.contains("root")), "{listed}");
+    // bsdtar shows the owner as root, GNU tar (with --numeric-owner) as 0/0.
+    assert!(
+        listed
+            .lines()
+            .all(|l| l.contains(" root ") || l.contains(" 0/0 ")),
+        "{listed}"
+    );
 }
 
 #[test]
