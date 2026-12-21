@@ -1,0 +1,1 @@
+Screenshots for the review of rust-09e: a fresh journal (modern in English, news in Thai), and modern home and tale before (develop, left) and after (this branch, right). Not part of the engine. Delete this branch once the pull request is merged.
