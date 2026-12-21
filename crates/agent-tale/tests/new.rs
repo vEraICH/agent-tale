@@ -305,7 +305,7 @@ fn the_welcome_tale_is_the_approved_text_byte_for_byte() {
             "{}",
             lines[3]
         );
-        assert_eq!(lines[4], "author: your-name");
+        assert_eq!(lines[4], "author: \"your-name\"");
         let without: String = written
             .split_inclusive('\n')
             .enumerate()
@@ -392,15 +392,18 @@ fn a_title_and_an_author_with_marks_read_back_the_same_and_show_as_letters() {
     );
     assert!(home.contains("Ann &quot;A&quot;: #2 &lt;b&gt;x&lt;/b&gt;"));
     assert!(!home.contains("<script>alert"));
-    // A name in Thai letters only: author.md, the name as written.
-    let out = run_in(&t.0, &["new", "thai", "--author", "สมชาย ใจดี"]);
+    // A name of marks only gives no slug: author.md, the name as written.
+    let out = run_in(&t.0, &["new", "marks-only", "--author", "~!?"]);
     assert_eq!(code(&out), 0, "{}", err(&out));
     assert!(
-        read(&t.path("thai/authors/author.md"))
-            .starts_with("---\nname: \"สมชาย ใจดี\"\nkind: human\n")
+        read(&t.path("marks-only/authors/author.md"))
+            .starts_with("---\nname: \"~!?\"\nkind: human\n")
     );
-    assert!(read(&t.path("thai/tales/welcome.md")).contains("\nauthor: author\n"));
-    assert_eq!(code(&run_in(&t.0, &["check", "thai"])), 0);
+    assert!(read(&t.path("marks-only/tales/welcome.md")).contains("\nauthor: \"author\"\n"));
+    // A name whose slug is the assistant's does not take its file.
+    let out = run_in(&t.0, &["new", "assistant-name", "--author", "Assistant"]);
+    assert_eq!(code(&out), 0, "{}", err(&out));
+    assert!(t.path("assistant-name/authors/author.md").is_file());
 }
 
 // ─── 7. Folder names that are paths ───
@@ -429,4 +432,151 @@ fn a_folder_name_that_is_a_path_writes_only_inside_the_folder_named() {
     assert_eq!(code(&run_in(&work, &["new", "../outside"])), 0);
     assert_eq!(files(&t.path("outside")), FOUR);
     assert_eq!(files(&t.0).len(), before + 4);
+}
+
+// ─── After the review of #83 ───
+
+#[test]
+fn an_empty_title_or_name_is_refused_and_spaces_around_them_are_trimmed() {
+    let t = Temp::new("empty");
+    for args in [
+        vec!["new", "j", "--title", ""],
+        vec!["new", "j", "--title", "   "],
+        vec!["new", "j", "--author", ""],
+        vec!["new", "j", "--author", " \t "],
+    ] {
+        let out = run_in(&t.0, &args);
+        assert_eq!(code(&out), 2, "{args:?}");
+        assert!(
+            err(&out).contains("is empty; give it some words"),
+            "{args:?}: {}",
+            err(&out)
+        );
+        assert!(files(&t.0).is_empty(), "{args:?}");
+    }
+    let out = run_in(
+        &t.0,
+        &[
+            "new",
+            "j",
+            "--title",
+            "  spaced  ",
+            "--author",
+            "  Ann Lee  ",
+        ],
+    );
+    assert_eq!(code(&out), 0, "{}", err(&out));
+    assert!(read(&t.path("j/agent-tale.yaml")).contains("title: \"spaced\"\n"));
+    assert!(read(&t.path("j/authors/ann-lee.md")).contains("name: \"Ann Lee\"\n"));
+}
+
+#[test]
+fn a_repeated_option_is_refused_naming_it() {
+    let t = Temp::new("twice");
+    for (args, name) in [
+        (
+            vec!["new", "j", "--style", "news", "--style", "diary"],
+            "--style",
+        ),
+        (
+            vec!["new", "j", "--language=en", "--language", "th"],
+            "--language",
+        ),
+        (vec!["new", "j", "--title", "A", "--title=B"], "--title"),
+        (
+            vec!["new", "j", "--author", "A", "--author", "B"],
+            "--author",
+        ),
+    ] {
+        let out = run_in(&t.0, &args);
+        assert_eq!(code(&out), 2, "{args:?}");
+        assert!(
+            err(&out).contains(&format!("{name} is given twice; give it once")),
+            "{}",
+            err(&out)
+        );
+        assert!(files(&t.0).is_empty());
+    }
+}
+
+#[test]
+fn a_name_or_title_that_yaml_would_read_as_something_else_makes_a_journal_that_builds() {
+    for value in ["True", "Null", "No", "123", "~"] {
+        let t = Temp::new("yaml");
+        let out = run_in(&t.0, &["new", "j", "--title", value, "--author", value]);
+        assert_eq!(code(&out), 0, "{value}: {}", err(&out));
+        assert!(
+            read(&t.path("j/agent-tale.yaml")).contains(&format!("title: \"{value}\"\n")),
+            "{value}"
+        );
+        let out = run_in(&t.0, &["check", "j"]);
+        assert_eq!(code(&out), 0, "{value}: {}", err(&out));
+        assert_eq!(
+            err(&out).matches("warning:").count(),
+            1,
+            "{value}: {}",
+            err(&out)
+        );
+        assert_eq!(code(&run_in(&t.0, &["build", "j"])), 0, "{value}");
+    }
+}
+
+#[test]
+fn a_thai_and_an_accented_name_keep_their_letters_and_the_welcome_tale_finds_its_author() {
+    for (name, slug) in [("สมชาย ใจดี", "สมชาย-ใจดี"), ("José María", "josé-maría")]
+    {
+        let t = Temp::new("letters");
+        let out = run_in(&t.0, &["new", "j", "--author", name]);
+        assert_eq!(code(&out), 0, "{name}: {}", err(&out));
+        assert!(t.path(&format!("j/authors/{slug}.md")).is_file(), "{name}");
+        assert!(read(&t.path("j/tales/welcome.md")).contains(&format!("\nauthor: \"{slug}\"\n")));
+        // The welcome tale finds its author: no warning but the address.
+        let out = run_in(&t.0, &["check", "j"]);
+        assert_eq!(code(&out), 0, "{name}: {}", err(&out));
+        assert_eq!(
+            err(&out).matches("warning:").count(),
+            1,
+            "{name}: {}",
+            err(&out)
+        );
+        assert_eq!(code(&run_in(&t.0, &["build", "j"])), 0);
+        let authors = read(&t.path("j/_site/authors/index.html"));
+        assert!(
+            authors.contains(&format!("<a href=\"/authors/{slug}/\">{name}</a>")),
+            "{name}"
+        );
+        assert!(
+            t.path(&format!("j/_site/authors/{slug}/index.html"))
+                .is_file(),
+            "{name}"
+        );
+        let welcome = read(&t.path("j/_site/tales/welcome/index.html"));
+        assert!(
+            welcome.contains(&format!("<a href=\"/authors/{slug}/\">{name}</a>")),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_thai_journal_s_line_and_authors_words_are_in_thai() {
+    let t = Temp::new("thai-words");
+    assert_eq!(code(&run_in(&t.0, &["new", "j", "--language", "th"])), 0);
+    assert!(
+        read(&t.path("j/agent-tale.yaml"))
+            .contains("description: \"journal ของ Tale โดยคนและ agent\"\n")
+    );
+    assert!(
+        read(&t.path("j/authors/your-name.md")).ends_with("---\nแนะนำตัวคุณสั้น ๆ สำหรับหน้าผู้เขียน\n")
+    );
+    assert!(
+        read(&t.path("j/authors/assistant.md"))
+            .ends_with("---\nผู้ช่วยที่เขียนผ่าน agent-tale-mcp ในฐานะผู้เขียนของตัวเอง\n")
+    );
+    let t = Temp::new("en-words");
+    assert_eq!(code(&run_in(&t.0, &["new", "j"])), 0);
+    assert!(
+        read(&t.path("j/agent-tale.yaml"))
+            .contains("description: \"A journal of tales, by people and agents.\"\n")
+    );
 }

@@ -53,12 +53,19 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     let mut author = None;
     let mut style = "modern".to_owned();
     let mut language = "en".to_owned();
+    let mut seen: Vec<String> = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let (name, inline) = match arg.split_once('=') {
             Some((name, value)) if name.starts_with("--") => (name, Some(value.to_owned())),
             _ => (arg.as_str(), None),
         };
+        if matches!(name, "--title" | "--author" | "--style" | "--language") {
+            if seen.iter().any(|s| s == name) {
+                return Err(format!("{name} is given twice; give it once"));
+            }
+            seen.push(name.to_owned());
+        }
         let mut value = |name: &str, what: &str| -> Result<String, String> {
             match inline.clone().or_else(|| rest.next().cloned()) {
                 Some(v) if !v.starts_with("--") => Ok(v),
@@ -169,18 +176,12 @@ fn one_line(option: &str, text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The person's file name: their name as the engine makes a slug, when that is plain letters,
-/// digits and hyphens (and not the assistant's); `author` otherwise, the name kept as written.
+/// The person's file name: their name as the engine makes a slug, whatever its letters (Vashira,
+/// 21 Dec): "สมชาย ใจดี" gives `สมชาย-ใจดี`. `author` when the slug is empty (marks only), or when
+/// it is the assistant's, so the two files never meet.
 fn author_slug(name: &str) -> String {
     match slug_from_title(name) {
-        Some(slug)
-            if slug != "assistant"
-                && slug
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') =>
-        {
-            slug
-        }
+        Some(slug) if slug != "assistant" => slug,
         _ => "author".to_owned(),
     }
 }
@@ -194,9 +195,22 @@ fn today() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-const DESCRIPTION: &str = "A journal of tales, by people and agents.";
-const PERSON_WORDS: &str = "A line about who you are, for the authors page.";
-const ASSISTANT_WORDS: &str = "An assistant that writes through the door, as its own author.";
+/// The journal's line and the authors' words, in English and in Thai (Vashira, 21 Dec).
+fn words(language: &str) -> (&'static str, &'static str, &'static str) {
+    if language == "th" {
+        (
+            "journal ของ Tale โดยคนและ agent",
+            "แนะนำตัวคุณสั้น ๆ สำหรับหน้าผู้เขียน",
+            "ผู้ช่วยที่เขียนผ่าน agent-tale-mcp ในฐานะผู้เขียนของตัวเอง",
+        )
+    } else {
+        (
+            "A journal of tales, by people and agents.",
+            "A line about who you are, for the authors page.",
+            "An assistant that writes through the door, as its own author.",
+        )
+    }
+}
 
 const WELCOME_EN: &str = "This is your journal. Every tale is a plain text file in the `tales` folder, and this is the first one.
 
@@ -264,22 +278,27 @@ fn welcome(language: &str) -> (&'static str, &'static str, &'static str) {
 /// Every file of the new journal, made from the request and checked by the core's own rules:
 /// a value the settings file or an author's file would refuse is refused here, in their words.
 pub fn compose(request: &Request, today: &str) -> Result<Files, String> {
-    let title = request
-        .title
-        .clone()
-        .unwrap_or_else(|| readable(&folder_name(&request.folder)));
+    let title = request.title.as_deref().map_or_else(
+        || readable(&folder_name(&request.folder)),
+        |t| t.trim().to_owned(),
+    );
     let name = request
         .author
-        .clone()
-        .unwrap_or_else(|| "Your Name".to_owned());
-    one_line("--title", &title)?;
-    one_line("--author", &name)?;
+        .as_deref()
+        .map_or_else(|| "Your Name".to_owned(), |a| a.trim().to_owned());
+    for (option, value) in [("--title", &title), ("--author", &name)] {
+        if value.is_empty() {
+            return Err(format!("{option} is empty; give it some words"));
+        }
+        one_line(option, value)?;
+    }
     let slug = if request.author.is_some() {
         author_slug(&name)
     } else {
         "your-name".to_owned()
     };
     let th = request.language == "th";
+    let (description, person_words, assistant_words) = words(&request.language);
     let (tales, authors, map) = if th {
         ("Tale", "ผู้เขียน", "แผนที่")
     } else {
@@ -292,7 +311,7 @@ pub fn compose(request: &Request, today: &str) -> Result<Files, String> {
         "# This journal's settings. Every setting is explained in Agent-Tale's docs/journal.md.\n",
     );
     let _ = writeln!(settings, "title: {}", quoted(&title));
-    let _ = writeln!(settings, "description: {}", quoted(DESCRIPTION));
+    let _ = writeln!(settings, "description: {}", quoted(description));
     let _ = writeln!(settings, "language: {}", request.language);
     settings.push_str("# The journal's address on the web, when you publish it: with it, the build adds the feed,\n");
     settings.push_str("# the sitemap, canonical links and share tags.\n");
@@ -326,7 +345,7 @@ pub fn compose(request: &Request, today: &str) -> Result<Files, String> {
 
     let person_file = format!("authors/{slug}.md");
     let person = format!(
-        "---\nname: {}\nkind: human\n---\n{PERSON_WORDS}\n",
+        "---\nname: {}\nkind: human\n---\n{person_words}\n",
         quoted(&name)
     );
     match parse_author(&person_file, &person) {
@@ -334,11 +353,12 @@ pub fn compose(request: &Request, today: &str) -> Result<Files, String> {
         Ok(_) => return Err("the name does not read back as written".to_owned()),
         Err(e) => return Err(format!("{person_file} would be refused: {}", describe(&e))),
     }
-    let assistant = format!("---\nname: Assistant\nkind: agent\n---\n{ASSISTANT_WORDS}\n");
+    let assistant = format!("---\nname: Assistant\nkind: agent\n---\n{assistant_words}\n");
 
     let (w_title, w_description, w_body) = welcome(&request.language);
     let tale = format!(
-        "---\ntitle: {w_title}\ndescription: {w_description}\ndate: {today}\nauthor: {slug}\n---\n\n{w_body}"
+        "---\ntitle: {w_title}\ndescription: {w_description}\ndate: {today}\nauthor: {}\n---\n\n{w_body}",
+        quoted(&slug)
     );
     if let Err(e) = parse_tale("welcome.md", &tale).frontmatter {
         return Err(format!(
@@ -448,8 +468,8 @@ mod tests {
     #[test]
     fn a_name_gives_a_file_name_or_author() {
         assert_eq!(author_slug("Ann Lee"), "ann-lee");
-        assert_eq!(author_slug("José María"), "author");
-        assert_eq!(author_slug("สมชาย ใจดี"), "author");
+        assert_eq!(author_slug("José María"), "josé-maría");
+        assert_eq!(author_slug("สมชาย ใจดี"), "สมชาย-ใจดี");
         assert_eq!(author_slug("Assistant"), "author");
         assert_eq!(author_slug("!!!"), "author");
     }

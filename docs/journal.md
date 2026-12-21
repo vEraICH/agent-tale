@@ -171,13 +171,14 @@ agent-tale --version
 
 - `--title`: left out, the folder's name made readable (`my-journal` gives "My journal").
 - `--author`: left out, "Your Name", in `authors/your-name.md`: put your own name there. Your file is named from
-  your name as the engine makes a slug (`Ann Lee` gives `authors/ann-lee.md`); a name that gives nothing but plain
-  letters, digits and hyphens in that slug (Thai letters, an accent) gets `authors/author.md`, the name kept as you
-  wrote it inside.
+  your name as the engine makes a slug, whatever its letters (`Ann Lee` gives `authors/ann-lee.md`, `สมชาย ใจดี`
+  gives `authors/สมชาย-ใจดี.md`). A name whose slug is empty (marks only), or is the assistant's, gets
+  `authors/author.md`, the name kept as you wrote it inside.
 - `--style`: `modern` unless given; `news` or `diary`.
 - `--language`: `en` unless given; `th`. The welcome tale and the menu are in that language.
-- A title or a name is checked by the same rules as the settings file and an author's file, and must be one line;
-  one they would refuse is refused before anything is written.
+- A title or a name is checked by the same rules as the settings file and an author's file, trimmed of the spaces
+  around it, and must be one line and not empty; one they would refuse is refused before anything is written. An
+  option given twice is refused.
 
 **What it never does:** write over anything (the folder must be missing, or there and empty: a single file in it,
 hidden or not, and nothing is written); write outside the folder you name (it makes the folder, and its parents, if

@@ -1,4 +1,6 @@
-/* modern's own stylesheet (D44: a site holds only its own style's files): its fonts, its values,
+/* All of modern's own stylesheet, not only its fonts.
+
+   modern's own stylesheet (D44: a site holds only its own style's files): its fonts, its values,
    and the rules that are its own, which news and diary set their own way. Its name stays
    fonts.css, the file a modern page has always linked, so no page changes for the move (rust-09e).
    It loads before default.css: each rule here is scoped with :where(:root[data-style="modern"]),
