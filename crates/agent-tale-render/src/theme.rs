@@ -239,12 +239,14 @@ impl Theme {
         // Each folder a choice names must hold the theme's files (D44).
         for (name, option) in &description.options {
             if let ThemeOption::Choice { assets: named, .. } = option {
-                for (word, folder) in named {
-                    let prefix = format!("assets/{folder}");
-                    if !assets.iter().any(|(p, _)| p.starts_with(&prefix)) {
-                        problems.push(format!(
-                            "{label}/{THEME_FILE}: options.{name}.assets.{word}: {folder} is not a folder of the theme's assets/, or holds no file"
-                        ));
+                for (word, folders) in named {
+                    for folder in folders {
+                        let prefix = format!("assets/{folder}");
+                        if !assets.iter().any(|(p, _)| p.starts_with(&prefix)) {
+                            problems.push(format!(
+                                "{label}/{THEME_FILE}: options.{name}.assets.{word}: {folder} is not a folder of the theme's assets/, or holds no file"
+                            ));
+                        }
                     }
                 }
             }
@@ -317,24 +319,35 @@ impl Theme {
         paths
     }
 
-    /// The folders a choice names for words the journal did not choose (`assets/style-news/`):
-    /// their files are left out of the site (D44).
+    /// The folders the options name that no word the journal chose names (`assets/style-news/`):
+    /// their files are left out of the site (D44). A folder several words share is published when
+    /// any chosen word names it.
     fn unchosen_folders(&self) -> Vec<String> {
-        let mut out = Vec::new();
+        let mut named: Vec<&str> = Vec::new();
+        let mut chosen: Vec<&str> = Vec::new();
         for (name, option) in &self.description.options {
             if let ThemeOption::Choice { assets, .. } = option {
-                let chosen = match self.options.get(name) {
+                let word = match self.options.get(name) {
                     Some(OptionValue::Word(word)) => Some(word.as_str()),
                     _ => None,
                 };
-                out.extend(
-                    assets
-                        .iter()
-                        .filter(|(word, _)| Some(word.as_str()) != chosen)
-                        .map(|(_, folder)| format!("assets/{folder}")),
-                );
+                for (w, folders) in assets {
+                    for folder in folders {
+                        named.push(folder);
+                        if Some(w.as_str()) == word {
+                            chosen.push(folder);
+                        }
+                    }
+                }
             }
         }
+        let mut out: Vec<String> = named
+            .into_iter()
+            .filter(|f| !chosen.contains(f))
+            .map(|f| format!("assets/{f}"))
+            .collect();
+        out.sort();
+        out.dedup();
         out
     }
 

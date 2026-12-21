@@ -1051,11 +1051,31 @@ section > .label {
   padding-block: 1rem;
 }
 
-/* Thai: "agent" and "human" stay in English, in lower case (Vashira, 20 Dec). Thai's fonts and
-   spacing are rust-09c. */
-:root:lang(th) .kind {
+/* ─── Thai (D36, rust-09d) ───
+   For any element in Thai: a Thai journal's pages, and a Thai tale in any journal (its own lang).
+   Each style's Thai font is declared with its own, for Thai's letters only, so a browser fetches
+   it only for a page with Thai text. Thai gets more line height and no negative tracking; a label
+   gets no capitals and no tracking ("agent" and "human" stay in English, in lower case: Vashira,
+   20 Dec), and still stands apart by its size and colour. The browser's own Thai line breaking
+   is left alone: no rule here breaks inside a word. */
+:is(h1, h2, h3, h4, .page-title, .tale-title, .latest-title, .lead-title, .row-title,
+  .compact-title, .topic-name, .author-name, .spot-name, .spot-lead, .band-headline,
+  .map-title):lang(th) {
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+:is(.tale-body, .tale-sub, .lede, .row-desc, .latest-desc, .lead-desc, .spot-body,
+  .about p, .author-words):lang(th) {
+  letter-spacing: 0;
+  line-height: 1.8;
+}
+:is(.label, .kind, .mark, .log-month-short, .note):lang(th) {
   text-transform: none;
   letter-spacing: 0;
+}
+:lang(th) {
+  /* A Thai font has the weights it has: never thickened by the browser. */
+  font-synthesis-weight: none;
 }
 
 /* ─── Light and dark ───

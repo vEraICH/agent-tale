@@ -276,15 +276,15 @@ fn news_s_home_leads_with_one_tale_then_a_feed_cards_and_the_spotlight() {
 fn a_tale_without_a_cover_has_no_picture_and_nothing_in_its_place() {
     let s = site(&styled("news").0);
     let home = text(&s, "index.html");
-    // notes-to-the-engineer has no cover: its feed row is plain, with its description instead.
+    // The Thai tale has no cover: its feed row is plain, with its description instead.
     let row = home
         .split("<article class=\"feed-row")
         .map(|r| r.split("</article>").next().unwrap_or_default())
-        .find(|r| r.contains("notes-to-the-engineer-who-inherits-this"))
+        .find(|r| r.contains("write-it-down-before-you-forget"))
         .unwrap_or_default();
     assert!(row.starts_with("\">"), "{row}");
     assert!(!row.contains("<img"), "{row}");
-    assert!(row.contains("<p class=\"row-desc\">"), "{row}");
+    assert!(row.contains("<p class=\"row-desc\" lang=\"th\">"), "{row}");
     // A card without one.
     let card = home
         .split("<article class=\"card")
@@ -376,9 +376,10 @@ fn with_more_tales(name: &str, more: usize) -> Temp {
 
 #[test]
 fn most_linked_waits_for_ten_tales_and_then_lists_five_most_linked_first() {
-    let nine = text(&site(&with_more_tales("nine", 2).0), "index.html");
+    // The Working Draft has eight tales: one more makes nine, two make ten.
+    let nine = text(&site(&with_more_tales("nine", 1).0), "index.html");
     assert!(!nine.contains("class=\"most\""));
-    let ten = text(&site(&with_more_tales("ten", 3).0), "index.html");
+    let ten = text(&site(&with_more_tales("ten", 2).0), "index.html");
     let band = &ten[ten.find("<section class=\"most\"").unwrap_or(0)..];
     assert!(band.contains("<h2 class=\"label\" id=\"most-title\">Most linked</h2>"));
     let rows: Vec<&str> = band.split("<li>").skip(1).collect();
@@ -451,7 +452,7 @@ fn diary_is_a_dated_log_with_a_side_column_and_its_control_in_it() {
     let s = site(&styled("diary").0);
     let home = text(&s, "index.html");
     // Every tale a row, no lead tale; the month named once.
-    assert_eq!(home.matches("<article class=\"log-row\">").count(), 7);
+    assert_eq!(home.matches("<article class=\"log-row\">").count(), 8);
     assert_eq!(home.matches("<h2 class=\"label log-month\">").count(), 1);
     assert!(home.contains("<span class=\"log-day\">18</span>"));
     assert!(!home.contains("class=\"latest\"") && !home.contains("class=\"lead"));
@@ -459,7 +460,7 @@ fn diary_is_a_dated_log_with_a_side_column_and_its_control_in_it() {
     assert!(
         home.contains("The Working Draft<span class=\"slash\" aria-hidden=\"true\">/</span></a>")
     );
-    assert!(home.contains("<p class=\"side-counts\"><span>7 tales</span><span>3 authors</span><span>since 8 Dec 2026</span></p>"));
+    assert!(home.contains("<p class=\"side-counts\"><span>8 tales</span><span>3 authors</span><span>since 8 Dec 2026</span></p>"));
     // One frame around the page, with the footer and its control inside it: on desktop the
     // footer is the bottom of the side column (diary.css).
     assert_eq!(home.matches("<div class=\"frame\">").count(), 1);
@@ -499,8 +500,21 @@ fn no_page_holds_an_inline_script_or_style_and_the_site_one_script_file() {
                 }
                 assert!(!html.contains(banned), "{style}: {}: {banned}", file.path);
             }
-            assert_eq!(html.matches("<script").count(), 1, "{style}: {}", file.path);
+            // mode.js on every page; the map's script on the map page only.
+            let map = file.path == "graph/index.html";
+            assert_eq!(
+                html.matches("<script").count(),
+                if map { 2 } else { 1 },
+                "{style}: {}",
+                file.path
+            );
             assert!(html.contains("<script src=\"/assets/mode.js\"></script>"));
+            assert_eq!(
+                html.contains("<script src=\"/assets/map.js\" defer></script>"),
+                map,
+                "{style}: {}",
+                file.path
+            );
         }
         let scripts: Vec<&str> = s
             .files
@@ -508,7 +522,7 @@ fn no_page_holds_an_inline_script_or_style_and_the_site_one_script_file() {
             .map(|f| f.path.as_str())
             .filter(|p| p.ends_with(".js"))
             .collect();
-        assert_eq!(scripts, ["assets/mode.js"], "{style}");
+        assert_eq!(scripts, ["assets/map.js", "assets/mode.js"], "{style}");
     }
 }
 
@@ -651,4 +665,370 @@ fn the_thai_table_has_news_and_diary_s_words() {
         "tales/what-i-got-wrong-about-the-cache/index.html",
     );
     assert!(tale.contains("<h2 class=\"label\">ในซีรีส์นี้</h2>"));
+}
+
+// ─── The map (rust-09d) ───
+
+#[test]
+fn with_scripts_off_the_map_page_holds_the_picture_the_most_linked_tale_s_panel_and_the_list() {
+    for style in STYLES {
+        let s = site(&styled(style).0);
+        let page = text(&s, "graph/index.html");
+        // The picture: a dot for each linked tale, the most linked selected, its neighbours ringed.
+        assert!(page.contains("<div class=\"map-box\" role=\"group\" aria-label=\"The map of the tales and their links\" aria-describedby=\"map-list-line\">"), "{style}");
+        assert_eq!(page.matches("<a class=\"map-dot ").count(), 7, "{style}");
+        assert_eq!(
+            page.matches("<a class=\"map-dot sel\"").count(),
+            1,
+            "{style}"
+        );
+        assert!(
+            page.contains(
+                "<a class=\"map-dot sel\" href=\"/tales/how-we-read-a-flame-graph/\" data-id=\"t0\""
+            ),
+            "{style}"
+        );
+        assert_eq!(
+            page.matches("<a class=\"map-dot nb\"").count(),
+            4,
+            "{style}"
+        );
+        assert!(page.contains("<line class=\"map-line on\""), "{style}");
+        // Its panel, filled in.
+        assert!(page.contains("<p class=\"map-title\" data-map=\"title\" aria-live=\"polite\">How we read a flame graph</p>"), "{style}");
+        assert!(
+            page.contains(
+                "href=\"/tales/how-we-read-a-flame-graph/\" data-map=\"read\">Read this tale"
+            ),
+            "{style}"
+        );
+        assert!(
+            page.contains("<section class=\"map-side\" data-map=\"to-box\" hidden>"),
+            "{style}: it links to none"
+        );
+        assert!(page.contains("<ul data-map=\"from\"><li><a href=\"/tales/the-cache-one-week-later/\">The cache, one week later</a></li>"), "{style}");
+        // And the list, which the picture names as holding the same.
+        assert!(
+            page.contains("<p class=\"section-line\" id=\"map-list-line\">"),
+            "{style}"
+        );
+        assert_eq!(page.matches("<li class=\"part\">").count(), 8, "{style}");
+        // The map's script and stylesheet, on this page only.
+        assert!(page.contains("<link rel=\"stylesheet\" href=\"/assets/map.css\">\n<script src=\"/assets/map.js\" defer></script>"));
+        for file in s
+            .files
+            .iter()
+            .filter(|f| f.path.ends_with(".html") && f.path != "graph/index.html")
+        {
+            let html = String::from_utf8_lossy(&file.bytes);
+            assert!(
+                !html.contains("map.js") && !html.contains("map.css"),
+                "{style}: {}",
+                file.path
+            );
+        }
+        let scripts: Vec<&str> = s
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .filter(|p| p.ends_with(".js"))
+            .collect();
+        assert_eq!(scripts, ["assets/map.js", "assets/mode.js"], "{style}");
+    }
+}
+
+#[test]
+fn a_title_with_markup_is_text_in_the_map() {
+    let j = Temp::copy("map-markup", "modern", |s| s);
+    let file = j.0.join("tales/how-we-read-a-flame-graph.md");
+    let tale = fs::read_to_string(&file).unwrap_or_default();
+    j.write(
+        "tales/how-we-read-a-flame-graph.md",
+        &tale.replacen(
+            "title: How we read a flame graph",
+            "title: \"<script>alert(1)</script> & a <b>bar</b>\"",
+            1,
+        ),
+    );
+    let page = text(&site(&j.0), "graph/index.html");
+    assert!(page.contains(
+        "aria-label=\"&lt;script&gt;alert(1)&lt;/script&gt; &amp; a &lt;b&gt;bar&lt;/b&gt;\""
+    ));
+    assert!(page.contains("data-map=\"title\" aria-live=\"polite\">&lt;script&gt;alert(1)&lt;/script&gt; &amp; a &lt;b&gt;bar&lt;/b&gt;</p>"));
+    assert!(!page.contains("<script>alert"));
+}
+
+#[test]
+fn a_journal_with_no_links_or_no_tales_has_no_empty_picture() {
+    for style in STYLES {
+        // No links: the counts, then the list; no picture, and the map's files are not loaded.
+        let j = Temp::copy("map-no-links", style, |s| s);
+        for entry in fs::read_dir(j.0.join("tales"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            let plain = text.replace("[[", "").replace("]]", "");
+            fs::write(entry.path(), plain).unwrap_or_else(|e| panic!("{e}"));
+        }
+        let strict = Options {
+            strict: true,
+            ..Options::default()
+        };
+        let summary = journal::check(&j.0, &strict).unwrap_or_else(|e| panic!("{style}: {e:?}"));
+        assert!(
+            summary.warnings.is_empty(),
+            "{style}: {:?}",
+            summary.warnings
+        );
+        let page = text(&site(&j.0), "graph/index.html");
+        assert!(
+            !page.contains("map-box") && !page.contains("map.js"),
+            "{style}"
+        );
+        assert!(
+            page.contains("<p class=\"counts\">8 tales · 0 links</p>"),
+            "{style}"
+        );
+        assert_eq!(page.matches("<li class=\"part\">").count(), 8, "{style}");
+        // No tales: the counts only.
+        let j = Temp::copy("map-no-tales", style, |s| s);
+        for entry in fs::read_dir(j.0.join("tales"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+        let _ = fs::remove_dir_all(j.0.join("series"));
+        let summary = journal::check(&j.0, &strict).unwrap_or_else(|e| panic!("{style}: {e:?}"));
+        assert!(
+            summary.warnings.is_empty(),
+            "{style}: {:?}",
+            summary.warnings
+        );
+        let page = text(&site(&j.0), "graph/index.html");
+        assert!(
+            page.contains("<p class=\"counts\">0 tales · 0 links</p>"),
+            "{style}"
+        );
+        assert!(
+            !page.contains("map-box") && !page.contains("map-list"),
+            "{style}"
+        );
+    }
+}
+
+#[test]
+fn a_journal_of_three_hundred_tales_builds_its_map() {
+    let j = Temp::copy("map-300", "modern", |s| without(s, "spotlight"));
+    for entry in fs::read_dir(j.0.join("tales"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let _ = fs::remove_file(entry.path());
+    }
+    let _ = fs::remove_dir_all(j.0.join("series"));
+    for i in 0..300 {
+        // Each links to the two before it and, now and then, to one far back.
+        let mut links = Vec::new();
+        for back in [1, 2, 37] {
+            if i >= back && (back < 3 || i % 5 == 0) {
+                links.push(format!("[[tale-{}]]", i - back));
+            }
+        }
+        j.write(
+            &format!("tales/tale-{i}.md"),
+            &format!(
+                "---\ntitle: Tale {i}\ndate: 2025-{:02}-{:02}\nauthor: juno\n---\nWords, and {}.\n",
+                1 + i % 12,
+                1 + i % 28,
+                links.join(" ")
+            ),
+        );
+    }
+    let strict = Options {
+        strict: true,
+        ..Options::default()
+    };
+    let summary = journal::check(&j.0, &strict).unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(summary.warnings.is_empty(), "{:?}", summary.warnings);
+    let page = text(&site(&j.0), "graph/index.html");
+    assert_eq!(page.matches("<a class=\"map-dot ").count(), 300);
+    assert_eq!(page.matches("<li class=\"part\">").count(), 300);
+}
+
+// ─── Thai (rust-09d) ───
+
+/// The Working Draft in `style` with one tale marked Thai (its words are English here; the test
+/// is of the marks, not of the language).
+fn with_thai_tale(name: &str, style: &str) -> Temp {
+    let j = Temp::copy(name, style, |s| s);
+    let file = "tales/what-i-got-wrong-about-the-cache.md";
+    let text = fs::read_to_string(j.0.join(file)).unwrap_or_default();
+    j.write(
+        file,
+        &text.replacen("---\ntitle:", "---\nlang: th\ntitle:", 1),
+    );
+    j
+}
+
+#[test]
+fn a_thai_tale_in_an_english_journal_carries_lang_on_its_page_and_rows_and_nothing_else_moves() {
+    for style in STYLES {
+        let plain = site(&styled(style).0);
+        let thai = site(&with_thai_tale("thai-tale", style).0);
+        let tale = text(&thai, "tales/what-i-got-wrong-about-the-cache/index.html");
+        assert!(
+            tale.contains("<article class=\"tale\" lang=\"th\">"),
+            "{style}"
+        );
+        assert!(
+            tale.starts_with("<!doctype html>\n<html lang=\"en\""),
+            "{style}"
+        );
+        // Wherever it is listed, its title (and its description) carry it.
+        let listed = "<a href=\"/tales/what-i-got-wrong-about-the-cache/\" lang=\"th\">";
+        for path in [
+            "tales/index.html",
+            "topics/debugging/index.html",
+            "authors/juno/index.html",
+            "series/debugging-notes/index.html",
+            "graph/index.html",
+        ] {
+            assert!(text(&thai, path).contains(listed), "{style}: {path}");
+        }
+        assert!(
+            text(&thai, "tales/how-we-read-a-flame-graph/index.html").contains(listed),
+            "{style}: linked from"
+        );
+        // Nothing else moves: every other byte of every file, once the marks are taken out.
+        for file in &plain.files {
+            let other = thai
+                .get(&file.path)
+                .unwrap_or_else(|| panic!("{}", file.path));
+            // The journal has a Thai tale of its own, marked in both builds alike.
+            let a = String::from_utf8_lossy(&file.bytes)
+                .replace(" lang=\"th\"", "")
+                .replace(" data-lang=\"th\"", "");
+            let b = String::from_utf8_lossy(&other.bytes)
+                .replace(" lang=\"th\"", "")
+                .replace(" data-lang=\"th\"", "");
+            // The one file the test changed: its line, in its markdown copy.
+            let b = if file.path == "tales/what-i-got-wrong-about-the-cache.md" {
+                b.replacen("lang: th\n", "", 1)
+            } else {
+                b
+            };
+            assert_eq!(a, b, "{style}: {}", file.path);
+        }
+    }
+}
+
+#[test]
+fn each_style_s_site_holds_its_thai_font_and_news_and_diary_share_four_files_held_once() {
+    let modern = site(&styled("modern").0);
+    assert!(modern.get("assets/thai-anuphan/anuphan.woff2").is_some());
+    assert!(modern.get("assets/thai-anuphan/OFL.txt").is_some());
+    assert!(
+        !modern
+            .files
+            .iter()
+            .any(|f| f.path.starts_with("assets/thai-plex/"))
+    );
+    let plex = |s: &SiteFiles| -> Vec<(String, Vec<u8>)> {
+        s.files
+            .iter()
+            .filter(|f| f.path.starts_with("assets/thai-plex/"))
+            .map(|f| (f.path.clone(), f.bytes.clone()))
+            .collect()
+    };
+    let news = site(&styled("news").0);
+    let diary = site(&styled("diary").0);
+    assert_eq!(plex(&news).len(), 5, "four fonts and the licence");
+    assert_eq!(plex(&news), plex(&diary));
+    for s in [&news, &diary] {
+        assert!(
+            !s.files
+                .iter()
+                .any(|f| f.path.starts_with("assets/thai-anuphan/"))
+        );
+    }
+    // The program holds them once: one entry each in the theme compiled in.
+    let list =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/default_theme.rs"))
+            .unwrap_or_default();
+    for w in ["Regular", "Medium", "SemiBold", "Bold"] {
+        assert_eq!(
+            list.matches(&format!("\"assets/thai-plex/IBMPlexSansThai-{w}.woff2\""))
+                .count(),
+            1,
+            "{w}"
+        );
+    }
+    // Each Thai face is for Thai's letters only, so a page without them fetches none.
+    for (s, sheet) in [
+        (&modern, "assets/style-modern/fonts.css"),
+        (&news, "assets/style-news/news.css"),
+        (&diary, "assets/style-diary/diary.css"),
+    ] {
+        let css = text(s, sheet);
+        let thai_faces = css
+            .split("@font-face")
+            .filter(|f| f.contains("/assets/thai-"))
+            .count();
+        let ranged = css
+            .split("@font-face")
+            .filter(|f| {
+                f.contains("/assets/thai-")
+                    && f.contains("unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;")
+            })
+            .count();
+        assert!(
+            thai_faces > 0 && thai_faces == ranged,
+            "{sheet}: {thai_faces} {ranged}"
+        );
+    }
+    // news's 800 is Plex Sans Thai's Bold: a Thai face at exactly 700 and one at exactly 800, so a
+    // browser takes it beside Archivo's own 800 (one face ranged over both was passed over).
+    let css = text(&news, "assets/style-news/news.css");
+    let bold: Vec<&str> = css
+        .split("@font-face")
+        .filter(|f| f.contains("IBMPlexSansThai-Bold.woff2"))
+        .collect();
+    assert_eq!(bold.len(), 2, "{bold:?}");
+    for weight in ["700", "800"] {
+        assert!(
+            bold.iter()
+                .any(|f| f.contains(&format!("font-weight: {weight};\n"))
+                    && f.contains("unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;")),
+            "{weight}"
+        );
+    }
+    assert!(!css.contains("font-weight: 700 800;"));
+}
+
+#[test]
+fn a_thai_journal_builds_in_each_style_and_passes_check_strict() {
+    for style in STYLES {
+        let j = Temp::copy("thai-journal", style, |s| {
+            s.replace("language: en", "language: th")
+        });
+        let strict = Options {
+            strict: true,
+            ..Options::default()
+        };
+        let summary = journal::check(&j.0, &strict).unwrap_or_else(|e| panic!("{style}: {e:?}"));
+        assert!(
+            summary.warnings.is_empty(),
+            "{style}: {:?}",
+            summary.warnings
+        );
+        // The tales are in the journal's language now: only <html> carries it.
+        let page = text(&site(&j.0), "tales/index.html");
+        assert_eq!(page.matches(" lang=\"th\"").count(), 1, "{style}");
+        assert!(page.contains("<html lang=\"th\""), "{style}");
+    }
 }

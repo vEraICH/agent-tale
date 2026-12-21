@@ -38,7 +38,7 @@
 {% endif %}{% endif %}<script src="/assets/mode.js"></script>
 {% include "style/" ~ theme.options.style ~ ".html" %}<link rel="stylesheet" href="/assets/default.css">
 {% if style != "modern" %}<link rel="stylesheet" href="/assets/style-{{ style }}/{{ style }}.css">
-{% endif %}</head>
+{% endif %}{% block head %}{% endblock %}</head>
 <body>
 <a class="skip" href="#main">{{ t.skip }}</a>
 {% if style == "diary" %}<div class="frame">

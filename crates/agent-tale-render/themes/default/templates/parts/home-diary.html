@@ -12,8 +12,8 @@
 {% endif %}<article class="log-row">
 <p class="log-date"><time datetime="{{ r.date | date("iso") }}"><span class="log-day">{{ (r.date | date("ymd"))[8:] | int }}</span> <span class="log-month-short">{{ r.date | date("month") }}</span></time></p>
 <div class="log-main">
-<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
-{% if r.description %}<p class="row-desc">{{ r.description }}</p>
+<h3 class="row-title"><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a></h3>
+{% if r.description %}<p class="row-desc"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.description }}</p>
 {% endif %}<p class="meta">{% if r.author %}<span class="who">{% if r.author.href %}<a href="{{ r.author.href }}">{{ r.author.name }}</a>{% else %}{{ r.author.name }}{% endif %}</span>{% set kind = r.author.kind %}{% include "parts/kind.html" %}{% endif %}{% if r.minutes %}<span class="when">{% set key = "min" %}{% set count = r.minutes %}{% include "parts/count.html" %}</span>{% endif %}{% if r.draft %}<span class="mark">{{ t.draft }}</span>{% endif %}{% if r.withdrawn %}<span class="mark">{{ t.withdrawn }}</span>{% endif %}</p>
 </div>
 </article>

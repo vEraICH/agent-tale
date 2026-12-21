@@ -883,11 +883,9 @@ fn a_bad_assets_is_refused_naming_it() {
     assert_eq!(
         refused(
             "assets-twice",
-            "      plain: style-plain/\n      loud: style-plain/\n"
+            "      plain: [style-plain/, style-plain/]\n"
         ),
-        [
-            "options.style.assets.plain: style-plain/ is named for options.style.assets.loud as well; a folder goes with one word only"
-        ]
+        ["options.style.assets.plain.1: style-plain/ is named twice for this word"]
     );
     let j = journal("assets-switch", "");
     let file = j.read("theme/theme.yaml");
@@ -1236,4 +1234,121 @@ fn site_latest_holds_the_five_newest_tales_on_every_page() {
             "{path}"
         );
     }
+}
+
+// ─── A tale's own language (D36, rust-09d) ───
+
+/// A tale's `lang`, and each listed tale's, on a line of its own.
+const LANGS: &str = "\nLANGS [{% if tale %}tale:{{ tale.lang }};{% endif %}{% for r in site.latest %}{{ r.slug }}:{{ r.lang }};{% endfor %}]\n";
+
+fn langs(site: &SiteFiles, path: &str) -> String {
+    let page = text(site, path);
+    let start = page
+        .find("LANGS [")
+        .unwrap_or_else(|| panic!("{path}: {page}"));
+    let end = page[start..]
+        .find(']')
+        .map_or(page.len(), |e| start + e + 1);
+    page[start + 6..end].to_owned()
+}
+
+fn with_lang(name: &str, welcome: &str, next: &str) -> Temp {
+    let j = journal(name, "");
+    for (file, lang) in [("tales/welcome.md", welcome), ("tales/next.md", next)] {
+        if !lang.is_empty() {
+            let text = j.read(file);
+            j.write(
+                file,
+                &text.replacen("---\ntitle:", &format!("---\nlang: {lang}\ntitle:"), 1),
+            );
+        }
+    }
+    j
+}
+
+#[test]
+fn a_tale_s_own_language_reaches_its_page_and_rows_only_when_it_differs() {
+    let j = with_lang("lang", "th", "EN");
+    j.base("", LANGS);
+    let s = site(&j);
+    // Thai in an English journal: on its page and its rows. English, in any case: nothing.
+    assert_eq!(
+        langs(&s, "tales/welcome/index.html"),
+        "[tale:th;next:;welcome:th;]"
+    );
+    assert_eq!(
+        langs(&s, "tales/next/index.html"),
+        "[tale:;next:;welcome:th;]"
+    );
+    assert_eq!(langs(&s, "index.html"), "[next:;welcome:th;]");
+    // In a Thai journal, the Thai tale is in the journal's language, and the other is not.
+    let j = with_lang("lang-thai", "th", "en");
+    let settings = j.read("agent-tale.yaml");
+    j.write("agent-tale.yaml", &format!("{settings}language: th\n"));
+    j.base("", LANGS);
+    assert_eq!(langs(&site(&j), "index.html"), "[next:en;welcome:;]");
+}
+
+#[test]
+fn only_what_a_reader_sees_changes_with_a_tale_s_language() {
+    let plain = site(&journal("lang-plain", ""));
+    let thai = site(&with_lang("lang-th", "th", ""));
+    for file in &plain.files {
+        let other = thai
+            .get(&file.path)
+            .unwrap_or_else(|| panic!("{}", file.path));
+        if file.path == "tales/welcome.md" {
+            // The markdown copy is the file as written: it differs by the line itself.
+            let a = String::from_utf8_lossy(&file.bytes);
+            let b = String::from_utf8_lossy(&other.bytes);
+            assert_eq!(b.replacen("lang: th\n", "", 1), a);
+        } else if !file.path.ends_with(".html") {
+            // The feed, llms.txt, graph.json, the sitemap: the same bytes.
+            assert_eq!(file.bytes, other.bytes, "{}", file.path);
+        }
+    }
+    assert_eq!(plain.files.len(), thai.files.len());
+}
+
+#[test]
+fn a_bad_lang_is_an_error_that_names_the_tale() {
+    let j = with_lang("lang-bad", "th_TH", "");
+    assert_eq!(
+        errors(&j),
+        ["tales/welcome.md: lang: must be a language tag, such as en or th"]
+    );
+}
+
+#[test]
+fn a_folder_two_words_share_is_published_for_either_and_not_for_a_third() {
+    // plain and loud share thai/; a third word, quiet, names its own folder only.
+    let shared = "      plain: [style-plain/, thai/]\n      loud: [style-loud/, thai/]\n";
+    let with = |name: &str, settings: &str, assets: &str| {
+        let j = journal(name, settings);
+        with_style_folders(&j, assets);
+        j.write("theme/assets/thai/thai.woff2", "thai font\n");
+        j
+    };
+    for (name, style) in [("shared-plain", "plain"), ("shared-loud", "loud")] {
+        let j = with(name, &format!("theme:\n  style: {style}\n"), shared);
+        let s = site(&j);
+        assert!(s.get("assets/thai/thai.woff2").is_some(), "{style}");
+        assert_eq!(
+            s.get("assets/style-plain/plain.css").is_some(),
+            style == "plain"
+        );
+        assert_eq!(
+            s.get("assets/style-loud/loud.css").is_some(),
+            style == "loud"
+        );
+    }
+    // Named by a word the journal did not choose, and by no chosen one: left out.
+    let j = with(
+        "shared-none",
+        "theme:\n  style: loud\n",
+        "      plain: [style-plain/, thai/]\n",
+    );
+    let s = site(&j);
+    assert!(s.get("assets/thai/thai.woff2").is_none());
+    assert!(s.get("assets/style-plain/plain.css").is_none());
 }

@@ -49,6 +49,58 @@
   font-style: normal;
   font-display: swap;
 }
+/* Thai, with IBM Plex Sans Thai (assets/thai-plex/, shared with news; LICENSE.txt beside it),
+   under Plex Sans's name for reading, and under Plex Mono's name too: Thai in dates, marks and
+   labels takes the companion font, not the mono, which has no Thai and would leave wide gaps.
+   For Thai's letters only: a browser fetches a weight only for a page with Thai text. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/thai-plex/IBMPlexSansThai-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
 
 /* ─── The values ─── */
 :root[data-style="diary"] {
@@ -299,19 +351,6 @@
 }
 .link-list .label {
   font-weight: 500;
-}
-
-/* ─── Thai: no capitals and no tracking (D36) ─── */
-:root:lang(th) .label,
-:root:lang(th) .kind,
-:root:lang(th) .log-month-short {
-  text-transform: none;
-  letter-spacing: 0;
-}
-:root:lang(th) .page-title,
-:root:lang(th) .tale-title {
-  letter-spacing: 0;
-  line-height: 1.35;
 }
 
 /* ─── Desktop: a side column, no top bar, no footer ─── */

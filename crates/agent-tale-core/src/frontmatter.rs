@@ -78,6 +78,10 @@ pub struct Frontmatter {
     /// What the cover shows, in words: plain text, 1 to 200 characters. Required with a cover.
     #[serde(rename = "coverAlt", skip_serializing_if = "Option::is_none")]
     pub cover_alt: Option<String>,
+    /// The tale's own language, as a language tag (`th`, `en`, `en-GB`), when it is not the
+    /// journal's (D36): for its font and spacing. Only what a reader sees changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
     /// The model the tale was written on, as its writer recorded it. Up to 100 characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -281,6 +285,7 @@ pub(crate) fn validate(data: &YamlOwned) -> Result<Frontmatter, FrontmatterError
         og_image: check.optional(Check::any_text, "ogImage"),
         cover: check.optional(Check::cover, "cover"),
         cover_alt: check.optional(Check::cover_alt, "coverAlt"),
+        lang: check.optional(Check::lang, "lang"),
         model: check.optional(|c, k| c.text(k, 100), "model"),
         series: check.optional(|c, k| c.text(k, 100), "series"),
         series_order: check.optional(Check::series_order, "seriesOrder").flatten(),
@@ -406,6 +411,26 @@ impl Check<'_> {
                 key,
                 "must be a picture in the journal, by its address in the site, such as /images/cover.png (put the file in public/); never another site",
             );
+        }
+        value
+    }
+
+    /// A tale's language: a language tag, as the journal's `language` is checked (`en`, `th`,
+    /// `pt-BR`): parts of letters and digits joined by `-`, at most 35 characters.
+    fn lang(&mut self, key: &str) -> String {
+        let before = self.issues.len();
+        let value = self.any_text(key);
+        if self.issues.len() > before {
+            // Not text at all: that one message says it.
+            return value;
+        }
+        let fine = !value.is_empty()
+            && value.len() <= 35
+            && value
+                .split('-')
+                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()));
+        if !fine {
+            self.refuse_key(key, "must be a language tag, such as en or th");
         }
         value
     }
@@ -639,6 +664,26 @@ mod revision_tests {
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn a_tale_may_say_its_own_language() {
+        let base = "";
+        let ok = fm(&format!("{base}lang: th\n")).unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(ok.lang.as_deref(), Some("th"));
+        assert_eq!(
+            fm("lang: en-GB\n").map(|f| f.lang),
+            Ok(Some("en-GB".to_owned()))
+        );
+        assert_eq!(fm("").map(|f| f.lang), Ok(None));
+        for bad in ["\"en us\"", "\"\"", "\"th_TH\"", "\"-th\"", "\"th-\""] {
+            assert_eq!(
+                issues(&format!("lang: {bad}\n")),
+                ["lang: must be a language tag, such as en or th"],
+                "{bad}"
+            );
+        }
+        assert_eq!(issues("lang: [th]\n"), ["lang: must be text"]);
     }
 
     #[test]

@@ -10,8 +10,7 @@ show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine
 program**, `default`, with its three styles, `modern`, `news` and `diary` (rust-09a to 09c), each in light and dark:
 an ordinary theme under this contract, loaded through the same code as a theme in a folder.
 
-**Still the plan:** the default theme's live map and Thai fonts, `agent-tale new` (rust-09d), and distributing
-themes (0.4.0). Where this page says what a theme
+**Still the plan:** `agent-tale new` (rust-09e), and distributing themes (0.4.0). Where this page says what a theme
 or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
@@ -97,25 +96,29 @@ In `theme.yaml`, a choice has exactly `choices` (a list of words: lowercase lett
 (one of them); a switch has exactly `switch`, whose value is its default. Anything else is an error. An option's
 name is lowercase letters, digits and `_`, so a template can read it as `theme.options.<name>`.
 
-**Files that go with a choice (D44, built in rust-09b).** A site holds only what its journal uses. A choice may say
-which of the theme's asset folders go with which of its words:
+**Files that go with a choice (D44, built in rust-09b; a word with several folders, and a folder several words share,
+rust-09d).** A site holds only what its journal uses. A choice may say which of the theme's asset folders go with which
+of its words:
 
 ```yaml
 options:
   style:
-    choices: [modern, news]
+    choices: [modern, news, diary]
     default: modern
     assets:
-      modern: style-modern/
-      news: style-news/
+      modern: [style-modern/, thai-anuphan/]
+      news: [style-news/, thai-plex/]
+      diary: [style-diary/, thai-plex/]
 ```
 
 - `assets` is optional, and goes with a choice only, never a switch.
 - Each key is one of the option's choices; a word may be left out, and then has no folder of its own.
-- Each value is a folder inside `assets/`, written with its closing `/`, in the letters a script file's name may have:
-  no `..`, no leading `/`, no part starting with a dot. It must hold at least one file.
-- A folder goes with one word only, in the whole file, and no named folder may hold another.
-- **The engine publishes** every asset outside the named folders, as before, and the folders of the chosen words only.
+- Each value is a folder inside `assets/`, or a list of them; a single folder is written as it is (`modern:
+  style-modern/`). A folder is written with its closing `/`, in the letters a script file's name may have: no `..`, no
+  leading `/`, no part starting with a dot. It must hold at least one file. A word names a folder once.
+- **A folder may go with more than one word** (`thai-plex/` above): the program holds it once. No named folder may
+  hold another.
+- **The engine publishes** every asset outside the named folders, as before, and each folder a chosen word names.
   A theme that says nothing about `assets` (Front desk) builds as it always did.
 - **`check` and `build` stop** when a page, or a stylesheet the site publishes, points at a file of the theme that was
   not published, with the page or stylesheet and the line. In a page: every attribute that holds an address (`href`,
@@ -210,7 +213,7 @@ colour only; Firefox and Safari follow the same rule for lazy images, untested h
 
 | Shape | Fields |
 |---|---|
-| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one, `linked_from_count` (how many tales link to it: the tales its page lists as `linked_from`) |
+| **a tale, as a list shows it** | `slug`, `href`, `title`, `description`, `date`, `minutes`, `words`, `author`, `series` (`name`, `href`, `part`, `count`), `draft` (true only in `dev`), `withdrawn` (a revision, when it is withdrawn: then it has no `description`, `minutes`, `words` or `cover`), `cover` (`src`, `alt`) when the tale names one, `lang` (the tale's own language tag, only when it is not the journal's `language`), `linked_from_count` (how many tales link to it: the tales its page lists as `linked_from`) |
 | **an author** | with a file: `name`, `kind` (`human` or `agent`), `slug`, `href`, `role`, `model`, `avatar`, `words` (safe HTML), `lead` (the first paragraph, or the summary, as safe HTML). Without one: `name` alone, as the tale wrote it (and `kind` `agent` for a tale's `agent:`) |
 | **a revision** | `date`, `kind` (`correct`, `replace` or `withdraw`), `reason`, `by` (`name`, and `kind`, `slug`, `href` when they have a file), `by_other` (made by someone other than the tale's author) |
 | **a topic** | `name`, `slug`, `href`, `count` |
@@ -272,7 +275,7 @@ words, never a journal's text.
 - **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
   journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
   a singular and a plural.
-- **Light and dark** (rust-09b): a page follows the reader's device with no script. One listed script file,
+- **Light and dark** (rust-09b): a page follows the reader's device with no script. A listed script file,
   `assets/mode.js` (about 2 kB), reads the word a reader chose, sets it on `<html>` (`data-mode`) and answers the
   control in the footer: Auto, Light, Dark. It keeps that one word on the reader's device under the key
   `agent-tale-mode`, sends nothing and loads nothing, and is loaded in `<head>`, before the page is drawn. The
@@ -281,6 +284,19 @@ words, never a journal's text.
 - **Each style's fonts** are in its own asset folder (`assets/style-modern/`, `style-news/`, `style-diary/`, each with
   its licence), published only when the journal chooses that style (D44). Each weight is declared on its own, and
   one font, the running text's, is preloaded.
+- **The map** (rust-09d), at `/graph/`, in every style: a picture of the tales and their links, the most linked
+  selected, a panel for the selected tale, and the plain list under them. The places are SVG attributes in the page,
+  from the engine's layout, scaled so the outermost tale reaches the box's edge. With scripts off the page is
+  complete; one listed script, `assets/map.js` (about 6 kB), loaded by that page only with `assets/map.css`, makes it
+  answer: a tap, a click or Enter on a tale selects it. It reads the journal's own `/graph.json` and nothing else,
+  sends and stores nothing, puts text in as text, and changes nothing if the data does not match the page. The
+  picture moves a little by itself, holds still under a finger, the pointer or the focus, and stays still for a
+  reader who asked for less motion. With no links, the page shows its counts and the list; with no tales, its
+  counts.
+- **Thai** (D36, rust-09d): every site carries its style's Thai font (Anuphan for `modern`, IBM Plex Sans Thai for
+  `news` and `diary`), declared for Thai's letters only, so a browser fetches it only for a page with Thai text. Thai
+  text gets more line height, no negative tracking, and no capitals in a label, through `:lang(th)`: on a Thai
+  journal, and on a Thai tale in any journal, which carries `lang` on its article and wherever its title is listed.
 - **No inline script and no inline style**, in any page.
 
 ## Safety belongs to the engine

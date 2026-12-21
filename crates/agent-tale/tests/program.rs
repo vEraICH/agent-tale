@@ -313,7 +313,7 @@ fn with_no_theme_folder_the_built_in_theme_builds_the_journal() {
     assert_eq!(r.code, 0, "{}", r.stderr);
     assert!(
         r.stderr
-            .contains("Theme: default 0.1.0, which runs 1 script file."),
+            .contains("Theme: default 0.1.0, which runs 2 script files."),
         "{}",
         r.stderr
     );

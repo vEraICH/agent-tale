@@ -5,7 +5,7 @@
 {% block title %}{{ tale.title }} · {{ site.title }}{% endblock %}
 {% block main_class %}wrap tale-wrap{% endblock %}
 {% block main %}
-<article class="tale">
+<article class="tale"{% if tale.lang %} lang="{{ tale.lang }}"{% endif %}>
 <header class="tale-head">
 {% set sr = tale.series %}{% if sr %}<p class="label tale-series"><a href="{{ sr.href }}">{{ sr.name }}</a> · {{ t.part_of | replace("{part}", sr.part) | replace("{count}", sr.count) }}</p>
 {% endif %}<h1 class="tale-title">{{ tale.title }}</h1>
@@ -28,7 +28,7 @@
 {% for list, word, icon in [(tale.links_to, t.links_to, "arrow-up-right"), (tale.linked_from, t.linked_from, "corner-down-left")] %}{% if list %}<section class="link-list" aria-label="{{ word }}">
 <h2 class="label">{% include "icons/" ~ icon ~ ".html" %}{{ word }}</h2>
 <ul>
-{% for r in list %}<li{% if style == "news" and r.cover %} class="with-cover"{% endif %}>{% if style == "news" %}{% set cover_class = "link-cover" %}{% set lazy = true %}{% include "parts/cover.html" %}{% endif %}<a href="{{ r.href }}">{{ r.title }}</a><span class="link-meta">{% if r.author %}{{ r.author.name }} · {% endif %}<time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></span></li>
+{% for r in list %}<li{% if style == "news" and r.cover %} class="with-cover"{% endif %}>{% if style == "news" %}{% set cover_class = "link-cover" %}{% set lazy = true %}{% include "parts/cover.html" %}{% endif %}<a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a><span class="link-meta">{% if r.author %}{{ r.author.name }} · {% endif %}<time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></span></li>
 {% endfor %}</ul>
 </section>
 {% endif %}{% endfor %}</div>
