@@ -1,35 +1,78 @@
 # Making a release
 
-A release holds the two programs, `agent-tale` and `agent-tale-mcp`, built by GitHub for Linux on x86-64. It also holds a checksum file and GitHub's signed record of where they were built. A journal's repo downloads the program from a release instead of compiling it (D29, D31).
+A release holds the two programs, `agent-tale` and `agent-tale-mcp`, built by GitHub for two systems: Linux on x86-64, and macOS on Apple silicon. Each system has an archive with both programs. Beside them are one checksum file listing both archives, and GitHub's signed record of where they were built. A journal's repo downloads the program from a release instead of compiling it (D29, D31).
 
-Releases are made by hand only, from `main`, by `.github/workflows/release.yml`. That workflow runs on nothing else: it is the one exception to "pull requests only".
+Releases are made by hand only, by `.github/workflows/release.yml`, from `main`. That workflow runs on nothing else: it is the one exception to "pull requests only". It can also run a **rehearsal**, which builds and tries everything and releases nothing.
 
 ## Make one
 
 1. **Merge `develop` into `main`**, with a pull request, as usual. The release is built from `main` as it is when you start it.
-2. **Start the workflow.** On GitHub: Actions → Release → Run workflow. Leave the branch on `main`, type the version (such as `0.1.0`), and press Run workflow.
-3. **Wait for it to finish**, a few minutes. It first refuses, and builds nothing, when:
+2. **Start the workflow.** On GitHub: Actions → Release → Run workflow. Leave the branch on `main`, type the version (such as `0.2.0`), leave "Rehearsal" unticked, and press Run workflow.
+3. **Wait for it to finish.** Both systems run every test, so it takes longer than the pull-request checks. It first refuses, and builds nothing, when:
    - it was started from another branch;
    - the version is not three numbers with dots;
    - the version is not the one in the crates' `Cargo.toml`;
    - the version has a tag or a release already, drafts included.
 
-   Then it runs every test, builds the two programs, packs them and makes a **draft** release.
-4. **Read the draft.** Releases → the draft named "Agent-Tale 0.1.0". It should hold two files, `agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz` and `SHA256SUMS`. Its notes name the commit it was built from, and that should be the commit on `main` you meant.
-5. **Publish it.** Edit → Publish release. Only then does the tag `v0.1.0` appear, on that commit.
+   Then, on Linux and on a Mac at once, it runs every test, builds the two programs, packs them, and tries the archive as a person would. It unpacks the archive in a fresh folder, runs `agent-tale --version`, `agent-tale new try` and `agent-tale build try`, and starts `agent-tale-mcp try --as assistant` far enough to answer. On the Mac it also checks both programs' signature (`codesign -v`) and that they are built for Apple silicon (`lipo -archs` says `arm64`), and prints the oldest macOS they run on (11.0). Only if both systems pass does it make a **draft** release.
+4. **Read the draft.** Releases → the draft named "Agent-Tale 0.2.0". It should hold three files:
+   - `agent-tale-0.2.0-x86_64-unknown-linux-gnu.tar.gz`
+   - `agent-tale-0.2.0-aarch64-apple-darwin.tar.gz`
+   - `SHA256SUMS`, with one line for each archive.
+
+   Its notes name the commit it was built from, and that should be the commit on `main` you meant.
+5. **Publish it.** Edit → Publish release. Only then does the tag `v0.2.0` appear, on that commit.
 
 If the draft is wrong, delete it. A draft has made no tag, so you can fix what is wrong and run the workflow again with the same version.
 
+## Rehearse one
+
+`main` moves only at a milestone, so a change to the release, such as a new system, would otherwise run for the first time in a real release. A rehearsal runs it first and releases nothing.
+
+1. On GitHub: Actions → Release → Run workflow. Choose the branch **`develop`** (or `main`), type the version the crates have now, **tick "Rehearsal"**, and press Run workflow.
+2. It does everything a release does, up to and including trying the archives on both systems. Two checks are relaxed: it may run from `develop`, and the version may be tagged already. The version must still be the crates' own. The `publish` job is skipped (it shows as skipped in the run), so it makes no tag, no release and no attestation.
+3. **Download what it made.** At the foot of the run's page, under Artifacts, `release` holds the two archives and `SHA256SUMS`; each system's build is there too, as `build-<target>`. GitHub keeps them for **one day**. A download comes as a zip, `release.zip`: unzip it, then check and try the Mac archive as below, in "Installing on a Mac", from the folder you unzipped instead of with `curl`. A file downloaded in a browser is quarantined, so the last paragraph there applies.
+
+A rehearsal cannot write: only `publish` is given a token that can write, and the workflow skips that job in a rehearsal and on any branch but `main`. GitHub decides that before the job starts. The workflow's header says where this is done.
+
 ## Check a download
 
-Put the archive and `SHA256SUMS` in one folder, and in that folder:
+Put the archive you downloaded and `SHA256SUMS` in one folder, and in that folder:
 
 ```sh
-sha256sum -c SHA256SUMS            # on macOS: shasum -a 256 -c SHA256SUMS
-gh attestation verify agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz --repo vEraICH/agent-tale
+# Linux
+sha256sum -c --ignore-missing SHA256SUMS
+gh attestation verify agent-tale-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo vEraICH/agent-tale
+
+# macOS
+shasum -a 256 -c --ignore-missing SHA256SUMS
+gh attestation verify agent-tale-0.2.0-aarch64-apple-darwin.tar.gz --repo vEraICH/agent-tale
 ```
 
-The first says the file is the one the release lists. The second says GitHub built it, from this repo, with the release workflow. The `README` inside the archive names the commit.
+The first line says the file is the one the release lists: it must print `OK` for your archive. `--ignore-missing` passes over the other system's archive, which you did not download. A file the list does not hold at all fails ("no file was verified"). The second line says GitHub built it, from this repo, with the release workflow. The `README` inside the archive names the commit.
+
+## Installing on a Mac
+
+On a Mac with Apple silicon (every Mac since late 2020), with macOS 11 or later, open Terminal and paste this, with the release's version in the first line. It downloads the archive and `SHA256SUMS` into a new folder in your home folder, checks the archive, unpacks it, and puts the two programs in `~/.local/bin`, a folder of your own. It needs no administrator password, and it runs nothing it downloads except, at the end, `agent-tale --version`.
+
+```sh
+v=0.2.0
+a=agent-tale-$v-aarch64-apple-darwin
+u=https://github.com/vEraICH/agent-tale/releases/download/v$v
+mkdir -p ~/agent-tale-$v && cd ~/agent-tale-$v &&
+  curl -fsSL -O "$u/$a.tar.gz" -O "$u/SHA256SUMS" &&
+  shasum -a 256 -c --ignore-missing SHA256SUMS &&
+  tar -xzf "$a.tar.gz" &&
+  mkdir -p ~/.local/bin &&
+  cp "$a/agent-tale" "$a/agent-tale-mcp" ~/.local/bin/ &&
+  ~/.local/bin/agent-tale --version
+```
+
+It ends by printing `agent-tale 0.2.0`. If any step fails, the steps after it do not run: a download that does not match `SHA256SUMS` is never unpacked. To type `agent-tale` without its folder, add the folder to your path once: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile`, then open a new Terminal window. For the door, use the full path, `/Users/<you>/.local/bin/agent-tale-mcp` (see [door.md](door.md)).
+
+**The programs are not signed with an Apple Developer ID in this version, and Apple has not notarized them.** Each carries only the signature the build itself gives every program for Apple silicon (an "ad hoc" signature), which says the file is whole but not who made it. Signing with a Developer ID needs a paid Apple account, and the decision is taken again for 0.3.0. The command above runs anyway because macOS checks a program's maker only for a file that arrived **quarantined**. Browsers and Mail mark what they download as quarantined; `curl` in Terminal does not. What vouches for the programs here is the checksum and GitHub's attestation (above), not Apple.
+
+**If you downloaded the archive with a browser,** macOS refuses to run the programs the first time. It says Apple could not verify that `agent-tale` is free of malware, and offers "Done" or "Move to Trash": press Done. Check the archive against `SHA256SUMS` first, as above. Then open System Settings → Privacy & Security; near the bottom it names `agent-tale` as blocked, with **Open Anyway**. Press it, confirm, and run the program again; do the same for `agent-tale-mcp`. Or remove the quarantine yourself, for a file you have checked: `xattr -d com.apple.quarantine ~/.local/bin/agent-tale ~/.local/bin/agent-tale-mcp`. The `curl` way avoids all of this.
 
 ## Raise the version for the next one
 
@@ -41,12 +84,14 @@ Use the next patch (`0.1.1`) for fixes only, the next minor (`0.2.0`) for anythi
 
 ## Try it without GitHub
 
-The workflow's checks and its packing are two scripts, so they can be run on your own machine:
+The workflow's checks, its packing, its trying and its gathering are four scripts in `tools/release/`, so they can be run on your own machine, on a Mac or on Linux:
 
 ```sh
 VERSION=0.1.0 GITHUB_REF=refs/heads/main tools/release/check.sh https://github.com/vEraICH/agent-tale
+VERSION=0.1.0 GITHUB_REF=refs/heads/develop REHEARSAL=true tools/release/check.sh https://github.com/vEraICH/agent-tale
 cargo build --release --locked -p agent-tale -p agent-tale-mcp
-tools/release/pack.sh 0.1.0 target/release            # writes dist/
+tools/release/pack.sh 0.1.0 target/release            # writes dist/, for this machine's system
+tools/release/try.sh dist/agent-tale-0.1.0-aarch64-apple-darwin.tar.gz 0.1.0 aarch64-apple-darwin
 ```
 
-On a Mac the archive is named for macOS (`aarch64-apple-darwin`). Only the workflow makes the Linux one.
+`pack.sh` names the archive for the machine it runs on (`aarch64-apple-darwin` on a Mac), and `try.sh` runs an archive only on the system it is for. On each system the archive is the same bytes for the same programs and commit: with GNU tar on Linux, and with macOS's own tar (bsdtar) on a Mac. `gather.sh` puts several systems' archives under one `SHA256SUMS`, as the workflow does; `crates/agent-tale/tests/release.rs` tests all four.

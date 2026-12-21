@@ -1,12 +1,29 @@
-# Makes a release of the two programs, by hand only (D31).
+# Makes a release of the two programs, by hand only (D31), for Linux on x86-64 and for macOS on
+# Apple silicon (rust-08b).
 # The one exception to Vashira's CI rule, "pull requests only" (pull-request.yml's header), which
-# she approved on 19 Dec 2026: a journal's private repo downloads a released program instead of
-# compiling it on every publish, which spares its Actions minutes. It runs only when she starts it
-# from the Actions tab, from main, and on nothing else. It makes a draft release; she reads it and
-# publishes it herself (docs/releasing.md).
-# Supply-chain rule 8 (docs/agent/supply-chain.md): every action pinned to a full commit SHA, no
-# secrets but the job's own token. Nothing that compiles code holds a token that can write: `build`
-# can only read; `publish` writes the release and compiles and checks out nothing.
+# he approved on 19 Dec 2026: a journal's private repo downloads a released program instead of
+# compiling it on every publish, which spares its Actions minutes. It runs only when he starts it
+# from the Actions tab, and on nothing else.
+# - A release (rehearsal off, the default) runs from main only. It makes a draft release; he reads
+#   it and publishes it himself (docs/releasing.md).
+# - A rehearsal (rehearsal on, rust-08b) runs from main or develop. It does everything a release
+#   does up to and including trying the archives, then keeps them as the run's artifacts for one
+#   day, and releases nothing: publish, the only job that can write, does not run.
+# Supply-chain rule 8 (docs/agent/supply-chain.md): every action pinned to a full commit SHA, from
+# actions/ only; no secrets but the job's own token. Nothing that compiles code holds a token that
+# can write: `build` and `gather` can only read; `publish` writes the release and compiles and
+# checks out nothing.
+#
+# How the files travel. Each `build` (one per system) packs its archive and a SHA256SUMS for it
+# alone, tries the archive, and uploads both as the artifact build-<target>. `gather` downloads
+# both artifacts, checks each archive against its own SHA256SUMS, and writes one SHA256SUMS
+# listing both archives (tools/release/gather.sh); it uploads the two archives and that file as
+# the artifact `release`. `publish` downloads `release`, checks it, attests and attaches it.
+#
+# Why a rehearsal cannot write: only `publish` is given a permission that writes (contents,
+# id-token, attestations), and its `if` skips it in a rehearsal and on any ref but main. GitHub
+# decides that `if` before the job starts, from the ref and the rehearsal checkbox only, so in a
+# rehearsal no token that can write, attest or tag is ever made. Artifacts need no permission.
 
 name: Release
 
@@ -17,39 +34,65 @@ on:
         description: "The version, such as 0.1.0: the one in the crates' Cargo.toml"
         required: true
         type: string
+      rehearsal:
+        description: "Rehearsal: build, test and try everything, release nothing (from main or develop)"
+        required: false
+        type: boolean
+        default: false
 
 # Nothing unless a job asks for it.
 permissions: {}
 
-# One release at a time; a second waits, and is then refused if the first made its release.
+# One run at a time, rehearsal or release; a second waits.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Named images, not ubuntu-latest or macos-latest: they do not move under us. A newer
+          # Ubuntu would make the Linux programs need a newer glibc, with nobody having decided it.
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          # Apple silicon. The programs need macOS 11 or later (try.sh prints it).
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions:
       contents: read
     env:
       CARGO_TERM_COLOR: always
-      # The input reaches the scripts through the environment only, never their text.
+      # The inputs reach the scripts through the environment only, never their text.
       VERSION: ${{ inputs.version }}
+      REHEARSAL: ${{ inputs.rehearsal }}
+      TARGET: ${{ matrix.target }}
     steps:
-      - name: Refuse any ref but main, before anything is checked out
+      - name: Refuse any ref but main (or develop, in a rehearsal), before anything is checked out
         run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error title=Release refused::a release is made from main only; this run is from '$GITHUB_REF'"
-            exit 1
-          fi
+          case "$REHEARSAL:$GITHUB_REF" in
+            false:refs/heads/main | true:refs/heads/main | true:refs/heads/develop) ;;
+            true:*)
+              echo "::error title=Release refused::a rehearsal runs from main or develop only; this run is from '$GITHUB_REF'"
+              exit 1
+              ;;
+            *)
+              echo "::error title=Release refused::a release is made from main only; this run is from '$GITHUB_REF'"
+              exit 1
+              ;;
+          esac
 
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Refuse a bad version, one the crates do not have, or one already tagged
+      - name: Refuse a bad version, one the crates do not have, or one already tagged (unless a rehearsal)
         run: tools/release/check.sh "https://github.com/$GITHUB_REPOSITORY"
 
       - name: Install the toolchain from rust-toolchain.toml
@@ -57,7 +100,7 @@ jobs:
           rustup toolchain install
           rustc --version
           cargo --version
-          test "$(rustc -vV | sed -n 's/^host: //p')" = x86_64-unknown-linux-gnu
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$TARGET"
 
       - name: Test
         run: cargo test --workspace --locked
@@ -68,43 +111,102 @@ jobs:
       - name: Pack
         env:
           RELEASE_COMMIT: ${{ github.sha }}
-        run: tools/release/pack.sh "$VERSION" target/release x86_64-unknown-linux-gnu dist
+        run: tools/release/pack.sh "$VERSION" target/release "$TARGET" dist
 
-      - name: Hand the files to the publish job
+      # On the Mac this also checks both programs' signature (codesign -v) and architecture
+      # (lipo -archs, arm64); on Linux, that they are x86-64 programs.
+      - name: Try the archive as a person would, in a fresh folder
+        run: tools/release/try.sh "dist/agent-tale-$VERSION-$TARGET.tar.gz" "$VERSION" "$TARGET"
+
+      - name: Hand the files on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
+          name: build-${{ matrix.target }}
           path: dist/
           if-no-files-found: error
           retention-days: 1
 
-  publish:
+  gather:
     needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # The same named image as the Linux build, though nothing is compiled here.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check out, for the script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take the files from both builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: build-*
+          path: builds
+
+      - name: Check each archive against its own checksum, and write one SHA256SUMS for both
+        run: |
+          tools/release/gather.sh "$VERSION" builds release \
+            x86_64-unknown-linux-gnu aarch64-apple-darwin
+          ls -l release
+
+      # In a rehearsal this is what Vashira downloads and tries.
+      - name: Keep the two archives and SHA256SUMS
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: gather
+    # Never in a rehearsal, and never from a ref but main. `inputs.rehearsal` is a boolean:
+    # anything but false skips the job.
+    if: github.ref == 'refs/heads/main' && inputs.rehearsal == false
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
       attestations: write
     env:
       VERSION: ${{ inputs.version }}
+      REHEARSAL: ${{ inputs.rehearsal }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Take the files from the build job
+      # The job's `if` already keeps a rehearsal out; this says so again, first.
+      - name: Refuse a rehearsal
+        run: |
+          if [ "$REHEARSAL" != "false" ]; then
+            echo "::error title=Release refused::a rehearsal releases nothing"
+            exit 1
+          fi
+
+      - name: Take the files from the gather job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
           path: dist
 
-      - name: Check them against their checksum
+      - name: Check them against their checksum, and that they are the two archives
         working-directory: dist
         run: |
+          set -euo pipefail
           ls -l
           sha256sum -c SHA256SUMS
+          held=$(find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')
+          want="./SHA256SUMS ./agent-tale-$VERSION-aarch64-apple-darwin.tar.gz ./agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz "
+          if [ "$held" != "$want" ] || [ "$(wc -l < SHA256SUMS)" -ne 2 ]; then
+            echo "::error title=Release refused::the files are '$held', not '$want'"
+            exit 1
+          fi
 
-      # The build job could not see draft releases; this token can. Any error stops the run.
+      # The build jobs could not see draft releases; this token can. Any error stops the run.
       - name: Refuse a version already tagged or released, drafts included
         run: |
           set -euo pipefail
@@ -115,7 +217,7 @@ jobs:
             exit 1
           fi
 
-      - name: Attest where the archive was built
+      - name: Attest where the two archives were built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.tar.gz
@@ -123,11 +225,18 @@ jobs:
       - name: Create the release, as a draft, its tag on the commit that was built
         run: |
           set -euo pipefail
+          linux="agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          mac="agent-tale-$VERSION-aarch64-apple-darwin.tar.gz"
           notes="Agent-Tale $VERSION, built from $GITHUB_SHA.
 
-          Check a download:
-              sha256sum -c SHA256SUMS
-              gh attestation verify agent-tale-$VERSION-x86_64-unknown-linux-gnu.tar.gz --repo $GH_REPO"
+          Two archives, each with both programs:
+          - $linux: Linux on x86-64 (a recent glibc).
+          - $mac: macOS 11 or later, on Apple silicon. Not signed with an Apple Developer ID and not notarized in this version: install it from Terminal with curl (docs/releasing.md, Installing on a Mac).
+
+          Check a download, in the folder that holds it and SHA256SUMS:
+              sha256sum -c --ignore-missing SHA256SUMS          (Linux)
+              shasum -a 256 -c --ignore-missing SHA256SUMS      (macOS)
+              gh attestation verify <archive> --repo $GH_REPO"
           gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS \
             --draft \
             --target "$GITHUB_SHA" \
