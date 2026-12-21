@@ -646,8 +646,9 @@ fn first_paragraph(body: &Body) -> Option<Body> {
 }
 
 /// A tale as other pages list it: `slug`, `href`, `title`, `description`, `date`, `minutes`,
-/// `words`, `author`, `series`, `linked_from_count` (how many tales link to it), `draft`,
-/// `withdrawn`, and `cover` (`src`, `alt`) when it has one.
+/// `words`, `author`, `series`, `linked_from_count` (how many tales link to it), `lang` (its own
+/// language, when it is not the journal's), `draft`, `withdrawn`, and `cover` (`src`, `alt`)
+/// when it has one.
 fn summary(p: &Published, ctx: &Context) -> Value {
     let slug = p.tale.slug.as_str();
     let (minutes, words) = p
@@ -675,6 +676,8 @@ fn summary(p: &Published, ctx: &Context) -> Value {
         author => author_value(p.fm, ctx),
         series => series_short(slug, ctx),
         linked_from_count => linked_from_count(slug, ctx),
+        // The tale's own language, only when it is not the journal's (D36).
+        lang => maybe(p.fm.lang.clone().filter(|l| !l.eq_ignore_ascii_case(&ctx.site.language))),
         draft => ctx.drafts.contains(slug),
         withdrawn => maybe(withdrawn.map(|r| revision_value(r, p.fm, ctx))),
         // The tale's cover, for a theme to show: none for a withdrawn tale.
