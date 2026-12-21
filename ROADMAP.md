@@ -78,7 +78,7 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 | macOS, ARM (every Mac since late 2020) | | yes | |
 | macOS, Intel | | | yes |
 | Windows | | | yes |
-| A container image, x86-64 and ARM | | yes, mainly for the remote door | |
+| A container image, x86-64 and ARM | | yes: `ghcr.io/veraich/agent-tale`, `FROM scratch`, the two static programs only; mainly for the remote door | |
 
 **macOS in 0.2.0 is not notarized.** The programs carry only the ad-hoc signature the build gives them, not an Apple
 Developer ID, so a person installs them from Terminal with `curl` (`docs/releasing.md`, "Installing on a Mac"). Vashira
@@ -97,7 +97,9 @@ Three notes:
   0.2.0 the two Linux downloads are static (the musl targets, rust-08c): they carry their own C library, need nothing
   on the machine, and run on any distribution of their chip; the release checks this by running them in an empty
   root. There is no glibc download any more (Vashira, 21 Dec 2026), and no 32-bit ARM one. It stays easy while the
-  dependencies are pure Rust; the remote door's network code must be checked against it.
+  dependencies are pure Rust; the remote door's network code must be checked against it. *On x86-64 the static build
+  took 0.22 s against 0.13 s for the glibc build on 301 tales (Merlin, 21 Dec, the rehearsal's own file; on ARM,
+  0.28 s against 0.21 s, Tim). Accepted for 0.2.0; no allocator crate.*
 - **ARM is not optional.** A macOS release is an ARM release first, and a container on such a Mac, or on many cloud
   servers, is ARM Linux.
 - **Decided, and one still to decide, in part 2:** macOS warns about a program downloaded in a browser that is not
