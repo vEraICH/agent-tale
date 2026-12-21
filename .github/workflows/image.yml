@@ -1,6 +1,6 @@
 # Makes the container image of the two programs, by hand only (rust-08d), at
 # ghcr.io/veraich/agent-tale: one image per chip (x86-64, 64-bit ARM), joined under the version
-# and `latest`. A second by-hand exception to Vashira's CI rule, "pull requests only"
+# and, when it is the highest published release, `latest`. A second by-hand exception to Vashira's CI rule, "pull requests only"
 # (pull-request.yml's header), beside release.yml; he approved it on 21 Dec 2026. It runs only
 # when he starts it from the Actions tab, and on nothing else.
 # - A real run (rehearsal off, the default) runs from main only, after he has published release
@@ -27,8 +27,17 @@
 # version already pushed looks at <version> only, so a run that failed after pushing the two
 # per-chip tags can be run again.
 #
+# `latest` never goes backwards (rust-08e): `fetch` reads the published releases and
+# tools/image/latest.sh decides, by the three numbers, whether this version is the highest. Only
+# then does `push` move `latest`; otherwise it pushes the version's tags and leaves `latest`.
+# After pushing, `push` asks the registry as a stranger, with no token, whether the package is
+# public. The last job, `summary`, holds no permission at all: it writes what happened and the
+# one next step on the run's summary page, from the other jobs' results, also when one failed.
+#
 # This file was put on `main` ahead of 0.2.0, alone, by Vashira's decision of 21 Dec 2026, so that
 # it can be rehearsed: GitHub offers Run workflow only for a workflow that is on the default branch.
+# Since then `main`'s copy may differ from `develop`'s, until 0.2.0 brings them together: the
+# button comes from `main`, and the workflow that runs is the one on the branch chosen.
 #
 # Why a rehearsal cannot push: only `push` is given a permission that writes (packages,
 # id-token, attestations), and its `if` skips it in a rehearsal and on any ref but main. GitHub
@@ -78,6 +87,9 @@ jobs:
       attestations: read
       # It asks the registry whether the version is there already (a rehearsal too, to report).
       packages: read
+    outputs:
+      registry: ${{ steps.registry.outputs.found }}
+      latest: ${{ steps.latest.outputs.latest }}
     env:
       # The inputs reach the scripts through the environment only, never their text.
       VERSION: ${{ inputs.version }}
@@ -99,6 +111,11 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Check out, for the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Refuse a bad version, or a run id where it does not belong
         run: |
@@ -137,6 +154,7 @@ jobs:
       # "there". "Could not tell" fails in both. "denied" is not read as "not there": it can also
       # mean the login failed, and reading it so would fail open.
       - name: Refuse a version the registry has already (in a rehearsal, report it)
+        id: registry
         run: |
           set -euo pipefail
           if ! said=$(printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin 2>&1); then
@@ -155,6 +173,7 @@ jobs:
             esac
           fi
           docker logout ghcr.io > /dev/null
+          echo "found=$found" >> "$GITHUB_OUTPUT"
           echo "The registry, asked for $IMAGE:$VERSION: $found. Its own words, whole:"
           printf '%s\n' "$said"
           case "$REHEARSAL:$found" in
@@ -170,6 +189,20 @@ jobs:
               ;;
             *:"not there")
               echo "$IMAGE:$VERSION is not in the registry yet." ;;
+          esac
+
+      # By the three numbers, among the published releases (drafts are not listed to this token).
+      # A rehearsal says what a real run would do.
+      - name: Decide whether latest moves
+        id: latest
+        run: |
+          set -euo pipefail
+          decided=$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq '.[] | select(.isDraft | not) | .tagName' | tools/image/latest.sh "$VERSION")
+          echo "latest=$decided" >> "$GITHUB_OUTPUT"
+          case "$decided" in
+            move) echo "$VERSION is the highest published release: latest moves to it." ;;
+            *) echo "$VERSION is not the highest published release (${decided#keep }): latest stays where it is." ;;
           esac
 
       - name: Take the published release's files (a real run)
@@ -292,7 +325,7 @@ jobs:
           retention-days: 1
 
   push:
-    needs: build
+    needs: [fetch, build]
     # Never in a rehearsal, and never from a ref but main. `inputs.rehearsal` is a boolean:
     # anything but false skips the job.
     if: github.ref == 'refs/heads/main' && inputs.rehearsal == false
@@ -302,10 +335,16 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    outputs:
+      tags: ${{ steps.joined.outputs.tags }}
+      digest: ${{ steps.joined.outputs.digest }}
+      public: ${{ steps.public.outputs.public }}
     env:
       VERSION: ${{ inputs.version }}
       REHEARSAL: ${{ inputs.rehearsal }}
       GH_TOKEN: ${{ github.token }}
+      # `move`, or `keep <highest>`: from fetch, by tools/image/latest.sh.
+      LATEST: ${{ needs.fetch.outputs.latest }}
     steps:
       # The job's `if` already keeps a rehearsal out; this says so again, first.
       - name: Refuse a rehearsal
@@ -361,12 +400,20 @@ jobs:
             docker push "$IMAGE:$VERSION-$arch"
           done
 
-      - name: Join them under the version and latest
+      - name: Join them under the version, and latest if it moves
         id: joined
         run: |
           set -euo pipefail
-          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
-            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+          tags=(--tag "$IMAGE:$VERSION")
+          case "$LATEST" in
+            move) tags+=(--tag "$IMAGE:latest") ;;
+            "keep "*) echo "latest stays where it is: $VERSION is not the highest published release (${LATEST#keep })." ;;
+            *)
+              echo "::error title=Image refused::fetch did not say whether latest moves ('$LATEST')"
+              exit 1
+              ;;
+          esac
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
           digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
           if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
@@ -374,6 +421,9 @@ jobs:
             exit 1
           fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          pushed="$VERSION $VERSION-amd64 $VERSION-arm64"
+          [ "$LATEST" != move ] || pushed="$pushed latest"
+          echo "tags=$pushed" >> "$GITHUB_OUTPUT"
 
       - name: Attest where the image was built
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -385,3 +435,100 @@ jobs:
       - name: Log out
         if: always()
         run: docker logout ghcr.io
+
+      # As a stranger: no token. GHCR gives a pull token for a public package, and DENIED (403)
+      # for a private one. Only the summary reads this; nothing depends on it.
+      - name: Ask the registry, with no token, whether the package is public
+        id: public
+        if: success()
+        run: |
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
+            "https://ghcr.io/token?scope=repository:veraich/agent-tale:pull") || code=none
+          case "$code" in
+            200) public=yes ;;
+            401 | 403) public=no ;;
+            *) public="unknown (HTTP $code)" ;;
+          esac
+          echo "public=$public" >> "$GITHUB_OUTPUT"
+          echo "Public: $public"
+
+  # What happened, and the one next step, on the run's summary page. No permission at all.
+  summary:
+    needs: [fetch, build, push]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      VERSION: ${{ inputs.version }}
+      REHEARSAL: ${{ inputs.rehearsal }}
+      RUN: ${{ inputs.run }}
+      FETCH: ${{ needs.fetch.result }}
+      BUILD: ${{ needs.build.result }}
+      PUSH: ${{ needs.push.result }}
+      REGISTRY: ${{ needs.fetch.outputs.registry }}
+      LATEST: ${{ needs.fetch.outputs.latest }}
+      TAGS: ${{ needs.push.outputs.tags }}
+      DIGEST: ${{ needs.push.outputs.digest }}
+      PUBLIC: ${{ needs.push.outputs.public }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Say what happened, and what comes next
+        run: |
+          {
+            failed=""
+            for job in fetch:$FETCH build:$BUILD push:$PUSH; do
+              case "${job#*:}" in failure | cancelled) failed="$failed ${job%%:*} (${job#*:})" ;; esac
+            done
+            if [ -n "$failed" ]; then
+              echo "## Image $VERSION: stopped"
+              echo
+              echo "The run stopped in:$failed. Why is in this run's annotations, the lines titled *Image refused*."
+              if [ "$REHEARSAL" = false ] && [ "$PUSH" != skipped ] && [ "$PUSH" != success ]; then
+                echo
+                echo "**Next:** see what the registry holds before running again: the per-chip tags may be pushed already; only \`$VERSION\` counts as pushed."
+              else
+                echo
+                echo "**Next:** fix what it names and run it again. Nothing was pushed."
+              fi
+            elif [ "$REHEARSAL" = true ]; then
+              echo "## Image $VERSION: rehearsal passed"
+              echo
+              echo "Both images, \`linux/amd64\` and \`linux/arm64\`, were built FROM scratch from Release rehearsal run $RUN and tried on their own chips. **Nothing was pushed.**"
+              echo
+              echo "- The registry, asked for \`ghcr.io/veraich/agent-tale:$VERSION\`: $REGISTRY."
+              case "$LATEST" in
+                move) echo "- A real run of $VERSION would move \`latest\`: it is the highest published release." ;;
+                *) echo "- A real run of $VERSION would leave \`latest\`: the highest published release is ${LATEST#keep }." ;;
+              esac
+              echo "- The two images are this run's artifacts for one day: \`image-amd64\`, \`image-arm64\`."
+              echo
+              echo "**Next:** on release day, after the release is published, run Image from \`main\` with rehearsal off and version $VERSION (docs/release-checklist.md)."
+            else
+              echo "## Image $VERSION: pushed"
+              echo
+              echo "- Tags pushed: $(for t in $TAGS; do printf '`%s` ' "$t"; done)"
+              echo "- The image's digest: \`$DIGEST\`, attested."
+              case "$LATEST" in
+                move) echo "- \`latest\` moved to $VERSION." ;;
+                *) echo "- \`latest\` was left where it is: $VERSION is not the highest published release (${LATEST#keep })." ;;
+              esac
+              echo
+              case "$PUBLIC" in
+                no)
+                  echo "**Next: the package is private, so nobody can pull it yet.** Make it public, once: on GitHub, Your profile → Packages → agent-tale → Package settings → Change visibility → Public. *This cannot be taken back.*"
+                  echo
+                  echo "**Then:** \`tools/release/verify-published.sh $VERSION\`: every line ok." ;;
+                yes)
+                  echo "The package is public."
+                  echo
+                  echo "**Next:** \`tools/release/verify-published.sh $VERSION\`: every line ok." ;;
+                *)
+                  echo "Could not tell whether the package is public ($PUBLIC)."
+                  echo
+                  echo "**Next:** \`tools/release/verify-published.sh $VERSION\`: every line ok. If the image line says *denied*, make the package public first." ;;
+              esac
+            fi
+            echo
+            echo "This run: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

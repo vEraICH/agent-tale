@@ -5,19 +5,18 @@
 
 ## Current focus
 
-**rust-08d: the container image.** In review: branch `feat/rust-08d-container-image`. rust-08c (#88) is merged and
-rehearsed. After rust-08d is merged, Vashira rehearses the image from a Release rehearsal's run; the first real push
-makes a private package he makes public by hand.
+**rust-08e: release day made safe.** In review: branch `feat/rust-08e-release-day`, to be merged with a merge commit
+(it holds `main`'s #90). rust-08d (#89, #91) is merged and rehearsed.
 
 ## This session (2026-12-21)
 
-- `.github/workflows/image.yml` (fetch, build ×2, push), `tools/image/Dockerfile`, `build.sh`, `try.sh`; tests in
-  `crates/agent-tale/tests/image.rs`. 632 tests.
-- The ARM image, from the rust-08c rehearsal's archive: 5,009,701 bytes; the same digest twice.
+- `summary` jobs (no permission) in `release.yml` and `image.yml`; `tools/image/latest.sh`; the public check in `push`.
+- `tools/release/verify-published.sh` (stand-in folder for tests: `VERIFY_STAND_IN`); `docs/release-checklist.md`.
+- 636 tests.
 
 ## Next
 
-Merlin's review of rust-08d. Then 0.2.0's release. rust-05e is pending.
+Merlin's review; then release day for 0.2.0, by `docs/release-checklist.md`.
 
 ## Good to know
 

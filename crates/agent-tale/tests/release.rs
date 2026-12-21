@@ -753,3 +753,265 @@ fn a_rehearsal_may_run_from_develop_and_on_a_tagged_version_and_nothing_else_is_
         );
     }
 }
+
+// ─── verify-published.sh (rust-08e): its verdicts, with a folder standing in for GitHub ───
+
+const DIGEST: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+/// A complete release of 0.2.0, as `verify-published.sh` would find it: the release published, its
+/// tag on main, the three archives and SHA256SUMS (made by pack.sh and gather.sh, with stand-in
+/// programs), and the image at 0.2.0 and latest, for both chips.
+fn stand_in(t: &Temp) -> PathBuf {
+    let root = t.0.join("stand-in");
+    let put = |path: &str, text: &str| {
+        let file = root.join(path);
+        fs::create_dir_all(file.parent().unwrap_or(&root)).unwrap_or_else(|e| panic!("{e}"));
+        fs::write(file, text).unwrap_or_else(|e| panic!("{e}"));
+    };
+    let api = "api.github.com/repos/vEraICH/agent-tale";
+    put(
+        &format!("{api}/releases/tags/v0.2.0"),
+        r#"{"draft":false,"prerelease":false}"#,
+    );
+    put(
+        &format!("{api}/commits/v0.2.0"),
+        &format!(r#"{{"sha":"{COMMIT}"}}"#),
+    );
+    put(
+        &format!("{api}/compare/{COMMIT}...main"),
+        r#"{"status":"ahead"}"#,
+    );
+    put(
+        &format!("{api}/releases?per_page=100"),
+        r#"[{"tag_name":"v0.2.0","draft":false},{"tag_name":"v0.1.0","draft":false},{"tag_name":"v9.9.9","draft":true}]"#,
+    );
+    // The three archives and one SHA256SUMS, as a release holds them.
+    t.program("agent-tale", "agent-tale 0.2.0");
+    t.program("agent-tale-mcp", "agent-tale-mcp 0.2.0");
+    for target in ALL {
+        let (code, err) = pack_for(t, "0.2.0", target, &format!("builds/build-{target}"));
+        assert_eq!(code, 0, "{err}");
+    }
+    let out = Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/release/gather.sh"))
+        .arg("0.2.0")
+        .arg(t.0.join("builds"))
+        .arg(t.0.join("release"))
+        .args(ALL)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let download = root.join("github.com/vEraICH/agent-tale/releases/download/v0.2.0");
+    fs::create_dir_all(&download).unwrap_or_else(|e| panic!("{e}"));
+    for f in fs::read_dir(t.0.join("release"))
+        .unwrap_or_else(|e| panic!("{e}"))
+        .flatten()
+    {
+        fs::copy(f.path(), download.join(f.file_name())).unwrap_or_else(|e| panic!("{e}"));
+    }
+    // The registry: a pull token for anyone (a public package), and the image list.
+    put(
+        "ghcr.io/token?scope=repository:veraich/agent-tale:pull&service=ghcr.io",
+        r#"{"token":"anyone"}"#,
+    );
+    let index = r#"{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}},{"platform":{"os":"linux","architecture":"arm64"}}]}"#;
+    for tag in ["0.2.0", "latest"] {
+        let m = format!("ghcr.io/v2/veraich/agent-tale/manifests/{tag}");
+        put(&m, index);
+        put(
+            &format!("{m}.headers"),
+            &format!("HTTP/2 200\r\ndocker-content-digest: {DIGEST}\r\n"),
+        );
+    }
+    root
+}
+
+fn verify(root: &Path, version: &str) -> (i32, String) {
+    let out = Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/release/verify-published.sh"))
+        .arg(version)
+        .env("VERIFY_STAND_IN", root)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    (
+        out.status.code().unwrap_or(-1),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
+}
+
+#[test]
+fn verify_published_says_ok_for_a_complete_release_and_never_ok_for_what_it_did_not_check() {
+    let t = Temp::new("verify-good");
+    let root = stand_in(&t);
+    let (code, said) = verify(&root, "0.2.0");
+    assert_eq!(code, 0, "{said}");
+    for line in [
+        "ok           release v0.2.0 is published (pre-release: no)".to_owned(),
+        format!("ok           its tag v0.2.0 is on commit {COMMIT}, which is on main"),
+        "ok           SHA256SUMS downloads, with three lines".to_owned(),
+        "ok           agent-tale-0.2.0-x86_64-unknown-linux-musl.tar.gz downloads and matches SHA256SUMS".to_owned(),
+        "ok           agent-tale-0.2.0-aarch64-unknown-linux-musl.tar.gz downloads and matches SHA256SUMS".to_owned(),
+        "ok           agent-tale-0.2.0-aarch64-apple-darwin.tar.gz downloads and matches SHA256SUMS".to_owned(),
+        format!("ok           the image ghcr.io/veraich/agent-tale:0.2.0 answers without sign-in, for both chips (linux/amd64, linux/arm64), digest {DIGEST}"),
+        "ok           ghcr.io/veraich/agent-tale:latest is the same image as 0.2.0, the highest published release".to_owned(),
+        "not checked  the image's agent-tale --version: a stand-in has no image to run".to_owned(),
+        "not checked  GitHub's attestations: a stand-in has none".to_owned(),
+        "Agent-Tale 0.2.0: nothing missing, but 2 not checked (above): that is not the same as ok.".to_owned(),
+    ] {
+        assert!(said.contains(&line), "{line:?} missing:\n{said}");
+    }
+    // This machine's archive is tried where the release has one for it.
+    let mine = match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => Some(MAC),
+        ("linux", "x86_64") => Some(LINUX),
+        ("linux", "aarch64") => Some(ARM),
+        _ => None,
+    };
+    if let Some(target) = mine {
+        assert!(
+            said.contains(&format!("ok           this machine's archive (agent-tale-0.2.0-{target}.tar.gz) unpacks, and agent-tale says 'agent-tale 0.2.0'")),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn verify_published_names_what_is_missing_and_exits_1() {
+    let api = "api.github.com/repos/vEraICH/agent-tale";
+    type Change = Box<dyn Fn(&Path)>;
+    let write = |path: String, text: &'static str| -> Change {
+        Box::new(move |root: &Path| {
+            fs::write(root.join(&path), text).unwrap_or_else(|e| panic!("{e}"))
+        })
+    };
+    let cases: Vec<(&str, Change, &str)> = vec![
+        (
+            "not published",
+            Box::new(move |root: &Path| {
+                fs::remove_file(root.join(format!("{api}/releases/tags/v0.2.0"))).unwrap_or_else(|e| panic!("{e}"))
+            }),
+            "MISSING      release v0.2.0 is not published: there is no such release, or it is still a draft",
+        ),
+        (
+            "not on main",
+            write(format!("{api}/compare/{COMMIT}...main"), r#"{"status":"diverged"}"#),
+            "which is not on main (diverged)",
+        ),
+        (
+            "changed archive",
+            write(
+                "github.com/vEraICH/agent-tale/releases/download/v0.2.0/agent-tale-0.2.0-aarch64-unknown-linux-musl.tar.gz".to_owned(),
+                "not the archive",
+            ),
+            "MISSING      agent-tale-0.2.0-aarch64-unknown-linux-musl.tar.gz downloads, but does not match SHA256SUMS",
+        ),
+        (
+            "private",
+            write(
+                "ghcr.io/token?scope=repository:veraich/agent-tale:pull&service=ghcr.io.status".to_owned(),
+                "403",
+            ),
+            "the registry says denied (HTTP 403). Most likely the package is still private, or the image was never pushed",
+        ),
+        (
+            "one chip",
+            write(
+                "ghcr.io/v2/veraich/agent-tale/manifests/0.2.0".to_owned(),
+                r#"{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}}]}"#,
+            ),
+            "holds 'amd64', not linux/amd64 and linux/arm64",
+        ),
+        (
+            "latest elsewhere",
+            write(
+                "ghcr.io/v2/veraich/agent-tale/manifests/latest.headers".to_owned(),
+                "docker-content-digest: sha256:bbbb\r\n",
+            ),
+            "MISSING      ghcr.io/veraich/agent-tale:latest is sha256:bbbb, not 0.2.0's image",
+        ),
+    ];
+    for (n, (what, change, line)) in cases.into_iter().enumerate() {
+        let t = Temp::new(&format!("verify-bad-{n}"));
+        let root = stand_in(&t);
+        change(&root);
+        let (code, said) = verify(&root, "0.2.0");
+        assert_eq!(code, 1, "{what}: {said}");
+        assert!(said.contains(line), "{what}: {line:?} missing:\n{said}");
+        assert!(
+            said.contains("Agent-Tale 0.2.0 is not complete: "),
+            "{what}: {said}"
+        );
+    }
+}
+
+#[test]
+fn verify_published_leaves_latest_alone_below_the_highest_release() {
+    let t = Temp::new("verify-latest");
+    let root = stand_in(&t);
+    // A higher release is published; latest is its image, not 0.2.0's.
+    fs::write(
+        root.join("api.github.com/repos/vEraICH/agent-tale/releases?per_page=100"),
+        r#"[{"tag_name":"v0.10.0","draft":false},{"tag_name":"v0.2.0","draft":false}]"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    fs::write(
+        root.join("ghcr.io/v2/veraich/agent-tale/manifests/latest.headers"),
+        "docker-content-digest: sha256:bbbb\r\n",
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let (code, said) = verify(&root, "0.2.0");
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("ok           ghcr.io/veraich/agent-tale:latest is left alone: 0.2.0 is not the highest published release (0.10.0)"),
+        "{said}"
+    );
+}
+
+#[test]
+fn latest_moves_only_to_the_highest_published_release_by_its_numbers() {
+    let latest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/image/latest.sh");
+    for (version, published, said) in [
+        ("0.2.0", "v0.1.0\n", "move"),
+        ("0.2.1", "v0.1.0\nv0.3.0\nv0.2.0\n", "keep 0.3.0"),
+        ("0.10.0", "v0.9.0\nv0.2.0\n", "move"),
+        ("0.9.0", "v0.10.0\n", "keep 0.10.0"),
+        ("0.2.0", "", "move"),
+        ("0.2.0", "v0.2.0\nv0.3.0-rc.1\nnot-a-tag\n", "move"),
+    ] {
+        let mut child = Command::new("bash")
+            .arg(&latest)
+            .arg(version)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|e| panic!("{e}"));
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            stdin
+                .write_all(published.as_bytes())
+                .unwrap_or_else(|e| panic!("{e}"));
+        }
+        let out = child.wait_with_output().unwrap_or_else(|e| panic!("{e}"));
+        assert!(out.status.success(), "{version}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            said,
+            "{version} among {published:?}"
+        );
+    }
+    let out = Command::new("bash")
+        .arg(&latest)
+        .arg("0.2")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(out.status.code(), Some(1));
+}
