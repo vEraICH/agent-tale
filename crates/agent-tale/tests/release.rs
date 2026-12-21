@@ -46,7 +46,7 @@ fn script() -> PathBuf {
 
 /// Run the script: its exit code and standard error.
 fn pack(t: &Temp, version: &str) -> (i32, String) {
-    pack_for(t, version, "x86_64-unknown-linux-gnu", "dist")
+    pack_for(t, version, "x86_64-unknown-linux-musl", "dist")
 }
 
 fn pack_for(t: &Temp, version: &str, target: &str, out: &str) -> (i32, String) {
@@ -88,7 +88,7 @@ fn it_packs_the_two_programs_the_licence_and_a_readme_with_their_checksum() {
     let (code, err) = pack(&t, "1.2.3");
     assert_eq!(code, 0, "{err}");
     let dist = t.0.join("dist");
-    let name = "agent-tale-1.2.3-x86_64-unknown-linux-gnu";
+    let name = "agent-tale-1.2.3-x86_64-unknown-linux-musl";
     let sums = fs::read_to_string(dist.join("SHA256SUMS")).unwrap_or_else(|e| panic!("{e}"));
     let line = format!("  {name}.tar.gz\n");
     assert!(
@@ -200,7 +200,7 @@ fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
     t.program("agent-tale", "agent-tale 0.1.0");
     t.program("agent-tale-mcp", "agent-tale-mcp 0.1.0");
     let archive =
-        t.0.join("dist/agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz");
+        t.0.join("dist/agent-tale-0.1.0-x86_64-unknown-linux-musl.tar.gz");
     assert_eq!(pack(&t, "0.1.0").0, 0);
     let first = fs::read(&archive).unwrap_or_else(|e| panic!("{e}"));
     std::thread::sleep(std::time::Duration::from_millis(1100));
@@ -212,7 +212,7 @@ fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
     let listed = run(
         &t.0.join("dist"),
         "tar",
-        &["-tvzf", "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz"],
+        &["-tvzf", "agent-tale-0.1.0-x86_64-unknown-linux-musl.tar.gz"],
     );
     let names: Vec<&str> = listed
         .lines()
@@ -221,11 +221,11 @@ fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
     assert_eq!(
         names,
         [
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/LICENSE",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/README",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/agent-tale",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/agent-tale-mcp",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl/",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl/LICENSE",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl/README",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl/agent-tale",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl/agent-tale-mcp",
         ],
         "{listed}"
     );
@@ -264,14 +264,17 @@ fn a_mac_archive_is_named_for_its_target_and_says_how_a_mac_checks_it() {
 
 // ─── gather.sh ───
 
-const LINUX: &str = "x86_64-unknown-linux-gnu";
+/// The release's three targets (rust-08c): Linux on x86-64 and on ARM, static, and the Mac.
+const LINUX: &str = "x86_64-unknown-linux-musl";
+const ARM: &str = "aarch64-unknown-linux-musl";
 const MAC: &str = "aarch64-apple-darwin";
+const ALL: [&str; 3] = [LINUX, ARM, MAC];
 
-/// Both systems' builds, as the workflow hands them to `gather`: `builds/build-<target>/`.
+/// The three systems' builds, as the workflow hands them to `gather`: `builds/build-<target>/`.
 fn builds(t: &Temp) -> PathBuf {
     t.program("agent-tale", "agent-tale 0.1.0");
     t.program("agent-tale-mcp", "agent-tale-mcp 0.1.0");
-    for target in [LINUX, MAC] {
+    for target in ALL {
         let (code, err) = pack_for(t, "0.1.0", target, &format!("builds/build-{target}"));
         assert_eq!(code, 0, "{err}");
     }
@@ -294,10 +297,10 @@ fn gather(t: &Temp, out: &str, targets: &[&str]) -> (i32, String) {
 }
 
 #[test]
-fn gather_makes_one_sha256sums_for_both_systems_archives() {
+fn gather_makes_one_sha256sums_for_the_three_systems_archives() {
     let t = Temp::new("gather");
     builds(&t);
-    let (code, err) = gather(&t, "release", &[LINUX, MAC]);
+    let (code, err) = gather(&t, "release", &ALL);
     assert_eq!(code, 0, "{err}");
     let release = t.0.join("release");
     let mut held: Vec<String> = fs::read_dir(&release)
@@ -311,7 +314,8 @@ fn gather_makes_one_sha256sums_for_both_systems_archives() {
         [
             "SHA256SUMS",
             "agent-tale-0.1.0-aarch64-apple-darwin.tar.gz",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+            "agent-tale-0.1.0-aarch64-unknown-linux-musl.tar.gz",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl.tar.gz",
         ]
     );
     let sums = fs::read_to_string(release.join("SHA256SUMS")).unwrap_or_else(|e| panic!("{e}"));
@@ -320,11 +324,12 @@ fn gather_makes_one_sha256sums_for_both_systems_archives() {
         names,
         [
             "agent-tale-0.1.0-aarch64-apple-darwin.tar.gz",
-            "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+            "agent-tale-0.1.0-aarch64-unknown-linux-musl.tar.gz",
+            "agent-tale-0.1.0-x86_64-unknown-linux-musl.tar.gz",
         ]
     );
     // Each line is the archive's own checksum, as its build gave it.
-    for target in [LINUX, MAC] {
+    for target in ALL {
         let own = fs::read_to_string(t.0.join(format!("builds/build-{target}/SHA256SUMS")))
             .unwrap_or_else(|e| panic!("{e}"));
         assert!(sums.contains(&own), "{target}: {own} not in {sums}");
@@ -336,7 +341,7 @@ fn gather_makes_one_sha256sums_for_both_systems_archives() {
     };
     assert_eq!(
         run(&release, checker.0, &checker.1).matches(": OK").count(),
-        2
+        3
     );
 }
 
@@ -345,47 +350,56 @@ fn gather_refuses_a_missing_or_extra_build_a_changed_archive_and_a_stray_file() 
     let t = Temp::new("gather-bad");
     let builds = builds(&t);
     // One build missing from what is named, or one more than is named.
-    let (code, err) = gather(&t, "out", &[LINUX, MAC, "x86_64-apple-darwin"]);
+    let (code, err) = gather(&t, "out", &[LINUX, ARM, MAC, "x86_64-apple-darwin"]);
     assert_eq!(code, 1);
-    assert!(err.contains("not build-x86_64-unknown-linux-gnu build-aarch64-apple-darwin build-x86_64-apple-darwin"), "{err}");
-    let (code, err) = gather(&t, "out", &[LINUX]);
+    assert!(err.contains("not build-x86_64-unknown-linux-musl build-aarch64-unknown-linux-musl build-aarch64-apple-darwin build-x86_64-apple-darwin"), "{err}");
+    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
     assert_eq!(code, 1);
-    assert!(err.contains("not build-x86_64-unknown-linux-gnu"), "{err}");
+    assert!(
+        err.contains("not build-x86_64-unknown-linux-musl build-aarch64-apple-darwin"),
+        "{err}"
+    );
     // An archive that does not match its own checksum.
     let mac = builds.join(format!("build-{MAC}/agent-tale-0.1.0-{MAC}.tar.gz"));
     let good = fs::read(&mac).unwrap_or_else(|e| panic!("{e}"));
     let mut changed = good.clone();
     changed.push(0);
     fs::write(&mac, &changed).unwrap_or_else(|e| panic!("{e}"));
-    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    let (code, err) = gather(&t, "out", &ALL);
     assert_eq!(code, 1);
     assert!(err.contains("does not match its SHA256SUMS"), "{err}");
     fs::write(&mac, &good).unwrap_or_else(|e| panic!("{e}"));
     // A file more than the archive and its SHA256SUMS.
     let stray = builds.join(format!("build-{LINUX}/extra"));
     fs::write(&stray, "x").unwrap_or_else(|e| panic!("{e}"));
-    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    let (code, err) = gather(&t, "out", &ALL);
     assert_eq!(code, 1);
     assert!(
-        err.contains("not agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz and SHA256SUMS"),
+        err.contains("not agent-tale-0.1.0-x86_64-unknown-linux-musl.tar.gz and SHA256SUMS"),
         "{err}"
     );
     fs::remove_file(&stray).unwrap_or_else(|e| panic!("{e}"));
     assert!(!t.0.join("out").exists(), "nothing written on a refusal");
     // It never writes over a folder that is there.
     fs::create_dir_all(t.0.join("out")).unwrap_or_else(|e| panic!("{e}"));
-    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    let (code, err) = gather(&t, "out", &ALL);
     assert_eq!(code, 1);
     assert!(err.contains("exists already"), "{err}");
 }
 
 // ─── try.sh ───
 
-/// This machine's target, where the release builds for it.
+/// The target this test was built for, where the release has one or try.sh knows it. On Linux
+/// that is musl when the tests run with `--target <arch>-unknown-linux-musl`, as the release
+/// workflow runs them, and the glibc target in a plain `cargo test`.
 fn host_target() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("macos", "aarch64") => Some(MAC),
-        ("linux", "x86_64") => Some(LINUX),
+    let musl = cfg!(target_env = "musl");
+    match (std::env::consts::OS, std::env::consts::ARCH, musl) {
+        ("macos", "aarch64", _) => Some(MAC),
+        ("linux", "x86_64", true) => Some(LINUX),
+        ("linux", "x86_64", false) => Some("x86_64-unknown-linux-gnu"),
+        ("linux", "aarch64", true) => Some(ARM),
+        ("linux", "aarch64", false) => Some("aarch64-unknown-linux-gnu"),
         _ => None,
     }
 }
@@ -443,20 +457,39 @@ fn try_runs_an_archive_of_the_real_programs_as_a_person_would() {
     let (code, said) = try_archive(&archive, version, target);
     assert_eq!(code, 0, "{said}");
     for line in [
-        format!("try.sh: agent-tale {version}"),
-        "try.sh: agent-tale new try made a journal".to_owned(),
-        "try.sh: agent-tale build try: Built 1 tale".to_owned(),
-        "try.sh: agent-tale-mcp try --as assistant answered initialize".to_owned(),
+        format!("try.sh: in a fresh folder: agent-tale {version}"),
+        "try.sh: in a fresh folder: agent-tale new try made a journal".to_owned(),
+        "try.sh: in a fresh folder: agent-tale build try: Built 1 tale".to_owned(),
+        "try.sh: in a fresh folder: agent-tale-mcp try --as assistant answered initialize"
+            .to_owned(),
         format!(
             "works on {}.",
             if target == MAC {
-                "Darwin arm64"
+                "Darwin arm64".to_owned()
             } else {
-                "Linux x86_64"
+                format!("Linux {}", std::env::consts::ARCH)
             }
         ),
     ] {
         assert!(said.contains(&line), "{line:?} missing:\n{said}");
+    }
+    if target.ends_with("-linux-musl") {
+        for program in ["agent-tale", "agent-tale-mcp"] {
+            assert!(
+                said.contains(&format!(
+                    "try.sh: {program}: static (readelf: no INTERP header, no NEEDED library)"
+                )),
+                "{said}"
+            );
+        }
+        // Run in an empty root where this may use chroot; skipped, and saying so, where not.
+        let ran = said.contains(
+            "in an empty root: agent-tale-mcp /work/try --as assistant answered initialize",
+        ) && said.contains("nothing else was needed, and nothing else appeared.");
+        assert!(
+            ran || said.contains("try.sh: SKIPPED: the empty-root check needs root"),
+            "{said}"
+        );
     }
     if target == MAC {
         assert!(
@@ -477,6 +510,48 @@ fn try_runs_an_archive_of_the_real_programs_as_a_person_would() {
     assert_eq!(code, 1, "{said}");
     assert!(
         said.contains(&format!("an archive for {other} is tried on")),
+        "{said}"
+    );
+}
+
+/// A program that loads shared libraries, under a static target's name, is refused before it is
+/// run: here, the system's own `/bin/sh` (dynamically linked on the Linux this runs on).
+#[test]
+fn try_refuses_a_musl_archive_whose_programs_are_not_static() {
+    let target = match host_target() {
+        Some(t) if t.contains("-linux-") => t.replace("-gnu", "-musl"),
+        _ => return,
+    };
+    let sh = Path::new("/bin/sh");
+    let headers = Command::new("readelf")
+        .args(["-lW", "/bin/sh"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    if !headers.contains("INTERP") {
+        // No dynamic /bin/sh to stand in: nothing to try here.
+        eprintln!("skipped: /bin/sh is not dynamically linked here");
+        return;
+    }
+    let t = Temp::new("try-dynamic");
+    let name = format!("agent-tale-0.1.0-{target}");
+    let folder = t.0.join("stage").join(&name);
+    fs::create_dir_all(&folder).unwrap_or_else(|e| panic!("{e}"));
+    for program in ["agent-tale", "agent-tale-mcp"] {
+        fs::copy(sh, folder.join(program)).unwrap_or_else(|e| panic!("{e}"));
+    }
+    fs::write(folder.join("LICENSE"), "MIT").unwrap_or_else(|e| panic!("{e}"));
+    fs::write(folder.join("README"), "Agent-Tale").unwrap_or_else(|e| panic!("{e}"));
+    let archive = t.0.join(format!("{name}.tar.gz"));
+    run(
+        &t.0.join("stage"),
+        "tar",
+        &["-czf", &archive.to_string_lossy(), &name],
+    );
+    let (code, said) = try_archive(&archive, "0.1.0", &target);
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains("try.sh: agent-tale is not static: it names a program interpreter"),
         "{said}"
     );
 }

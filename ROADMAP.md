@@ -73,8 +73,8 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 
 | System | 0.1.0 | 0.2.0 | 0.3.0 |
 |---|---|---|---|
-| Linux, x86-64 | yes, needs a recent glibc | a static build that runs on any distribution | |
-| Linux, ARM | | a static build | |
+| Linux, x86-64 | yes, needs a recent glibc | yes: static (musl), any distribution; it replaces the glibc build | |
+| Linux, ARM | | yes: static (musl), 64-bit ARM (aarch64) only | |
 | macOS, ARM (every Mac since late 2020) | | yes | |
 | macOS, Intel | | | yes |
 | Windows | | | yes |
@@ -92,10 +92,12 @@ GitHub's Windows runner with the MSVC toolchain, and it is tried on a laptop wit
 
 Three notes:
 
-- **"Linux" did not mean every Linux in 0.1.0.** That build leans on the system's own C library (glibc), so it runs
-  on recent mainstream systems and not on Alpine, which most small containers use. A static build (the musl target)
-  carries its own and runs almost anywhere. It is easy only while the dependencies are pure Rust; the remote door's
-  network code must be checked against it.
+- **"Linux" did not mean every Linux in 0.1.0; from 0.2.0 it does.** The 0.1.0 build leans on the system's own C
+  library (glibc), so it runs on recent mainstream systems and not on Alpine, which most small containers use. From
+  0.2.0 the two Linux downloads are static (the musl targets, rust-08c): they carry their own C library, need nothing
+  on the machine, and run on any distribution of their chip; the release checks this by running them in an empty
+  root. There is no glibc download any more (Vashira, 21 Dec 2026), and no 32-bit ARM one. It stays easy while the
+  dependencies are pure Rust; the remote door's network code must be checked against it.
 - **ARM is not optional.** A macOS release is an ARM release first, and a container on such a Mac, or on many cloud
   servers, is ARM Linux.
 - **Decided, and one still to decide, in part 2:** macOS warns about a program downloaded in a browser that is not
