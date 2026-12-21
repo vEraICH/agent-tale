@@ -5,18 +5,18 @@
 
 ## Current focus
 
-**rust-08e: release day made safe.** In review: branch `feat/rust-08e-release-day`, to be merged with a merge commit
-(it holds `main`'s #90). rust-08d (#89, #91) is merged and rehearsed.
+**rust-07b: the remote door listens.** In review: branch `feat/rust-07b-remote-door` (from the trial branch, with
+`develop` merged). Draft #96 is closed for it. Next: rust-07c, sign-in with GitHub.
 
-## This session (2026-12-21)
+## This session (2026-12-22)
 
-- `summary` jobs (no permission) in `release.yml` and `image.yml`; `tools/image/latest.sh`; the public check in `push`.
-- `tools/release/verify-published.sh` (stand-in folder for tests: `VERIFY_STAND_IN`); `docs/release-checklist.md`.
-- 636 tests.
+- `crates/agent-tale-mcp/src/remote.rs`: settings, limits, the `who()` seam, the server, `--remote-check`.
+- `tests/remote.rs` (12) and unit tests in `remote.rs` (13); `try.sh` runs the remote check and the remote door in the
+  empty root. 658 tests.
 
 ## Next
 
-Merlin's review; then release day for 0.2.0, by `docs/release-checklist.md`.
+Merlin's review of rust-07b; then rust-07c.
 
 ## Good to know
 
