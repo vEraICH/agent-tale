@@ -6,7 +6,10 @@
 #
 # First what the image is: for linux/<arch>; exactly three files (agent-tale and agent-tale-mcp in
 # /usr/local/bin, and /LICENSE), so no shell; a user that is not root, by number; no port, no
-# volume, no ENTRYPOINT, and agent-tale's help as its command. Then what it does, each run with
+# volume, no ENTRYPOINT, and agent-tale's help as its command; every entry in every layer at the
+# image's own time (its `created`, which build.sh sets to the archive's), so that the same archive
+# makes the same image; and /journal a folder owned by 65532:65532, mode 755 (rust-08f). Then
+# what it does, each run with
 # no network and a read-only root:
 # - no command: prints the help, exits 0;
 # - `agent-tale --version` says the version;
@@ -104,6 +107,43 @@ files=$(printf '%s\n' $files | LC_ALL=C sort | tr '\n' ' ')
 [ "$files" = "LICENSE usr/local/bin/agent-tale usr/local/bin/agent-tale-mcp " ] ||
   fail "$image holds '$files', not exactly agent-tale, agent-tale-mcp and LICENSE"
 echo "try.sh: $image holds exactly /LICENSE, /usr/local/bin/agent-tale and /usr/local/bin/agent-tale-mcp"
+
+# Every entry's time is the image's own (rust-08f): an entry at the build's time gives the same
+# archive a new image id every build. Read from the saved layers, so it needs no second build.
+command -v python3 > /dev/null || fail "python3 is needed, to read the times in the image's layers"
+times=$(python3 -I - "$fresh/saved" << 'PY'
+import datetime, json, os, sys, tarfile
+
+saved = sys.argv[1]
+image = json.load(open(os.path.join(saved, "manifest.json")))[0]
+created = json.load(open(os.path.join(saved, image["Config"])))["created"]
+want = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
+want_s = int(want.timestamp())
+show = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+wrong, journal = [], None
+for layer in image["Layers"]:
+    with tarfile.open(os.path.join(saved, layer), "r:*") as tar:
+        for entry in tar.getmembers():
+            name = entry.name[2:] if entry.name.startswith("./") else entry.name
+            name = "/" + name.rstrip("/")
+            if int(entry.mtime) != want_s:
+                wrong.append(f"{name} is at {show(entry.mtime)}, not the image's time {show(want_s)}")
+            if name == "/journal":
+                journal = (entry.isdir(), entry.uid, entry.gid, entry.mode & 0o7777)
+print("created " + show(want_s))
+print("journal " + ("none" if journal is None else f"{'dir' if journal[0] else 'not-dir'} {journal[1]}:{journal[2]} {journal[3]:o}"))
+for line in wrong:
+    print("wrong " + line)
+PY
+) || fail "could not read the times in $image's layers"
+created=$(sed -n 's/^created //p' <<< "$times")
+wrong=$(sed -n 's/^wrong //p' <<< "$times")
+[ -z "$wrong" ] || fail "$image holds an entry not at the image's own time, so the same archive would not make the same image: $(tr '\n' ';' <<< "$wrong" | sed 's/;$//; s/;/; /g')"
+echo "try.sh: every entry in $image's layers is at the image's own time, $created"
+journal=$(sed -n 's/^journal //p' <<< "$times")
+[ "$journal" = "dir 65532:65532 755" ] ||
+  fail "$image's /journal is '$journal', not a folder owned by 65532:65532, mode 755"
+echo "try.sh: /journal is a folder owned by 65532:65532, mode 755"
 
 # ─── What it does ───
 

@@ -72,14 +72,17 @@ fi
 # The image's tree, every folder and file at the archive's time.
 root="$context/image/rootfs"
 mkdir -p "$root/usr/local/bin"
+# The working folder, for a mounted journal: copied in as the image's user's, mode 755 (rust-08f).
+mkdir -p "$context/image/journal/journal"
+chmod 755 "$context/image/journal" "$context/image/journal/journal"
 cp -p "$context/$name/agent-tale" "$context/$name/agent-tale-mcp" "$root/usr/local/bin/"
 cp -p "$context/$name/LICENSE" "$root/LICENSE"
 cp "$here/Dockerfile" "$context/image/"
 if touch -h -d "@$epoch" "$root" 2> /dev/null; then
-  find "$root" -exec touch -h -d "@$epoch" {} +
+  find "$root" "$context/image/journal" -exec touch -h -d "@$epoch" {} +
 else
   stamp=$(date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ)
-  find "$root" -exec touch -h -d "$stamp" {} +
+  find "$root" "$context/image/journal" -exec touch -h -d "$stamp" {} +
 fi
 
 echo "build.sh: building $tag for linux/$arch, version $version, commit $revision"
