@@ -10,6 +10,7 @@
 mod prompts;
 mod server;
 mod show;
+mod trial;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -27,6 +28,7 @@ const HELP: &str = "agent-tale-mcp: the door to a journal, for an assistant on t
 Usage:
   agent-tale-mcp [journal folder] [--as <author>] [--read-only]
   agent-tale-mcp --help | --version
+  agent-tale-mcp --trial-listen[=<address>] | --trial-check-https
 
 An assistant starts this program and speaks MCP to it over standard input and output. It opens
 no port. It ends when its standard input closes.
@@ -38,6 +40,13 @@ Options:
   --read-only     Offer only the tools that read.
   --help          Show this help.
   --version       Show the version.
+
+A trial (rust-07a), not the remote door; each takes no other argument and opens no journal:
+  --trial-listen[=<address>]
+                  Listen on PORT (8787 if unset), on 127.0.0.1 unless an address is given. It
+                  answers GET /healthz with 200 and everything else with 401.
+  --trial-check-https
+                  One HTTPS GET to https://api.github.com/zen, with no token; prints the status.
 
 The journal folder is the current folder unless one is given; it must hold agent-tale.yaml.
 Standard output carries the protocol only: this help, the version and every message go to
@@ -57,6 +66,9 @@ enum Parsed {
         as_author: Option<String>,
         read_only: bool,
     },
+    /// rust-07a's trial modes: alone, never with a journal.
+    TrialListen(Option<String>),
+    TrialCheckHttps,
 }
 
 /// Read the arguments, by hand. `Err` is what was used wrongly, in one line.
@@ -64,6 +76,23 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut folder: Option<PathBuf> = None;
     let mut as_author = None;
     let mut read_only = false;
+    // A trial mode stands alone.
+    let trial = |arg: &String| {
+        arg == "--trial-check-https" || arg.split('=').next() == Some("--trial-listen")
+    };
+    if let Some(t) = args.iter().find(|a| trial(a)) {
+        if args.len() != 1 {
+            return Err(format!("{t} takes no other argument"));
+        }
+        return Ok(match t.split_once('=') {
+            None if t == "--trial-listen" => Parsed::TrialListen(None),
+            Some((_, host)) if !host.trim().is_empty() => {
+                Parsed::TrialListen(Some(host.trim().to_owned()))
+            }
+            Some(_) => return Err("--trial-listen= needs an address after it".to_owned()),
+            None => Parsed::TrialCheckHttps,
+        });
+    }
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let (name, inline) = match arg.split_once('=') {
@@ -119,6 +148,17 @@ fn main() -> ExitCode {
             eprintln!("agent-tale-mcp {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
+        Ok(Parsed::TrialListen(host)) => {
+            let port = std::env::var("PORT").ok();
+            return match trial::address(host.as_deref(), port.as_deref()) {
+                Ok(at) => trial::listen(at),
+                Err(wrong) => {
+                    eprintln!("agent-tale-mcp: {wrong}");
+                    ExitCode::from(2)
+                }
+            };
+        }
+        Ok(Parsed::TrialCheckHttps) => return trial::check_https(),
         Ok(Parsed::Serve {
             folder,
             as_author,
@@ -245,6 +285,22 @@ mod tests {
         assert!(parse(&args(&["--as"])).is_err());
         assert!(parse(&args(&["--as", "--read-only"])).is_err());
         assert!(parse(&args(&["--port", "1"])).is_err());
+        // The trial modes, alone only.
+        assert_eq!(
+            parse(&args(&["--trial-listen"])),
+            Ok(Parsed::TrialListen(None))
+        );
+        assert_eq!(
+            parse(&args(&["--trial-listen=0.0.0.0"])),
+            Ok(Parsed::TrialListen(Some("0.0.0.0".into())))
+        );
+        assert_eq!(
+            parse(&args(&["--trial-check-https"])),
+            Ok(Parsed::TrialCheckHttps)
+        );
+        assert!(parse(&args(&["--trial-listen="])).is_err());
+        assert!(parse(&args(&["j", "--trial-listen"])).is_err());
+        assert!(parse(&args(&["--trial-check-https", "--as", "tim"])).is_err());
         assert!(parse(&args(&["a", "b"])).is_err());
     }
 

@@ -1176,7 +1176,21 @@ fn agent_tale_holds_none_of_the_doors_dependencies() {
             .collect()
     };
     let program = names(&tree("agent-tale"));
-    for name in ["rmcp", "rmcp-macros", "tokio", "serde_json", "schemars"] {
+    // rust-07a's trial crates too: the program gains none of them.
+    for name in [
+        "rmcp",
+        "rmcp-macros",
+        "tokio",
+        "serde_json",
+        "schemars",
+        "hyper",
+        "hyper-util",
+        "ureq",
+        "rustls",
+        "rustls-graviola",
+        "graviola",
+        "webpki-roots",
+    ] {
         assert!(
             !program.iter().any(|n| n == name),
             "agent-tale depends on {name}"
@@ -1217,7 +1231,9 @@ fn no_networking_feature_of_tokio_is_on() {
         String::from_utf8_lossy(&out.stderr)
     );
     let tree = String::from_utf8_lossy(&out.stdout);
-    for feature in ["net", "process", "signal", "fs", "full"] {
+    // rust-07a, a trial: `net` is on for `--trial-listen` only, off unless asked. The rest stay
+    // off. If the trial is not approved, `net` goes back on this list.
+    for feature in ["process", "signal", "fs", "full"] {
         assert!(
             !tree.contains(&format!("tokio feature \"{feature}\"")),
             "tokio's {feature} is on:\n{tree}"

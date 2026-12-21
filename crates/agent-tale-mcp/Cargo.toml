@@ -22,11 +22,21 @@ agent-tale-door = { path = "../agent-tale-door" }
 # with `server` (`transport-async-rw`). Not `transport-io`, which would turn on tokio's networking:
 # the program hands rmcp tokio's standard input and output itself. `schemars` comes through rmcp
 # (`rmcp::schemars`), so it is not named here.
-rmcp = { version = "3.13", default-features = false, features = ["server", "macros"] }
+rmcp = { version = "3.13", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-# One thread, and standard input and output. No networking.
-tokio = { version = "1.54", default-features = false, features = ["rt", "io-std"] }
+# One thread, and standard input and output. `net` for the trial's listener only (rust-07a).
+tokio = { version = "1.54", default-features = false, features = ["rt", "io-std", "net"] }
+# rust-07a, a trial (Vashira, 21 Dec 2026): what the remote door would need, at the fewest
+# features that work. To listen: hyper's HTTP/1 server, and hyper-util's tokio glue (TokioIo).
+hyper = { version = "1", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+# To ask out, over HTTPS: ureq with rustls but no crypto of rustls's own choosing; graviola,
+# pure Rust, is the crypto (`graviola` itself for its CPU check); the roots come with the program,
+# as the image has none: Mozilla's, through ureq's `rustls-webpki-roots` (the webpki-roots crate).
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls-graviola = { version = "0.4", default-features = false }
+graviola = { version = "0.4", default-features = false }
 
 [dev-dependencies]
 # To prove that `agent-tale check` passes on a journal after a session. Already in the workspace.
