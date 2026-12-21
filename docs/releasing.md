@@ -14,7 +14,7 @@ Releases are made by hand only, by `.github/workflows/release.yml`, from `main`.
    - the version is not the one in the crates' `Cargo.toml`;
    - the version has a tag or a release already, drafts included.
 
-   Then, on Linux and on a Mac at once, it runs every test, builds the two programs, packs them, and tries the archive as a person would. It unpacks the archive in a fresh folder, runs `agent-tale --version`, `agent-tale new try` and `agent-tale build try`, and starts `agent-tale-mcp try --as assistant` far enough to answer. On the Mac it also checks both programs' signature (`codesign -v`) and that they are built for Apple silicon (`lipo -archs` says `arm64`). Only if both systems pass does it make a **draft** release.
+   Then, on Linux and on a Mac at once, it runs every test, builds the two programs, packs them, and tries the archive as a person would. It unpacks the archive in a fresh folder, runs `agent-tale --version`, `agent-tale new try` and `agent-tale build try`, and starts `agent-tale-mcp try --as assistant` far enough to answer. On the Mac it also checks both programs' signature (`codesign -v`) and that they are built for Apple silicon (`lipo -archs` says `arm64`), and prints the oldest macOS they run on (11.0). Only if both systems pass does it make a **draft** release.
 4. **Read the draft.** Releases → the draft named "Agent-Tale 0.2.0". It should hold three files:
    - `agent-tale-0.2.0-x86_64-unknown-linux-gnu.tar.gz`
    - `agent-tale-0.2.0-aarch64-apple-darwin.tar.gz`
@@ -53,7 +53,7 @@ The first line says the file is the one the release lists: it must print `OK` fo
 
 ## Installing on a Mac
 
-On a Mac with Apple silicon (every Mac since late 2020), open Terminal and paste this, with the release's version in the first line. It downloads the archive and `SHA256SUMS` into a new folder in your home folder, checks the archive, unpacks it, and puts the two programs in `~/.local/bin`, a folder of your own. It needs no administrator password, and it runs nothing it downloads except, at the end, `agent-tale --version`.
+On a Mac with Apple silicon (every Mac since late 2020), with macOS 11 or later, open Terminal and paste this, with the release's version in the first line. It downloads the archive and `SHA256SUMS` into a new folder in your home folder, checks the archive, unpacks it, and puts the two programs in `~/.local/bin`, a folder of your own. It needs no administrator password, and it runs nothing it downloads except, at the end, `agent-tale --version`.
 
 ```sh
 v=0.2.0

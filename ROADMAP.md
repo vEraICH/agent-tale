@@ -92,9 +92,11 @@ Three notes:
   network code must be checked against it.
 - **ARM is not optional.** A macOS release is an ARM release first, and a container on such a Mac, or on many cloud
   servers, is ARM Linux.
-- **Two things to decide in part 2:** macOS warns about an unsigned program downloaded in a browser, and signing
-  needs a paid Apple developer account (installing from a terminal avoids the warning); and a container image is a
-  new place we publish to (GitHub's own registry keeps it inside the account that is already protected).
+- **Decided, and one still to decide, in part 2:** macOS warns about a program downloaded in a browser that is not
+  signed with an Apple Developer ID, and signing needs a paid Apple developer account. For 0.2.0 the Mac programs are
+  not signed with one and not notarized: they are installed from a terminal, which avoids the warning (Vashira,
+  21 Dec 2026); the question returns at 0.3.0. Still to decide: a container image is a new place we publish to
+  (GitHub's own registry keeps it inside the account that is already protected).
 
 ## How this page changes
 

@@ -6,7 +6,8 @@
 #   tools/release/try.sh <archive> <version> <target>
 #
 # In a fresh folder: unpack the archive, check what it holds, check the programs are built for
-# <target> (on a Mac: their signature, and their architecture), then run them as a person would:
+# <target> (on a Mac: their signature, their architecture, and the oldest macOS they run on), then
+# run them as a person would:
 # `agent-tale --version`, `agent-tale new try`, `agent-tale build try`, and `agent-tale-mcp try
 # --as assistant` far enough to answer `initialize`. It must run on the system it was built for.
 set -euo pipefail
@@ -57,7 +58,10 @@ for program in agent-tale agent-tale-mcp; do
       codesign -v "$bin/$program" 2>&1 || fail "codesign -v refuses $program"
       archs=$(lipo -archs "$bin/$program")
       [ "$archs" = "$(uname -m)" ] || fail "$program is built for '$archs', not '$(uname -m)'"
-      echo "try.sh: $program: codesign -v passes; lipo -archs says $archs"
+      # The oldest macOS it runs on: the minos of its LC_BUILD_VERSION.
+      minos=$(otool -l "$bin/$program" | awk '/cmd LC_BUILD_VERSION/ { b = 1 } b && $1 == "minos" { print $2; exit }')
+      [ -n "$minos" ] || fail "$program names no oldest macOS (no LC_BUILD_VERSION)"
+      echo "try.sh: $program: codesign -v passes; lipo -archs says $archs; it needs macOS $minos or later"
       ;;
     *-linux-*)
       kind=$(file -b "$bin/$program")

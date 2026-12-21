@@ -18,7 +18,7 @@ its artifacts.
 
 ## Next
 
-Merlin's review of rust-08b, then the rehearsal. rust-05e is pending. 08c (static Linux) and 08d (container) later.
+Merlin approved rust-08b after three changes (Linux runner pinned to ubuntu-24.04; try.sh prints the oldest macOS, 11.0; ROADMAP bullet). Then Vashira's rehearsal from develop with 0.1.0. rust-05e is pending. 08c (static Linux) and 08d (container) later.
 
 ## Good to know
 

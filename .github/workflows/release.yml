@@ -55,9 +55,11 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - runner: ubuntu-latest
+          # Named images, not ubuntu-latest or macos-latest: they do not move under us. A newer
+          # Ubuntu would make the Linux programs need a newer glibc, with nobody having decided it.
+          - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-          # A named image, not macos-latest: it does not move under us. Apple silicon.
+          # Apple silicon. The programs need macOS 11 or later (try.sh prints it).
           - runner: macos-15
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
@@ -126,7 +128,8 @@ jobs:
 
   gather:
     needs: build
-    runs-on: ubuntu-latest
+    # The same named image as the Linux build, though nothing is compiled here.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -164,8 +167,8 @@ jobs:
     # Never in a rehearsal, and never from a ref but main. `inputs.rehearsal` is a boolean:
     # anything but false skips the job.
     if: github.ref == 'refs/heads/main' && inputs.rehearsal == false
-    runs-on: ubuntu-latest
     timeout-minutes: 10
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
@@ -228,7 +231,7 @@ jobs:
 
           Two archives, each with both programs:
           - $linux: Linux on x86-64 (a recent glibc).
-          - $mac: macOS on Apple silicon. Not signed with an Apple Developer ID and not notarized in this version: install it from Terminal with curl (docs/releasing.md, Installing on a Mac).
+          - $mac: macOS 11 or later, on Apple silicon. Not signed with an Apple Developer ID and not notarized in this version: install it from Terminal with curl (docs/releasing.md, Installing on a Mac).
 
           Check a download, in the folder that holds it and SHA256SUMS:
               sha256sum -c --ignore-missing SHA256SUMS          (Linux)

@@ -460,11 +460,11 @@ fn try_runs_an_archive_of_the_real_programs_as_a_person_would() {
     }
     if target == MAC {
         assert!(
-            said.contains("agent-tale: codesign -v passes; lipo -archs says arm64"),
+            said.contains("agent-tale: codesign -v passes; lipo -archs says arm64; it needs macOS 11.0 or later"),
             "{said}"
         );
         assert!(
-            said.contains("agent-tale-mcp: codesign -v passes; lipo -archs says arm64"),
+            said.contains("agent-tale-mcp: codesign -v passes; lipo -archs says arm64; it needs macOS 11.0 or later"),
             "{said}"
         );
     }
