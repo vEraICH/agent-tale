@@ -22,6 +22,9 @@
 # archives and that file as the artifact `release`. `publish` downloads `release`, checks it,
 # attests and attaches it.
 #
+# The last job, `summary` (rust-08e), holds no permission at all: it writes what happened and the
+# one next step on the run's summary page, from the other jobs' results, also when one failed.
+#
 # Why a rehearsal cannot write: only `publish` is given a permission that writes (contents,
 # id-token, attestations), and its `if` skips it in a rehearsal and on any ref but main. GitHub
 # decides that `if` before the job starts, from the ref and the rehearsal checkbox only, so in a
@@ -210,6 +213,8 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+    outputs:
+      draft: ${{ steps.draft.outputs.url }}
     env:
       VERSION: ${{ inputs.version }}
       REHEARSAL: ${{ inputs.rehearsal }}
@@ -261,6 +266,7 @@ jobs:
           subject-path: dist/*.tar.gz
 
       - name: Create the release, as a draft, its tag on the commit that was built
+        id: draft
         run: |
           set -euo pipefail
           linux="agent-tale-$VERSION-x86_64-unknown-linux-musl.tar.gz"
@@ -277,8 +283,67 @@ jobs:
               sha256sum -c --ignore-missing SHA256SUMS          (Linux)
               shasum -a 256 -c --ignore-missing SHA256SUMS      (macOS)
               gh attestation verify <archive> --repo $GH_REPO"
-          gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS \
+          url=$(gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS \
             --draft \
             --target "$GITHUB_SHA" \
             --title "Agent-Tale $VERSION" \
-            --notes "$notes"
+            --notes "$notes")
+          echo "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  # What happened, and the one next step, on the run's summary page. No permission at all.
+  summary:
+    needs: [build, gather, publish]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      VERSION: ${{ inputs.version }}
+      REHEARSAL: ${{ inputs.rehearsal }}
+      BUILD: ${{ needs.build.result }}
+      GATHER: ${{ needs.gather.result }}
+      PUBLISH: ${{ needs.publish.result }}
+      DRAFT: ${{ needs.publish.outputs.draft }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Say what happened, and what comes next
+        run: |
+          {
+            failed=""
+            for job in build:$BUILD gather:$GATHER publish:$PUBLISH; do
+              case "${job#*:}" in failure | cancelled) failed="$failed ${job%%:*} (${job#*:})" ;; esac
+            done
+            if [ -n "$failed" ]; then
+              echo "## Release $VERSION: stopped"
+              echo
+              echo "The run stopped in:$failed. Why is in this run's annotations, the lines titled *Release refused*."
+              echo
+              if [ "$PUBLISH" = failure ]; then
+                echo "**Next:** look at Releases for a draft named \"Agent-Tale $VERSION\" before running again: if one is there, delete it first. Nothing was published."
+              else
+                echo "**Next:** fix what it names and run it again. Nothing was released."
+              fi
+            elif [ "$REHEARSAL" = true ]; then
+              echo "## Release $VERSION: rehearsal passed"
+              echo
+              echo "Built, tested and tried on three machines, as a person would, with the static and empty-root checks on Linux:"
+              echo
+              for t in $TARGETS; do echo "- \`agent-tale-$VERSION-$t.tar.gz\`"; done
+              echo
+              echo "They and one \`SHA256SUMS\` are this run's artifact \`release\`, for one day. **Nothing was released:** no tag, no draft, no attestation."
+              echo
+              echo "This run's id: **$RUN_ID**. **Next:** an Image rehearsal takes it, within a day: Actions → Image → Run workflow, from \`develop\`, version $VERSION, tick *Rehearsal*, run $RUN_ID."
+            else
+              echo "## Release $VERSION: a draft was made"
+              echo
+              echo "Draft: $DRAFT"
+              echo
+              echo "**Next:** read the draft: three archives, a \`SHA256SUMS\` of three lines, and in its notes the commit on \`main\` you meant. Then publish it: Edit → Publish release. **Once people download it, it cannot be taken back.**"
+              echo
+              echo "**Then:** run Image from \`main\`, rehearsal off, version $VERSION (docs/release-checklist.md)."
+            fi
+            echo
+            echo "This run: $RUN_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

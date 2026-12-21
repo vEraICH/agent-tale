@@ -4,6 +4,8 @@ A release holds the two programs, `agent-tale` and `agent-tale-mcp`, built by Gi
 
 Releases are made by hand only, by `.github/workflows/release.yml`, from `main`. That workflow runs on nothing else: it is the one exception to "pull requests only". It can also run a **rehearsal**, which builds and tries everything and releases nothing.
 
+**On release day, follow [release-checklist.md](release-checklist.md):** every step in order, with what "good" looks like, and the three that cannot be taken back.
+
 ## Make one
 
 1. **Merge `develop` into `main`**, with a pull request, as usual. The release is built from `main` as it is when you start it.
@@ -108,18 +110,31 @@ Do the same once more for `agent-tale-mcp`. Or remove the quarantine yourself, f
 
 ## The image
 
-A container image of the two programs, `ghcr.io/veraich/agent-tale`, for x86-64 and for 64-bit ARM. It holds the release's two static Linux programs and `LICENSE`, and nothing else: no shell, no C library. It runs as user 65532, not root. With no command it prints `agent-tale`'s help and stops; it opens no port. A journal is mounted at `/journal`. It is made by `.github/workflows/image.yml`, by hand, **after** the release is published, from that release's own files. That one file is on `main` ahead of 0.2.0, alone, by Vashira's decision of 21 Dec 2026, so that it can be rehearsed: GitHub offers Run workflow only for a workflow that is on the default branch.
+A container image of the two programs, `ghcr.io/veraich/agent-tale`, for x86-64 and for 64-bit ARM. It holds the release's two static Linux programs and `LICENSE`, and nothing else: no shell, no C library. It runs as user 65532, not root. With no command it prints `agent-tale`'s help and stops; it opens no port. A journal is mounted at `/journal`. It is made by `.github/workflows/image.yml`, by hand, **after** the release is published, from that release's own files. That one file is on `main` ahead of 0.2.0, alone, by Vashira's decision of 21 Dec 2026, so that it can be rehearsed: GitHub offers Run workflow only for a workflow that is on the default branch. Since then `main`'s copy may differ from `develop`'s until 0.2.0 brings them together: the button comes from `main`, and the workflow that runs is the one on the branch you choose.
 
 **Make it.**
 1. Publish the release first (above). The image workflow refuses a release that is still a draft.
 2. On GitHub: Actions → Image → Run workflow. Leave the branch on `main`, type the version (such as `0.2.0`), leave "Rehearsal" unticked and "run" empty, and press Run workflow.
 3. It refuses a version the registry has already. It takes the two Linux archives and `SHA256SUMS` from the release, and checks them against `SHA256SUMS` and against GitHub's attestation before anything is unpacked. Then it builds one image per chip, each on its own chip's runner, `FROM scratch`, pulling nothing. It tries each one: help, `--version`, `new` and `build` in a mounted folder, and the door answering `initialize`, all with no network and a read-only root. Then it pushes them, joins them, and attests the joined image.
-4. **The registry then holds four tags:** `0.2.0` and `latest`, which name the joined image, a person pulls either and gets their own chip's; and `0.2.0-amd64` and `0.2.0-arm64`, one per chip. Docker's command line can only join images that are in the registry under a tag of their own, so the two per-chip tags stay. If a run fails after pushing those, run it again: only `0.2.0` counts as pushed.
-5. **The first push makes a private package. Vashira makes it public once, by hand**, in the package's settings on GitHub. Later pushes keep it public.
+4. **The registry then holds four tags:** `0.2.0` and `latest`, which name the joined image, a person pulls either and gets their own chip's; and `0.2.0-amd64` and `0.2.0-arm64`, one per chip. `latest` moves only when this version is the highest published release, by its three numbers: pushing 0.2.1 after 0.3.0 leaves `latest` on 0.3.0, and the run's summary says so. Docker's command line can only join images that are in the registry under a tag of their own, so the two per-chip tags stay. If a run fails after pushing those, run it again: only `0.2.0` counts as pushed.
+5. **The first push makes a private package. Vashira makes it public once, by hand**, in the package's settings on GitHub. Later pushes keep it public. The run's summary page says whether the package is public, asked as a stranger.
 
-**`latest` moves at every push.** A journal that must not change when a new version comes names the version (`:0.2.0`), never `latest`.
+**`latest` moves whenever a higher version is pushed.** A journal that must not change when a new version comes names the version (`:0.2.0`), never `latest`.
 
 **Rehearse it.** First rehearse the release (above) and note that run's id (the number in its address). Then Actions → Image → Run workflow, from `develop` (or `main`). Type the same version, tick "Rehearsal", and give the run's id in "run". It builds and tries both images from that rehearsal's `release` artifact, which lives one day. It checks only their checksums, as a rehearsal's files have no attestation, and pushes nothing: the `push` job is skipped. Each image is kept as an artifact for one day, `image-amd64` and `image-arm64`. To try one, unzip it and run `docker load --input image-arm64.tar`, then `docker run --rm agent-tale:0.2.0-arm64`.
+
+**Every run ends by saying what comes next**, on its summary page: what was built, tried or pushed, and the one next step; if it stopped, in which job, with the reason in the run's annotations.
+
+**Check the whole release, as a stranger.** `tools/release/verify-published.sh 0.2.0` asks GitHub and the registry without signing in, as anyone would. It checks:
+- the release is published, and its tag is on `main`;
+- the three archives and `SHA256SUMS` download and match;
+- this machine's archive unpacks and says its version;
+- the image answers at `0.2.0`, for both chips, and `latest` is the same image when it should be (and runs it, where Docker is);
+- GitHub's attestations, when `gh` is signed in.
+
+Each line says `ok`, `MISSING` (and what), or `not checked` (and why), and it exits 1 if anything is missing. If the image line says *denied*, the package is most likely still private, or the image was never pushed: without sign-in GHCR says the same for both.
+
+**Not the same image id twice on GitHub, though the same files.** Two rehearsals of the same archive gave two amd64 image ids on GitHub's runner (`f3c8c51b…` in run 50802409014, `92f0f370…` in run 50804060225), while two builds on a Mac gave one. The second image (the first left no artifact: its job stopped before the upload) shows why. Its time, its history and its whole `COPY rootfs/ /` layer (the programs, `LICENSE`, `/usr`, `/usr/local`, `/usr/local/bin`) all carry the commit's time. One entry does not: the `/journal` folder that `WORKDIR` makes, in a layer of its own, carries the build's. The runner's Docker (28.0.4, its classic image store) does not set that folder to `SOURCE_DATE_EPOCH`; the newer BuildKit on the Mac (colima, v0.30, the containerd image store) does. So each build on GitHub gives that small layer, and the image's id, a new time. The programs in the image are the same bytes either way. A likely fix, not made: put `/journal` in the copied tree, already owned by 65532, so that `WORKDIR` has nothing to make.
 
 **Check it.** `gh attestation verify oci://ghcr.io/veraich/agent-tale:0.2.0 --repo vEraICH/agent-tale --signer-workflow vEraICH/agent-tale/.github/workflows/image.yml --source-ref refs/heads/main --deny-self-hosted-runners` says GitHub built and pushed it, from this repo, with the image workflow.
 
