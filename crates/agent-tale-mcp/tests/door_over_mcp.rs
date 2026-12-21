@@ -1374,3 +1374,51 @@ fn the_writing_prompts_say_a_cover_must_already_be_in_the_journal() {
     }
     assert_eq!(d.finish().0, 0);
 }
+
+// ─── After `agent-tale new` (rust-09e) ───
+
+#[test]
+fn a_journal_made_by_new_takes_a_tale_through_the_door_as_the_assistant() {
+    // The `agent-tale` program, built beside this one by `cargo test --workspace`.
+    let program = Path::new(env!("CARGO_BIN_EXE_agent-tale-mcp"))
+        .with_file_name(format!("agent-tale{}", std::env::consts::EXE_SUFFIX));
+    assert!(
+        program.is_file(),
+        "{} is not built: run the tests with --workspace",
+        program.display()
+    );
+    let j = Temp::new("after-new");
+    let journal = j.0.join("fresh");
+    let made = Command::new(&program)
+        .arg("new")
+        .arg(&journal)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let mut d = start(&journal, &["--as", "assistant"]);
+    d.initialize();
+    let w = d.call(
+        "write_tale",
+        json!({ "title": "Through the door", "body": "Written by the assistant, linking [[welcome]].\n" }),
+    );
+    assert_eq!(w["isError"], false, "{w}");
+    assert_eq!(d.finish().0, 0);
+    let tale = fs::read_to_string(journal.join("tales/through-the-door.md")).unwrap_or_default();
+    assert!(tale.contains("author: \"assistant\""), "{tale}");
+    let built = agent_tale_render::journal::build(
+        &journal,
+        &agent_tale_render::journal::Options::default(),
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(built.tales, 2);
+    assert_eq!(
+        built.warnings.len(),
+        1,
+        "the address, only: {:?}",
+        built.warnings
+    );
+}

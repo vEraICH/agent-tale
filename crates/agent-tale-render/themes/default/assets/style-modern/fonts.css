@@ -1,4 +1,12 @@
-/* modern's fonts (D44: a site holds only its own style's files). Instrument Sans, one variable
+/* All of modern's own stylesheet, not only its fonts.
+
+   modern's own stylesheet (D44: a site holds only its own style's files): its fonts, its values,
+   and the rules that are its own, which news and diary set their own way. Its name stays
+   fonts.css, the file a modern page has always linked, so no page changes for the move (rust-09e).
+   It loads before default.css: each rule here is scoped with :where(:root[data-style="modern"]),
+   which adds no weight, so a rule keeps the specificity it had in default.css.
+
+   modern's fonts. Instrument Sans, one variable
    file for every weight, and its italic, which a browser fetches only for a page with italic
    text. Bundled, never loaded from another site (safety rule 4). OFL.txt beside them. */
 @font-face {
@@ -25,4 +33,177 @@
   font-style: normal;
   font-display: swap;
   unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+/* modern's values: its colours and its font. */
+:root[data-style="modern"] {
+  --ground: #ffffff;
+  --text: #111418;
+  --quiet: #59616b;
+  --line: #e3e6ea;
+  --accent: #1f4fd8;
+  --soft: #f3f5f8;
+  --on-accent: #ffffff;
+  --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* modern in dark (D39, docs/design/default-theme/tokens.md). It follows the reader's device with
+   no script at all; the control in the footer (assets/mode.js) sets data-mode on <html> when a
+   reader chooses Light or Dark. */
+:root[data-style="modern"][data-mode="dark"] {
+  --ground: #0f1114;
+  --text: #f2f4f7;
+  --quiet: #a3abb5;
+  --line: #2a2f36;
+  --accent: #8fb0ff;
+  --soft: #1a1d22;
+  --on-accent: #0f1114;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style="modern"]:not([data-mode="light"]) {
+    --ground: #0f1114;
+    --text: #f2f4f7;
+    --quiet: #a3abb5;
+    --line: #2a2f36;
+    --accent: #8fb0ff;
+    --soft: #1a1d22;
+    --on-accent: #0f1114;
+    color-scheme: dark;
+  }
+}
+
+/* modern's own rules. */
+:where(:root[data-style="modern"]) .label {
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+:where(:root[data-style="modern"]) .page-title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+:where(:root[data-style="modern"]) .counts {
+  font-size: 0.8125rem;
+}
+:where(:root[data-style="modern"]) .meta {
+  font-size: 0.8125rem;
+}
+:where(:root[data-style="modern"]) .who {
+  font-weight: 600;
+}
+:where(:root[data-style="modern"]) .kind {
+  border-radius: 3px;
+}
+:where(:root[data-style="modern"]) .button {
+  border-radius: 999px;
+}
+:where(:root[data-style="modern"]) .pill {
+  border-radius: 999px;
+}
+:where(:root[data-style="modern"]) .row-title {
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+:where(:root[data-style="modern"]) .latest {
+  padding: 1.25rem;
+  border-radius: var(--panel-radius);
+  background: var(--soft);
+}
+:where(:root[data-style="modern"]) .latest .min,
+:where(:root[data-style="modern"]) .latest-foot .more {
+  display: none;
+}
+:where(:root[data-style="modern"]) .latest-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+:where(:root[data-style="modern"]) .latest-title a {
+  text-decoration: none;
+}
+:where(:root[data-style="modern"]) .latest-desc {
+  margin: 0.625rem 0 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+:where(:root[data-style="modern"]) .home-rows .row:nth-child(n + 4) {
+  display: none;
+}
+:where(:root[data-style="modern"]) .spot-pic img {
+  border-radius: 0.75rem;
+}
+:where(:root[data-style="modern"]) .tale-title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+:where(:root[data-style="modern"]) .edit {
+  border-radius: 0.75rem;
+}
+:where(:root[data-style="modern"]) .link-meta {
+  font-size: 0.8125rem;
+}
+:where(:root[data-style="modern"]) .topic-name {
+  letter-spacing: -0.015em;
+}
+:where(:root[data-style="modern"]) .monogram {
+  border-radius: 0.625rem;
+}
+:where(:root[data-style="modern"]) .author-name {
+  letter-spacing: -0.015em;
+}
+:where(:root[data-style="modern"]) .part-n {
+  font-weight: 500;
+}
+@media (min-width: 48rem) {
+  :where(:root[data-style="modern"]) .latest {
+    padding: 2.25rem 2.75rem;
+  }
+  :where(:root[data-style="modern"]) .latest .min {
+    display: inline;
+  }
+  :where(:root[data-style="modern"]) .latest-title {
+    margin-top: 0.75rem;
+    font-size: 2.5rem;
+    letter-spacing: -0.03em;
+  }
+  :where(:root[data-style="modern"]) .latest-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+  :where(:root[data-style="modern"]) .latest-desc {
+    max-width: 38rem;
+    font-size: 1.25rem;
+  }
+  :where(:root[data-style="modern"]) .latest-foot .more {
+    display: inline-flex;
+    flex: none;
+  }
+  :where(:root[data-style="modern"]) .home-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3.5rem;
+    margin-top: 2.5rem;
+  }
+  :where(:root[data-style="modern"]) .home-rows .row:nth-child(n + 4) {
+    display: block;
+  }
+  :where(:root[data-style="modern"]) .home-rows .row {
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    padding-block: 1.25rem 1.5rem;
+  }
+  :where(:root[data-style="modern"]) .row-title {
+    font-size: 1.375rem;
+  }
+}
+:where(:root[data-style="modern"]) .mode:not([hidden]) {
+  border-radius: 999px;
+}
+:where(:root[data-style="modern"]) .mode button {
+  border-radius: 999px;
 }

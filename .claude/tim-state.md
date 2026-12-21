@@ -5,24 +5,18 @@
 
 ## Current focus
 
-**rust-09d: the live map, and Thai.** In review: branch `feat/rust-09d-map-thai`, pull request into `develop`.
-rust-09c (#80) is merged.
+**rust-09e: `agent-tale new`, and `modern`'s own stylesheet.** In review: branch `feat/rust-09e-new`, pull request
+into `develop`. rust-09d (#81) is merged.
 
 ## This session (2026-12-21)
 
-- Engine: `lang` on a tale (`eb40450`); D44 lists and shared folders (`48840a2`).
-- Map: `templates/graph.html`, `assets/map.js`, `assets/map.css` (map page only).
-- Thai: `assets/thai-anuphan/`, `assets/thai-plex/`; the `:lang(th)` block in `default.css`; faces in each
-  style's stylesheet.
-- The Working Draft: eight tales, one in Thai (`write-it-down-before-you-forget.md`).
-
-## Open
-
-- Asked in the pull request: see its section 8.
+- `crates/agent-tale/src/new.rs`: `new`, parsed by hand; files composed, checked by the core, then written with
+  `create_new`. Tests: `crates/agent-tale/tests/new.rs`; the door after `new` in `door_over_mcp.rs`.
+- `modern`'s values and own rules moved to `assets/style-modern/fonts.css`, scoped `:where(...)`.
 
 ## Next
 
-09e: `agent-tale new`, the documents, moving `modern` out of `default.css`.
+After 09e: the tests move off Front desk (its own task, after rust-16b).
 
 ## Good to know
 
@@ -33,3 +27,5 @@ rust-09c (#80) is merged.
 - To measure what a phone downloads, use a popup opened by a real click (`window.open` with a 390 width) on a fresh
   port. An iframe fetches lazy images that aren't displayed, and the tab's window won't go below 1280 here.
 - minijinja is built without `adjacent_loop_items`: no `loop.previtem`; use `namespace()`.
+- To prove a stylesheet move changes nothing: headless screenshots of every page before and after; identical PNG
+  bytes. One shot can differ by timing: retake it before believing it.

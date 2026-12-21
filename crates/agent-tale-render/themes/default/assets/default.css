@@ -1,9 +1,9 @@
 /* Agent-Tale's own theme (rust-09; docs/design/default-theme/).
 
-   One stylesheet for every style. A style is a word on <html> (data-style) and sets the values
-   below: colours, fonts, measures. modern's values are here; news and diary each have their own
-   stylesheet beside their fonts (assets/style-news/news.css, assets/style-diary/diary.css),
-   loaded after this one, with their values and the rules where their layout differs (D44).
+   What every style shares. A style is a word on <html> (data-style). Each has its own stylesheet
+   beside its fonts, with its colours, its fonts and the rules that are its own (D44):
+   assets/style-modern/fonts.css, assets/style-news/news.css and assets/style-diary/diary.css. No
+   style undoes another's rules; news and diary change the shared ones where they differ.
 
    Sizes are in rem, so a reader's own setting scales them: 1rem is 16 pixels as drawn. */
 
@@ -12,44 +12,11 @@
    (assets/style-<name>/fonts.css): a site holds only its own style's fonts (D44). This sheet
    names no font file. Code uses the reader's own fixed-width font. */
 
-/* ─── The style's values ─── */
-:root,
-:root[data-style="modern"] {
-  --ground: #ffffff;
-  --text: #111418;
-  --quiet: #59616b;
-  --line: #e3e6ea;
-  --accent: #1f4fd8;
-  --soft: #f3f5f8;
-  --on-accent: #ffffff;
-  --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+/* ─── The values every style starts from ───
+   Each style's colours and fonts are in its own folder: modern's in assets/style-modern/fonts.css,
+   news's and diary's in their own stylesheets. Only the code font is shared. */
+:root {
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-}
-
-/* modern in dark (D39, docs/design/default-theme/tokens.md). It follows the reader's device with
-   no script at all; the control in the footer (assets/mode.js) sets data-mode on <html> when a
-   reader chooses Light or Dark. */
-:root[data-style="modern"][data-mode="dark"] {
-  --ground: #0f1114;
-  --text: #f2f4f7;
-  --quiet: #a3abb5;
-  --line: #2a2f36;
-  --accent: #8fb0ff;
-  --soft: #1a1d22;
-  --on-accent: #0f1114;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-style="modern"]:not([data-mode="light"]) {
-    --ground: #0f1114;
-    --text: #f2f4f7;
-    --quiet: #a3abb5;
-    --line: #2a2f36;
-    --accent: #8fb0ff;
-    --soft: #1a1d22;
-    --on-accent: #0f1114;
-    color-scheme: dark;
-  }
 }
 
 /* The measures, the same in every style for now. */
@@ -190,8 +157,6 @@ a {
   margin: 0 0 0.5rem;
   color: var(--quiet);
   font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .label .icon {
@@ -203,9 +168,7 @@ a {
 .page-title {
   margin: 0;
   font-size: 1.9375rem;
-  font-weight: 700;
   line-height: 1.08;
-  letter-spacing: -0.03em;
 }
 .lede {
   margin: 0.625rem 0 0;
@@ -216,7 +179,6 @@ a {
 .counts {
   margin: 0.75rem 0 0;
   color: var(--quiet);
-  font-size: 0.8125rem;
 }
 .meta {
   display: flex;
@@ -225,11 +187,9 @@ a {
   gap: 0.25rem 0.5rem;
   margin: 0;
   color: var(--quiet);
-  font-size: 0.8125rem;
 }
 .who {
   color: var(--text);
-  font-weight: 600;
 }
 .who a {
   text-decoration: none;
@@ -241,7 +201,6 @@ a {
   display: inline-block;
   padding: 0 0.3125rem;
   border: 1px solid var(--line);
-  border-radius: 3px;
   color: var(--quiet);
   font-size: 0.6875rem;
   font-weight: 500;
@@ -276,7 +235,6 @@ a {
   align-items: center;
   min-height: 2.75rem;
   padding: 0 1.25rem;
-  border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
@@ -303,7 +261,6 @@ a {
   min-height: 2.75rem;
   padding: 0 0.875rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
   font-size: 0.875rem;
   text-decoration: none;
 }
@@ -318,10 +275,8 @@ a {
 }
 .row-title {
   margin: 0.375rem 0 0;
-  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.025em;
 }
 .row-title a {
   text-decoration: none;
@@ -339,34 +294,6 @@ a {
 /* ─── Home ─── */
 .intro {
   padding-block: 1.75rem 1.25rem;
-}
-.latest {
-  padding: 1.25rem;
-  border-radius: var(--panel-radius);
-  background: var(--soft);
-}
-.latest .min,
-.latest-foot .more {
-  display: none;
-}
-.latest-title {
-  margin: 0.5rem 0 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.latest-title a {
-  text-decoration: none;
-}
-.latest-desc {
-  margin: 0.625rem 0 0;
-  color: var(--quiet);
-  font-size: 0.9375rem;
-  line-height: 1.55;
-}
-.home-rows .row:nth-child(n + 4) {
-  display: none;
 }
 
 /* The spotlight (D43): a panel after the tales. */
@@ -420,7 +347,6 @@ a {
 .spot-pic img {
   display: none;
   width: 100%;
-  border-radius: 0.75rem;
 }
 .spot-pic .pic-wide {
   display: block;
@@ -438,9 +364,7 @@ a {
 .tale-title {
   margin: 0;
   font-size: 2rem;
-  font-weight: 700;
   line-height: 1.08;
-  letter-spacing: -0.03em;
 }
 .tale-sub {
   margin: 0.75rem 0 0;
@@ -454,7 +378,6 @@ a {
 .edit {
   margin-top: 1.5rem;
   padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
   background: var(--soft);
   font-size: 0.8125rem;
 }
@@ -598,7 +521,6 @@ a {
 .link-meta {
   margin-top: 0.25rem;
   color: var(--quiet);
-  font-size: 0.8125rem;
 }
 .series-nav {
   display: flex;
@@ -695,7 +617,6 @@ a {
 .topic-name {
   font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.015em;
   text-decoration: none;
 }
 .topic-name:hover {
@@ -722,7 +643,6 @@ a {
   justify-content: center;
   width: 3rem;
   height: 3rem;
-  border-radius: 0.625rem;
   background: var(--text);
   color: var(--ground);
   font-size: 1.375rem;
@@ -736,7 +656,6 @@ a {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.015em;
 }
 .author-name a {
   text-decoration: none;
@@ -833,7 +752,6 @@ section > .label {
 .part-n {
   color: var(--quiet);
   font-size: 1.625rem;
-  font-weight: 500;
   line-height: 1.1;
 }
 .part-main .row-title {
@@ -916,48 +834,6 @@ section > .label {
   }
   .lede {
     font-size: 1.25rem;
-  }
-  .latest {
-    padding: 2.25rem 2.75rem;
-  }
-  .latest .min {
-    display: inline;
-  }
-  .latest-title {
-    margin-top: 0.75rem;
-    font-size: 2.5rem;
-    letter-spacing: -0.03em;
-  }
-  .latest-foot {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 2rem;
-  }
-  .latest-desc {
-    max-width: 38rem;
-    font-size: 1.25rem;
-  }
-  .latest-foot .more {
-    display: inline-flex;
-    flex: none;
-  }
-  .home-rows {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 3.5rem;
-    margin-top: 2.5rem;
-  }
-  .home-rows .row:nth-child(n + 4) {
-    display: block;
-  }
-  .home-rows .row {
-    border-top: 1px solid var(--line);
-    border-bottom: 0;
-    padding-block: 1.25rem 1.5rem;
-  }
-  .row-title {
-    font-size: 1.375rem;
   }
   .spot {
     margin-top: 3.25rem;
@@ -1086,13 +962,11 @@ section > .label {
   display: inline-flex;
   padding: 0.25rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
 }
 .mode button {
   min-height: 2.75rem;
   padding: 0 0.875rem;
   border: 0;
-  border-radius: 999px;
   background: transparent;
   color: var(--quiet);
   font: inherit;

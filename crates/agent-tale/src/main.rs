@@ -1,9 +1,12 @@
-//! `agent-tale`: build a journal into a website, or check it. The program is thin: it reads its
+//! `agent-tale`: build a journal into a website, or check it, or make a new one. The program is
+//! thin: it reads its
 //! arguments, calls the library (`agent_tale_render::journal`), prints what happened to standard
 //! error and sets the exit code: 0 done, 1 the journal has problems, 2 the command was used
 //! wrongly. It holds no journal's words.
 
 #![forbid(unsafe_code)]
+
+mod new;
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -13,21 +16,29 @@ use std::time::Instant;
 use agent_tale_render::dev::{self, Dev, Event, StartError};
 use agent_tale_render::journal::{self, Failure, Options, Problem, Summary};
 
-const HELP: &str = "agent-tale: build a journal into a website, or check it.
+const HELP: &str = "agent-tale: build a journal into a website, or check it, or make a new one.
 
 Usage:
+  agent-tale new   <folder> [--title <text>] [--author <name>] [--style modern|news|diary]
+                   [--language en|th]
   agent-tale build [journal folder] [--theme <folder>] [--out <folder>] [--strict]
   agent-tale check [journal folder] [--theme <folder>] [--strict]
   agent-tale dev   [journal folder] [--theme <folder>] [--port <number>]
   agent-tale --help | --version
 
 Commands:
+  new      Make a journal in a folder that is missing or empty: its settings, you and an
+           assistant as authors, and a welcome tale. It never writes over anything.
   build    Check the journal, then write its site (into _site/, unless --out says where).
   check    Check the journal and report its problems. Writes nothing.
   dev      Show the journal on this machine, drafts included, at http://127.0.0.1:4321/,
            and refresh it when a file changes. Writes nothing. Ctrl-C stops it.
 
 Options:
+  --title <text>     The new journal's title (new only; the folder's name, made readable, unless given).
+  --author <name>    Your name, as the new journal's first author (new only; \"Your Name\" unless given).
+  --style <word>     The built-in theme's style: modern (the default), news or diary (new only).
+  --language <word>  The journal's language: en (the default) or th (new only).
   --theme <folder>   Use this theme instead of the journal's own (theme/).
   --out <folder>     Write the site into this folder instead of _site/ (build only).
   --strict           Treat every warning as an error, for CI (build and check).
@@ -52,6 +63,7 @@ enum Parsed {
     Version,
     Run(Command, PathBuf, Options),
     Dev(PathBuf, Options, u16),
+    New(new::Request),
 }
 
 /// Read the arguments, by hand. `Err` is what was used wrongly, in one line.
@@ -63,6 +75,12 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
         "build" => Command::Build,
         "check" => Command::Check,
         "dev" => Command::Dev,
+        "new" => {
+            if args[1..].iter().any(|a| a == "--help" || a == "-h") {
+                return Ok(Parsed::Help);
+            }
+            return new::parse(&args[1..]).map(Parsed::New);
+        }
         "--help" | "-h" | "help" => return Ok(Parsed::Help),
         "--version" | "-V" => return Ok(Parsed::Version),
         other if other.starts_with('-') => return Err(format!("unknown option {other}")),
@@ -165,6 +183,7 @@ fn main() -> ExitCode {
         }
         Ok(Parsed::Run(command, folder, options)) => (command, folder, options),
         Ok(Parsed::Dev(folder, options, port)) => return run_dev(&folder, options, port),
+        Ok(Parsed::New(request)) => return run_new(&request),
         Err(wrong) => {
             eprintln!("agent-tale: {wrong} (see agent-tale --help)");
             return ExitCode::from(2);
@@ -263,6 +282,56 @@ fn pages_and_redirects(s: &Summary) -> String {
     match s.redirects {
         0 => pages,
         n => format!("{pages} and {}", plural(n, "redirect", "redirects")),
+    }
+}
+
+/// `agent-tale new`: make the journal, then say what was made and what to do next.
+fn run_new(request: &new::Request) -> ExitCode {
+    match new::make(request) {
+        Ok(made) => {
+            let folder = made.folder.display().to_string();
+            let shown = if folder.contains([' ', '\'', '"']) {
+                format!("\"{folder}\"")
+            } else {
+                folder.clone()
+            };
+            eprintln!("Made a journal in {folder}:");
+            for file in &made.files {
+                eprintln!("  {file}");
+            }
+            eprintln!();
+            eprintln!("Next:");
+            eprintln!("  cd {shown}");
+            eprintln!("  agent-tale dev");
+            eprintln!();
+            eprintln!(
+                "It has no address yet, so the build will say so. When you publish it, put its address in the address line of agent-tale.yaml."
+            );
+            eprintln!(
+                "To let an assistant write through the door: agent-tale-mcp {shown} --as assistant (see docs/door.md)."
+            );
+            if !made.author_given {
+                eprintln!("Put your own name in {}.", made.author_file);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(new::Refused::Usage(why)) => {
+            eprintln!("agent-tale: {why} (see agent-tale --help)");
+            ExitCode::from(2)
+        }
+        Err(new::Refused::Failed { written, why }) => {
+            eprintln!("agent-tale: {why}");
+            if written.is_empty() {
+                eprintln!("No file was written.");
+            } else {
+                eprintln!(
+                    "Written before it stopped, in {}: {}. Nothing was deleted.",
+                    request.folder.display(),
+                    written.join(", ")
+                );
+            }
+            ExitCode::from(1)
+        }
     }
 }
 
