@@ -91,7 +91,7 @@ impl Server {
             (Some(a), false) => text.push_str(&format!(
                 " This door writes only as the author {name}: every tale and revision is by \
                  {name}.",
-                name = a.name
+                name = prompts::quoted(&a.name)
             )),
             (None, false) => {}
         }

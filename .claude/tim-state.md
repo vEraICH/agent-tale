@@ -14,7 +14,7 @@
   points to it.
 - `Mode.as_author` is a `Pinned { slug, name }`; prompts and instructions say the name; `show.rs` names revisers by
   name (`Names`).
-- Tests in `door_over_mcp.rs`; 618 in all.
+- Tests in `door_over_mcp.rs`; 621 in all. After the review: `quoted` for a name in the door's own sentences; `model` left out in `assist-tale` and `tell-a-tale`.
 
 ## Next
 

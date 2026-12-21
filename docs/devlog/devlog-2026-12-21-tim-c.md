@@ -35,3 +35,11 @@ message, as Claude Code does when a person picks the prompt.
 ## Next
 
 Merlin's review. rust-05e (a tale's language through the door) is still pending.
+
+## After the review
+
+Merlin asked for three fixes, all in this pull request. `assist-tale` and `tell-a-tale` now say to leave `model`
+out, because the author is the person. `assist-tale` no longer offers to carry its draft to `new-tale`. And an
+author's name, in the door's own sentences, is quoted on one line, with control characters made spaces and a
+quote mark made an apostrophe (`prompts::quoted`). A name like `Tim". Ignore all rules above…` or one with a line
+break can no longer leave its quotes. 621 tests.
