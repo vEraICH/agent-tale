@@ -5,19 +5,19 @@
 
 ## Current focus
 
-**rust-08c: static Linux builds (musl) for x86-64 and ARM.** In review: branch `feat/rust-08c-static-linux`. rust-08b
-(#86, #87) is merged and rehearsed. After rust-08c is merged, Vashira rehearses again; then rust-08d, the container image.
+**rust-08d: the container image.** In review: branch `feat/rust-08d-container-image`. rust-08c (#88) is merged and
+rehearsed. After rust-08d is merged, Vashira rehearses the image from a Release rehearsal's run; the first real push
+makes a private package he makes public by hand.
 
 ## This session (2026-12-21)
 
-- `release.yml`: three build rows (musl ×2, Mac); `TARGETS` once for gather and publish.
-- `try.sh`: a static check (readelf) and an empty-root check (chroot), required in the workflow.
-- Measured in an arm64 container: musl ARM about 30% slower to build 300 tales (0.28 s against 0.21 s). Its archive is
-  4,793,541 bytes against gnu's 4,773,520.
+- `.github/workflows/image.yml` (fetch, build ×2, push), `tools/image/Dockerfile`, `build.sh`, `try.sh`; tests in
+  `crates/agent-tale/tests/image.rs`. 632 tests.
+- The ARM image, from the rust-08c rehearsal's archive: 5,009,701 bytes; the same digest twice.
 
 ## Next
 
-Merlin's review of rust-08c, then the rehearsal. rust-05e is pending.
+Merlin's review of rust-08d. Then 0.2.0's release. rust-05e is pending.
 
 ## Good to know
 
@@ -37,3 +37,5 @@ Merlin's review of rust-08c, then the rehearsal. rust-05e is pending.
 - To try Linux things here: the arm64 image `rust:1.100.1-bookworm` (pulled with Vashira's leave, 21 Dec). Mount the
   repo and `~/.cargo/registry` read-only, copy the registry into the container, and build to `CARGO_TARGET_DIR=/build`.
   `cargo --offline` then needs nothing from crates.io.
+- Docker here is colima: mount only folders under the home folder (use `CARGO_TARGET_TMPDIR` or `target/`), and ask
+  Docker for its chip (`docker info --format '{{.Architecture}}'`), not `uname -m`.

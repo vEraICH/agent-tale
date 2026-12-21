@@ -106,6 +106,36 @@ It ends by printing `agent-tale 0.2.0`. If any step fails, the steps after it do
 
 Do the same once more for `agent-tale-mcp`. Or remove the quarantine yourself, for files you have checked: `xattr -d com.apple.quarantine ~/.local/bin/agent-tale ~/.local/bin/agent-tale-mcp`. The `curl` way avoids all of this.
 
+## The image
+
+A container image of the two programs, `ghcr.io/veraich/agent-tale`, for x86-64 and for 64-bit ARM. It holds the release's two static Linux programs and `LICENSE`, and nothing else: no shell, no C library. It runs as user 65532, not root. With no command it prints `agent-tale`'s help and stops; it opens no port. A journal is mounted at `/journal`. It is made by `.github/workflows/image.yml`, by hand, **after** the release is published, from that release's own files.
+
+**Make it.**
+1. Publish the release first (above). The image workflow refuses a release that is still a draft.
+2. On GitHub: Actions → Image → Run workflow. Leave the branch on `main`, type the version (such as `0.2.0`), leave "Rehearsal" unticked and "run" empty, and press Run workflow.
+3. It refuses a version the registry has already. It takes the two Linux archives and `SHA256SUMS` from the release, and checks them against `SHA256SUMS` and against GitHub's attestation before anything is unpacked. Then it builds one image per chip, each on its own chip's runner, `FROM scratch`, pulling nothing. It tries each one: help, `--version`, `new` and `build` in a mounted folder, and the door answering `initialize`, all with no network and a read-only root. Then it pushes them, joins them, and attests the joined image.
+4. **The registry then holds four tags:** `0.2.0` and `latest`, which name the joined image, a person pulls either and gets their own chip's; and `0.2.0-amd64` and `0.2.0-arm64`, one per chip. Docker's command line can only join images that are in the registry under a tag of their own, so the two per-chip tags stay. If a run fails after pushing those, run it again: only `0.2.0` counts as pushed.
+5. **The first push makes a private package. Vashira makes it public once, by hand**, in the package's settings on GitHub. Later pushes keep it public.
+
+**`latest` moves at every push.** A journal that must not change when a new version comes names the version (`:0.2.0`), never `latest`.
+
+**Rehearse it.** First rehearse the release (above) and note that run's id (the number in its address). Then Actions → Image → Run workflow, from `develop` (or `main`). Type the same version, tick "Rehearsal", and give the run's id in "run". It builds and tries both images from that rehearsal's `release` artifact, which lives one day. It checks only their checksums, as a rehearsal's files have no attestation, and pushes nothing: the `push` job is skipped. Each image is kept as an artifact for one day, `image-amd64` and `image-arm64`. To try one, unzip it and run `docker load --input image-arm64.tar`, then `docker run --rm agent-tale:0.2.0-arm64`.
+
+**Check it.** `gh attestation verify oci://ghcr.io/veraich/agent-tale:0.2.0 --repo vEraICH/agent-tale --signer-workflow vEraICH/agent-tale/.github/workflows/image.yml --source-ref refs/heads/main --deny-self-hosted-runners` says GitHub built and pushed it, from this repo, with the image workflow.
+
+**Use it.** In a journal's folder:
+
+```sh
+# Its help.
+docker run --rm ghcr.io/veraich/agent-tale:0.2.0
+# Build the journal in this folder into _site/, as you, with no network.
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/journal" ghcr.io/veraich/agent-tale:0.2.0 agent-tale build /journal
+# The door to it, for an assistant, which speaks to it through the pipe (-i).
+docker run --rm -i --network none --user "$(id -u):$(id -g)" -v "$PWD:/journal" ghcr.io/veraich/agent-tale:0.2.0 agent-tale-mcp /journal --as assistant
+```
+
+`--user` makes the files the programs write yours. Without it, they are written as user 65532, and the folder must let that user write.
+
 ## Raise the version for the next one
 
 1. In each crate's `Cargo.toml` (`crates/*/Cargo.toml`), change `version = "0.1.0"` to the new version. Keep all five the same.
@@ -127,3 +157,5 @@ tools/release/try.sh dist/agent-tale-0.1.0-aarch64-apple-darwin.tar.gz 0.1.0 aar
 ```
 
 `pack.sh` names the archive for the machine it runs on unless you give the target (`aarch64-apple-darwin` on a Mac), and `try.sh` runs an archive only on the system it is for. To make a Linux release archive, build for musl: `rustup target add --toolchain 1.100.1 x86_64-unknown-linux-musl`, for the toolchain `rust-toolchain.toml` names (the target is never listed there, so that nobody else downloads it), then `cargo build --release --locked --target x86_64-unknown-linux-musl -p agent-tale -p agent-tale-mcp` and `tools/release/pack.sh 0.1.0 target/x86_64-unknown-linux-musl/release x86_64-unknown-linux-musl`. `try.sh` then also runs the empty-root check, which needs root for `chroot`; without root or `sudo`, it says it skipped it. On each system the archive is the same bytes for the same programs and commit: with GNU tar on Linux, and with macOS's own tar (bsdtar) on a Mac. `gather.sh` puts several systems' archives under one `SHA256SUMS`, as the workflow does; `crates/agent-tale/tests/release.rs` tests all four.
+
+The image's two scripts are in `tools/image/`. From a folder holding a Linux archive and `SHA256SUMS`, `tools/image/build.sh <folder> <version> <arm64|amd64> <tag> <out.tar>` builds the image, and `tools/image/try.sh <tag> <version> <arch>` tries it. The two must run on Docker's own chip. Docker on a Mac shares only some folders with its VM (colima: the home folder), so there set `IMAGE_TRY_TMP` to a folder under your home. `crates/agent-tale/tests/image.rs` tests both. A test that needs Docker says `SKIPPED` where there is none.
