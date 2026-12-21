@@ -1,7 +1,10 @@
-//! The release's two scripts (rust-08a, D31), run as `.github/workflows/release.yml` runs them,
-//! so they are tested without GitHub: `tools/release/check.sh`, which refuses a release that
-//! should not be made, against a repository made here; and `tools/release/pack.sh`, with two
-//! stand-in programs that only say their version.
+//! The release's scripts (rust-08a and rust-08b, D31), run as `.github/workflows/release.yml`
+//! runs them, so they are tested without GitHub, on the Mac and on Linux:
+//! - `tools/release/check.sh`, which refuses a release that should not be made, against a
+//!   repository made here, for a release and for a rehearsal;
+//! - `tools/release/pack.sh`, with two stand-in programs that only say their version;
+//! - `tools/release/gather.sh`, which puts the systems' archives together under one SHA256SUMS;
+//! - `tools/release/try.sh`, which tries an archive of the real programs as a person would.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -43,12 +46,16 @@ fn script() -> PathBuf {
 
 /// Run the script: its exit code and standard error.
 fn pack(t: &Temp, version: &str) -> (i32, String) {
+    pack_for(t, version, "x86_64-unknown-linux-gnu", "dist")
+}
+
+fn pack_for(t: &Temp, version: &str, target: &str, out: &str) -> (i32, String) {
     let out = Command::new("bash")
         .arg(script())
         .arg(version)
         .arg(t.0.join("programs"))
-        .arg("x86_64-unknown-linux-gnu")
-        .arg(t.0.join("dist"))
+        .arg(target)
+        .arg(t.0.join(out))
         .env("RELEASE_COMMIT", COMMIT)
         .env_remove("GITHUB_ACTIONS")
         .output()
@@ -122,6 +129,10 @@ fn it_packs_the_two_programs_the_licence_and_a_readme_with_their_checksum() {
     assert!(readme.contains(&format!(
         "gh attestation verify {name}.tar.gz --repo vEraICH/agent-tale"
     )));
+    assert!(
+        readme.contains("  sha256sum -c --ignore-missing SHA256SUMS\n"),
+        "{readme}"
+    );
     let program = dist.join(name).join("agent-tale");
     let mode = fs::metadata(&program)
         .map(|m| m.permissions().mode())
@@ -172,15 +183,17 @@ fn it_refuses_a_missing_program_a_bad_version_and_a_version_the_programs_do_not_
     assert!(!t.0.join("dist").exists(), "nothing written on a refusal");
 }
 
-/// With GNU tar (the release's runner), the same programs and commit make the same bytes. Other
-/// tars keep each file's time, so this is checked only where GNU tar is.
+/// With GNU tar (the Linux runner) and with bsdtar (macOS's, the Mac runner), the same programs
+/// and commit make the same bytes, though the files' own times differ. Another tar is not used
+/// by the release, so this is checked only where one of these two is.
 #[test]
-fn with_gnu_tar_the_archive_is_the_same_bytes_every_time() {
-    let gnu = Command::new("tar")
+fn with_gnu_tar_or_bsdtar_the_archive_is_the_same_bytes_every_time() {
+    let tar = Command::new("tar")
         .arg("--version")
         .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("GNU tar"));
-    if !gnu {
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    if !tar.contains("GNU tar") && !tar.contains("bsdtar") {
         return;
     }
     let t = Temp::new("same");
@@ -191,8 +204,290 @@ fn with_gnu_tar_the_archive_is_the_same_bytes_every_time() {
     assert_eq!(pack(&t, "0.1.0").0, 0);
     let first = fs::read(&archive).unwrap_or_else(|e| panic!("{e}"));
     std::thread::sleep(std::time::Duration::from_millis(1100));
+    // A program's own time changes: the archive does not.
+    t.program("agent-tale", "agent-tale 0.1.0");
     assert_eq!(pack(&t, "0.1.0").0, 0);
     assert_eq!(first, fs::read(&archive).unwrap_or_else(|e| panic!("{e}")));
+    // Every entry is owned by root, with the same time, in the same order.
+    let listed = run(
+        &t.0.join("dist"),
+        "tar",
+        &["-tvzf", "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz"],
+    );
+    let names: Vec<&str> = listed
+        .lines()
+        .filter_map(|l| l.split_whitespace().last())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/LICENSE",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/README",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/agent-tale",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu/agent-tale-mcp",
+        ],
+        "{listed}"
+    );
+    assert!(listed.lines().all(|l| l.contains("root")), "{listed}");
+}
+
+#[test]
+fn a_mac_archive_is_named_for_its_target_and_says_how_a_mac_checks_it() {
+    let t = Temp::new("mac");
+    t.program("agent-tale", "agent-tale 0.1.0");
+    t.program("agent-tale-mcp", "agent-tale-mcp 0.1.0");
+    let (code, err) = pack_for(&t, "0.1.0", "aarch64-apple-darwin", "dist");
+    assert_eq!(code, 0, "{err}");
+    let name = "agent-tale-0.1.0-aarch64-apple-darwin";
+    let sums = fs::read_to_string(t.0.join("dist/SHA256SUMS")).unwrap_or_else(|e| panic!("{e}"));
+    assert!(sums.ends_with(&format!("  {name}.tar.gz\n")), "{sums}");
+    run(
+        &t.0.join("dist"),
+        "tar",
+        &["-xzf", &format!("{name}.tar.gz")],
+    );
+    let readme = fs::read_to_string(t.0.join("dist").join(name).join("README"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(readme.starts_with("Agent-Tale 0.1.0, for aarch64-apple-darwin."));
+    assert!(
+        readme.contains("  shasum -a 256 -c --ignore-missing SHA256SUMS\n"),
+        "{readme}"
+    );
+}
+
+// ─── gather.sh ───
+
+const LINUX: &str = "x86_64-unknown-linux-gnu";
+const MAC: &str = "aarch64-apple-darwin";
+
+/// Both systems' builds, as the workflow hands them to `gather`: `builds/build-<target>/`.
+fn builds(t: &Temp) -> PathBuf {
+    t.program("agent-tale", "agent-tale 0.1.0");
+    t.program("agent-tale-mcp", "agent-tale-mcp 0.1.0");
+    for target in [LINUX, MAC] {
+        let (code, err) = pack_for(t, "0.1.0", target, &format!("builds/build-{target}"));
+        assert_eq!(code, 0, "{err}");
+    }
+    t.0.join("builds")
+}
+
+fn gather(t: &Temp, out: &str, targets: &[&str]) -> (i32, String) {
+    let out = Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/release/gather.sh"))
+        .arg("0.1.0")
+        .arg(t.0.join("builds"))
+        .arg(t.0.join(out))
+        .args(targets)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn gather_makes_one_sha256sums_for_both_systems_archives() {
+    let t = Temp::new("gather");
+    builds(&t);
+    let (code, err) = gather(&t, "release", &[LINUX, MAC]);
+    assert_eq!(code, 0, "{err}");
+    let release = t.0.join("release");
+    let mut held: Vec<String> = fs::read_dir(&release)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    held.sort();
+    assert_eq!(
+        held,
+        [
+            "SHA256SUMS",
+            "agent-tale-0.1.0-aarch64-apple-darwin.tar.gz",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+        ]
+    );
+    let sums = fs::read_to_string(release.join("SHA256SUMS")).unwrap_or_else(|e| panic!("{e}"));
+    let names: Vec<&str> = sums.lines().filter_map(|l| l.split("  ").nth(1)).collect();
+    assert_eq!(
+        names,
+        [
+            "agent-tale-0.1.0-aarch64-apple-darwin.tar.gz",
+            "agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+        ]
+    );
+    // Each line is the archive's own checksum, as its build gave it.
+    for target in [LINUX, MAC] {
+        let own = fs::read_to_string(t.0.join(format!("builds/build-{target}/SHA256SUMS")))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(sums.contains(&own), "{target}: {own} not in {sums}");
+    }
+    let checker = if Command::new("sha256sum").arg("--version").output().is_ok() {
+        ("sha256sum", vec!["-c", "SHA256SUMS"])
+    } else {
+        ("shasum", vec!["-a", "256", "-c", "SHA256SUMS"])
+    };
+    assert_eq!(
+        run(&release, checker.0, &checker.1).matches(": OK").count(),
+        2
+    );
+}
+
+#[test]
+fn gather_refuses_a_missing_or_extra_build_a_changed_archive_and_a_stray_file() {
+    let t = Temp::new("gather-bad");
+    let builds = builds(&t);
+    // One build missing from what is named, or one more than is named.
+    let (code, err) = gather(&t, "out", &[LINUX, MAC, "x86_64-apple-darwin"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("not build-x86_64-unknown-linux-gnu build-aarch64-apple-darwin build-x86_64-apple-darwin"), "{err}");
+    let (code, err) = gather(&t, "out", &[LINUX]);
+    assert_eq!(code, 1);
+    assert!(err.contains("not build-x86_64-unknown-linux-gnu"), "{err}");
+    // An archive that does not match its own checksum.
+    let mac = builds.join(format!("build-{MAC}/agent-tale-0.1.0-{MAC}.tar.gz"));
+    let good = fs::read(&mac).unwrap_or_else(|e| panic!("{e}"));
+    let mut changed = good.clone();
+    changed.push(0);
+    fs::write(&mac, &changed).unwrap_or_else(|e| panic!("{e}"));
+    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    assert_eq!(code, 1);
+    assert!(err.contains("does not match its SHA256SUMS"), "{err}");
+    fs::write(&mac, &good).unwrap_or_else(|e| panic!("{e}"));
+    // A file more than the archive and its SHA256SUMS.
+    let stray = builds.join(format!("build-{LINUX}/extra"));
+    fs::write(&stray, "x").unwrap_or_else(|e| panic!("{e}"));
+    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    assert_eq!(code, 1);
+    assert!(
+        err.contains("not agent-tale-0.1.0-x86_64-unknown-linux-gnu.tar.gz and SHA256SUMS"),
+        "{err}"
+    );
+    fs::remove_file(&stray).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!t.0.join("out").exists(), "nothing written on a refusal");
+    // It never writes over a folder that is there.
+    fs::create_dir_all(t.0.join("out")).unwrap_or_else(|e| panic!("{e}"));
+    let (code, err) = gather(&t, "out", &[LINUX, MAC]);
+    assert_eq!(code, 1);
+    assert!(err.contains("exists already"), "{err}");
+}
+
+// ─── try.sh ───
+
+/// This machine's target, where the release builds for it.
+fn host_target() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => Some(MAC),
+        ("linux", "x86_64") => Some(LINUX),
+        _ => None,
+    }
+}
+
+fn try_archive(archive: &Path, version: &str, target: &str) -> (i32, String) {
+    let out = Command::new("bash")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/release/try.sh"))
+        .arg(archive)
+        .arg(version)
+        .arg(target)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    (
+        out.status.code().unwrap_or(-1),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
+}
+
+#[test]
+fn try_runs_an_archive_of_the_real_programs_as_a_person_would() {
+    let Some(target) = host_target() else {
+        return;
+    };
+    // The two programs, built beside this test by `cargo test --workspace`.
+    let programs = Path::new(env!("CARGO_BIN_EXE_agent-tale"))
+        .parent()
+        .unwrap_or_else(|| panic!("no folder"))
+        .to_path_buf();
+    assert!(
+        programs.join("agent-tale-mcp").is_file(),
+        "agent-tale-mcp is not built: run the tests with --workspace"
+    );
+    let t = Temp::new("try");
+    let version = env!("CARGO_PKG_VERSION");
+    let out = Command::new("bash")
+        .arg(script())
+        .arg(version)
+        .arg(&programs)
+        .arg(target)
+        .arg(t.0.join("dist"))
+        .env("RELEASE_COMMIT", COMMIT)
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let archive =
+        t.0.join(format!("dist/agent-tale-{version}-{target}.tar.gz"));
+    let (code, said) = try_archive(&archive, version, target);
+    assert_eq!(code, 0, "{said}");
+    for line in [
+        format!("try.sh: agent-tale {version}"),
+        "try.sh: agent-tale new try made a journal".to_owned(),
+        "try.sh: agent-tale build try: Built 1 tale".to_owned(),
+        "try.sh: agent-tale-mcp try --as assistant answered initialize".to_owned(),
+        format!(
+            "works on {}.",
+            if target == MAC {
+                "Darwin arm64"
+            } else {
+                "Linux x86_64"
+            }
+        ),
+    ] {
+        assert!(said.contains(&line), "{line:?} missing:\n{said}");
+    }
+    if target == MAC {
+        assert!(
+            said.contains("agent-tale: codesign -v passes; lipo -archs says arm64"),
+            "{said}"
+        );
+        assert!(
+            said.contains("agent-tale-mcp: codesign -v passes; lipo -archs says arm64"),
+            "{said}"
+        );
+    }
+    // The same archive, said to be for another system, is refused before it is run.
+    let other = if target == MAC { LINUX } else { MAC };
+    let renamed =
+        t.0.join(format!("dist/agent-tale-{version}-{other}.tar.gz"));
+    fs::copy(&archive, &renamed).unwrap_or_else(|e| panic!("{e}"));
+    let (code, said) = try_archive(&renamed, version, other);
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains(&format!("an archive for {other} is tried on")),
+        "{said}"
+    );
+}
+
+#[test]
+fn try_refuses_an_archive_whose_programs_are_not_real_programs() {
+    let Some(target) = host_target() else {
+        return;
+    };
+    let t = Temp::new("try-fake");
+    t.program("agent-tale", "agent-tale 0.1.0");
+    t.program("agent-tale-mcp", "agent-tale-mcp 0.1.0");
+    assert_eq!(pack_for(&t, "0.1.0", target, "dist").0, 0);
+    let archive = t.0.join(format!("dist/agent-tale-0.1.0-{target}.tar.gz"));
+    let (code, said) = try_archive(&archive, "0.1.0", target);
+    assert_eq!(code, 1, "{said}");
+    assert!(said.contains("the archive did not work"), "{said}");
 }
 
 // ─── check.sh ───
@@ -237,13 +532,22 @@ fn repository(t: &Temp, tags: &[&str]) -> PathBuf {
 
 /// Run `check.sh` with this version and ref: its exit code and standard error.
 fn check(repo: &Path, version: &str, git_ref: &str) -> (i32, String) {
-    let out = Command::new("bash")
+    check_with(repo, version, git_ref, None)
+}
+
+/// The same, with REHEARSAL set to this, or unset.
+fn check_with(repo: &Path, version: &str, git_ref: &str, rehearsal: Option<&str>) -> (i32, String) {
+    let mut command = Command::new("bash");
+    command
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/release/check.sh"))
         .arg(repo)
         .env("VERSION", version)
         .env("GITHUB_REF", git_ref)
-        .output()
-        .unwrap_or_else(|e| panic!("{e}"));
+        .env_remove("REHEARSAL");
+    if let Some(r) = rehearsal {
+        command.env("REHEARSAL", r);
+    }
+    let out = command.output().unwrap_or_else(|e| panic!("{e}"));
     (
         out.status.code().unwrap_or(-1),
         String::from_utf8_lossy(&out.stderr).into_owned(),
@@ -315,4 +619,56 @@ fn check_refuses_another_ref_a_bad_version_another_version_and_a_tag_that_exists
     // A repository that cannot be reached stops it too: never read as "no such tag".
     let (code, _) = check(&t.0.join("no-such-repo"), VERSION, MAIN);
     assert_ne!(code, 0);
+}
+
+#[test]
+fn a_rehearsal_may_run_from_develop_and_on_a_tagged_version_and_nothing_else_is_relaxed() {
+    let t = Temp::new("check-rehearsal");
+    let repo = repository(&t, &[&format!("v{VERSION}")]);
+    for git_ref in [MAIN, "refs/heads/develop"] {
+        let (code, err) = check_with(&repo, VERSION, git_ref, Some("true"));
+        assert_eq!(code, 0, "{git_ref}: {err}");
+    }
+    // Another ref is refused, in a rehearsal too.
+    for git_ref in [
+        "refs/heads/develop-2",
+        "refs/heads/feat/x",
+        "refs/tags/v0.1.0",
+        "refs/pull/1/merge",
+        "",
+    ] {
+        let (code, err) = check_with(&repo, VERSION, git_ref, Some("true"));
+        assert_eq!(code, 1, "{git_ref}");
+        assert!(
+            err.contains(&format!(
+                "a rehearsal runs from main or develop only; this run is from '{git_ref}'"
+            )),
+            "{err}"
+        );
+    }
+    // The version must still be three numbers, and the crates' own.
+    let (code, err) = check_with(&repo, "0.1", "refs/heads/develop", Some("true"));
+    assert_eq!(code, 1);
+    assert!(err.contains("three numbers with dots"), "{err}");
+    let (code, err) = check_with(&repo, "9.9.9", "refs/heads/develop", Some("true"));
+    assert_eq!(code, 1);
+    assert!(err.contains("not '9.9.9'"), "{err}");
+    // Off, or unset, nothing changes: develop is refused and a tag is refused.
+    for off in [Some("false"), None] {
+        let (code, err) = check_with(&repo, VERSION, "refs/heads/develop", off);
+        assert_eq!(code, 1, "{off:?}");
+        assert!(err.contains("a release is made from main only"), "{err}");
+        let (code, err) = check_with(&repo, VERSION, MAIN, off);
+        assert_eq!(code, 1, "{off:?}");
+        assert!(err.contains("exists already"), "{err}");
+    }
+    // Anything else is refused, never read as on or off.
+    for bad in ["yes", "True", "1", "", "true "] {
+        let (code, err) = check_with(&repo, VERSION, MAIN, Some(bad));
+        assert_eq!(code, 1, "{bad:?}");
+        assert!(
+            err.contains("REHEARSAL must be true or false"),
+            "{bad:?}: {err}"
+        );
+    }
 }

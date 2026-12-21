@@ -80,6 +80,10 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 | Windows | | | yes |
 | A container image, x86-64 and ARM | | yes, mainly for the remote door | |
 
+**macOS in 0.2.0 is not notarized.** The programs carry only the ad-hoc signature the build gives them, not an Apple
+Developer ID, so a person installs them from Terminal with `curl` (`docs/releasing.md`, "Installing on a Mac"). Vashira
+decided this on 21 Dec 2026; the decision returns at 0.3.0.
+
 Three notes:
 
 - **"Linux" did not mean every Linux in 0.1.0.** That build leans on the system's own C library (glibc), so it runs
