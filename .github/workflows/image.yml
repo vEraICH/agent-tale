@@ -27,6 +27,9 @@
 # version already pushed looks at <version> only, so a run that failed after pushing the two
 # per-chip tags can be run again.
 #
+# This file was put on `main` ahead of 0.2.0, alone, by Vashira's decision of 21 Dec 2026, so that
+# it can be rehearsed: GitHub offers Run workflow only for a workflow that is on the default branch.
+#
 # Why a rehearsal cannot push: only `push` is given a permission that writes (packages,
 # id-token, attestations), and its `if` skips it in a rehearsal and on any ref but main. GitHub
 # decides that `if` before the job starts, from the ref and the rehearsal checkbox only, so in a
@@ -73,7 +76,7 @@ jobs:
       actions: read
       # A real run checks the release's attestations.
       attestations: read
-      # A real run asks the registry whether the version is there already.
+      # It asks the registry whether the version is there already (a rehearsal too, to report).
       packages: read
     env:
       # The inputs reach the scripts through the environment only, never their text.
@@ -129,24 +132,44 @@ jobs:
           fi
           echo "v$VERSION is published (pre-release: $(jq -r .isPrerelease <<< "$facts"))."
 
-      - name: Refuse a version the registry has already (a real run)
-        if: inputs.rehearsal == false
+      # In a rehearsal too, where the package may not exist, as before the first real run: it
+      # reports which of the three it met and the registry's own words, and never refuses for
+      # "there". "Could not tell" fails in both. "denied" is not read as "not there": it can also
+      # mean the login failed, and reading it so would fail open.
+      - name: Refuse a version the registry has already (in a rehearsal, report it)
         run: |
           set -euo pipefail
-          printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin > /dev/null
-          if said=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1); then
-            docker logout ghcr.io > /dev/null
-            echo "::error title=Image refused::$IMAGE:$VERSION is pushed already: each version is pushed once"
+          if ! said=$(printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin 2>&1); then
+            echo "The registry, asked for $IMAGE:$VERSION: could not tell, as the login failed. Its own words, whole:"
+            printf '%s\n' "$said"
+            echo "::error title=Image refused::could not log in to ghcr.io with this job's token (the words are above)"
             exit 1
           fi
+          if said=$(docker buildx imagetools inspect "$IMAGE:$VERSION" 2>&1); then
+            found=there
+          else
+            case "$said" in
+              *"not found"* | *"manifest unknown"* | *MANIFEST_UNKNOWN* | *"name unknown"* | *NAME_UNKNOWN*)
+                found="not there" ;;
+              *) found="could not tell" ;;
+            esac
+          fi
           docker logout ghcr.io > /dev/null
-          case "$said" in
-            *"not found"* | *"manifest unknown"* | *MANIFEST_UNKNOWN* | *"name unknown"* | *NAME_UNKNOWN*)
-              echo "$IMAGE:$VERSION is not in the registry yet." ;;
-            *)
-              echo "::error title=Image refused::could not tell whether $IMAGE:$VERSION is pushed: $said"
+          echo "The registry, asked for $IMAGE:$VERSION: $found. Its own words, whole:"
+          printf '%s\n' "$said"
+          case "$REHEARSAL:$found" in
+            false:there)
+              echo "::error title=Image refused::$IMAGE:$VERSION is pushed already: each version is pushed once"
               exit 1
               ;;
+            true:there)
+              echo "::notice title=Rehearsal::$IMAGE:$VERSION is there; a real run would refuse it" ;;
+            *:"could not tell")
+              echo "::error title=Image refused::could not tell whether $IMAGE:$VERSION is pushed (the registry's words are above)"
+              exit 1
+              ;;
+            *:"not there")
+              echo "$IMAGE:$VERSION is not in the registry yet." ;;
           esac
 
       - name: Take the published release's files (a real run)

@@ -108,7 +108,7 @@ Do the same once more for `agent-tale-mcp`. Or remove the quarantine yourself, f
 
 ## The image
 
-A container image of the two programs, `ghcr.io/veraich/agent-tale`, for x86-64 and for 64-bit ARM. It holds the release's two static Linux programs and `LICENSE`, and nothing else: no shell, no C library. It runs as user 65532, not root. With no command it prints `agent-tale`'s help and stops; it opens no port. A journal is mounted at `/journal`. It is made by `.github/workflows/image.yml`, by hand, **after** the release is published, from that release's own files.
+A container image of the two programs, `ghcr.io/veraich/agent-tale`, for x86-64 and for 64-bit ARM. It holds the release's two static Linux programs and `LICENSE`, and nothing else: no shell, no C library. It runs as user 65532, not root. With no command it prints `agent-tale`'s help and stops; it opens no port. A journal is mounted at `/journal`. It is made by `.github/workflows/image.yml`, by hand, **after** the release is published, from that release's own files. That one file is on `main` ahead of 0.2.0, alone, by Vashira's decision of 21 Dec 2026, so that it can be rehearsed: GitHub offers Run workflow only for a workflow that is on the default branch.
 
 **Make it.**
 1. Publish the release first (above). The image workflow refuses a release that is still a draft.
