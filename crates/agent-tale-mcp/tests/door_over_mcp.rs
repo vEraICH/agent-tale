@@ -1176,7 +1176,7 @@ fn agent_tale_holds_none_of_the_doors_dependencies() {
             .collect()
     };
     let program = names(&tree("agent-tale"));
-    // rust-07a's trial crates too: the program gains none of them.
+    // The remote door's crates too (D52): the program gains none of them.
     for name in [
         "rmcp",
         "rmcp-macros",
@@ -1231,9 +1231,9 @@ fn no_networking_feature_of_tokio_is_on() {
         String::from_utf8_lossy(&out.stderr)
     );
     let tree = String::from_utf8_lossy(&out.stdout);
-    // rust-07a, a trial: `net` is on for `--trial-listen` only, off unless asked. The rest stay
-    // off. If the trial is not approved, `net` goes back on this list.
-    for feature in ["process", "signal", "fs", "full"] {
+    // The remote door (rust-07b, D52) listens (`net`) and stops when its host asks (`signal`),
+    // only when `--remote` is asked for. The local door opens no port. These stay off.
+    for feature in ["process", "fs", "full"] {
         assert!(
             !tree.contains(&format!("tokio feature \"{feature}\"")),
             "tokio's {feature} is on:\n{tree}"

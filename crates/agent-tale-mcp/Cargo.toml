@@ -25,12 +25,17 @@ agent-tale-door = { path = "../agent-tale-door" }
 rmcp = { version = "3.13", default-features = false, features = ["server", "macros", "transport-streamable-http-server"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
-# One thread, and standard input and output. `net` for the trial's listener only (rust-07a).
-tokio = { version = "1.54", default-features = false, features = ["rt", "io-std", "net"] }
-# rust-07a, a trial (Vashira, 21 Dec 2026): what the remote door would need, at the fewest
-# features that work. To listen: hyper's HTTP/1 server, and hyper-util's tokio glue (TokioIo).
+# One thread, and standard input and output. For the remote door (rust-07b, D52): `net` to listen,
+# `signal` to stop cleanly when the host asks, `time` for its limits and `sync` for its stop
+# (both already on through rmcp and hyper-util: named here because the door uses them itself).
+tokio = { version = "1.54", default-features = false, features = ["rt", "io-std", "net", "signal", "time", "sync"] }
+# The remote door's dependencies, approved by Vashira on 21 Dec 2026 (D52). To listen: hyper's
+# HTTP/1 server, and hyper-util's tokio glue (TokioIo, TokioTimer). Its bodies: http-body-util and
+# bytes, which rmcp's HTTP service already brings.
 hyper = { version = "1", default-features = false, features = ["server", "http1"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
 # To ask out, over HTTPS: ureq with rustls but no crypto of rustls's own choosing; graviola,
 # pure Rust, is the crypto (`graviola` itself for its CPU check); the roots come with the program,
 # as the image has none: Mozilla's, through ureq's `rustls-webpki-roots` (the webpki-roots crate).

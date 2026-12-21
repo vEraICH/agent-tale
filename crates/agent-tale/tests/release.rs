@@ -473,6 +473,14 @@ fn try_runs_an_archive_of_the_real_programs_as_a_person_would() {
     ] {
         assert!(said.contains(&line), "{line:?} missing:\n{said}");
     }
+    // The remote door's check (rust-07b): GitHub answered, or, with no network, a loud skip.
+    assert!(
+        said.contains("agent-tale-mcp --remote-check: ok     GitHub answered: 200")
+            || said.contains(
+                "try.sh: SKIPPED: agent-tale-mcp --remote-check did not say GitHub answered"
+            ),
+        "{said}"
+    );
     if target.ends_with("-linux-musl") {
         for program in ["agent-tale", "agent-tale-mcp"] {
             assert!(
