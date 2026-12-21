@@ -84,6 +84,12 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 Developer ID, so a person installs them from Terminal with `curl` (`docs/releasing.md`, "Installing on a Mac"). Vashira
 decided this on 21 Dec 2026; the decision returns at 0.3.0.
 
+**Windows in 0.3.0 is a ready-made program, not a build.** On a Windows work laptop with no administrator account
+(Vashira, 21 Dec 2026), `rustup` installed, and with the host `x86_64-pc-windows-gnu` a plain program built, but
+Agent-Tale did not: building `jiff` stopped on `dlltool.exe`, first not found, then, with the toolchain's own on the
+path, a failed `CreateProcess`. So a Windows user should not need Rust at all: 0.3.0 ships `agent-tale.exe`, built on
+GitHub's Windows runner with the MSVC toolchain, and it is tried on a laptop with no administrator account.
+
 Three notes:
 
 - **"Linux" did not mean every Linux in 0.1.0.** That build leans on the system's own C library (glibc), so it runs
