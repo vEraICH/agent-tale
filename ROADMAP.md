@@ -41,9 +41,10 @@ would dig up later. While parts 1 to 3 are built, parts 4 and 5 are researched, 
 **Agent-Tale stays a program, not a service** (D38). Each journal's owner runs their own remote door, and we host
 nothing for anyone else.
 
-Two questions about the remote door are open, and both come before its brief: **where it runs** (a container is
-the leading answer) and **how people sign in** (the safety rules say sign-in cannot be switched off; they do not
-yet say with what).
+The two questions about the remote door were answered on 21 Dec 2026 (D49 to D52): **it runs** as a container
+that speaks plain HTTP, with HTTPS from its host (VRA Lab's on Railway), and **people sign in** with a GitHub
+account first, a Google account later. A tale arrives as a pull request by default. Its new dependencies are
+approved for a trial only (rust-07a); the build follows Vashira's approval of the trial's report.
 
 ### 0.3.0: universal, and reach readers
 
