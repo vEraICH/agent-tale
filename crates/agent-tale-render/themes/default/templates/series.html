@@ -17,8 +17,8 @@
 {% for r in sr.parts %}<li class="part">
 <span class="part-n" aria-hidden="true">{{ r.part }}</span>
 <div class="part-main">
-<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
-{% if r.description %}<p class="row-desc">{{ r.description }}</p>
+<h3 class="row-title"><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a></h3>
+{% if r.description %}<p class="row-desc"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.description }}</p>
 {% endif %}{% set with_min = true %}{% include "parts/meta.html" %}
 </div>
 </li>

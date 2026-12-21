@@ -4,7 +4,7 @@
 <h2 class="label rail-title" id="rail-title">{{ t.latest_title }}</h2>
 {% for r in rail %}<article class="feed-row">
 <p class="rail-date"><time datetime="{{ r.date | date("iso") }}">{{ r.date | date("day") }}</time></p>
-<h3 class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></h3>
+<h3 class="row-title"><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a></h3>
 {% set with_min = false %}{% include "parts/meta.html" %}
 </article>
 {% endfor %}</aside>

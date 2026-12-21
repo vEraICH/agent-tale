@@ -98,7 +98,7 @@ fn the_working_draft_builds_with_the_built_in_theme_and_passes_check_strict() {
     assert!(summary.warnings.is_empty(), "{:?}", summary.warnings);
     assert_eq!(summary.theme.name, "default");
     assert_eq!(summary.theme.version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(summary.theme.scripts, 1);
+    assert_eq!(summary.theme.scripts, 2);
     assert_eq!(summary.tales, 7);
     let s = site(&dir);
     for path in [
@@ -410,7 +410,13 @@ fn no_page_has_a_style_attribute_a_style_block_or_any_script_but_the_listed_one(
         for banned in [" style=", "<style"] {
             assert!(!html.contains(banned), "{}: {banned}", file.path);
         }
-        assert_eq!(html.matches("<script").count(), 1, "{}", file.path);
+        let map = file.path == "graph/index.html";
+        assert_eq!(
+            html.matches("<script").count(),
+            if map { 2 } else { 1 },
+            "{}",
+            file.path
+        );
         assert!(
             html.contains("<script src=\"/assets/mode.js\"></script>"),
             "{}",
@@ -424,8 +430,8 @@ fn no_page_has_a_style_attribute_a_style_block_or_any_script_but_the_listed_one(
         .map(|f| f.path.as_str())
         .filter(|p| p.ends_with(".js"))
         .collect();
-    assert_eq!(scripts, ["assets/mode.js"]);
-    assert_eq!(s.summary.theme.scripts, 1);
+    assert_eq!(scripts, ["assets/map.js", "assets/mode.js"]);
+    assert_eq!(s.summary.theme.scripts, 2);
 }
 
 #[test]

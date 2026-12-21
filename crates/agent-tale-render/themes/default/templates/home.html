@@ -16,8 +16,8 @@
 {% endif %}</section>
 {% set newest = home.newest %}{% if newest %}<article class="latest">
 {% set r = newest %}{% set with_min = true %}{% include "parts/meta.html" %}
-<h2 class="latest-title"><a href="{{ r.href }}">{{ r.title }}</a></h2>
-<div class="latest-foot">{% if r.description %}<p class="latest-desc">{{ r.description }}</p>{% endif %}
+<h2 class="latest-title"><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a></h2>
+<div class="latest-foot">{% if r.description %}<p class="latest-desc"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.description }}</p>{% endif %}
 <a class="more" href="{{ r.href }}" aria-hidden="true" tabindex="-1">{{ t.read_the_tale }}{% include "icons/arrow-right.html" %}</a></div>
 </article>
 {% endif %}{% set rest = home.tales[1:6] %}{% if rest %}<div class="home-rows">

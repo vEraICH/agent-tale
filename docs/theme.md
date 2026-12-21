@@ -10,8 +10,7 @@ show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine
 program**, `default`, with its three styles, `modern`, `news` and `diary` (rust-09a to 09c), each in light and dark:
 an ordinary theme under this contract, loaded through the same code as a theme in a folder.
 
-**Still the plan:** the default theme's live map and Thai fonts, `agent-tale new` (rust-09d), and distributing
-themes (0.4.0). Where this page says what a theme
+**Still the plan:** `agent-tale new` (rust-09e), and distributing themes (0.4.0). Where this page says what a theme
 or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
@@ -276,7 +275,7 @@ words, never a journal's text.
 - **Its own words** come from one table for each language (`templates/words/en.html`, `th.html`), chosen by the
   journal's `language`; a language with no table reads English. An entry holds one form, or two where a language has
   a singular and a plural.
-- **Light and dark** (rust-09b): a page follows the reader's device with no script. One listed script file,
+- **Light and dark** (rust-09b): a page follows the reader's device with no script. A listed script file,
   `assets/mode.js` (about 2 kB), reads the word a reader chose, sets it on `<html>` (`data-mode`) and answers the
   control in the footer: Auto, Light, Dark. It keeps that one word on the reader's device under the key
   `agent-tale-mode`, sends nothing and loads nothing, and is loaded in `<head>`, before the page is drawn. The
@@ -285,6 +284,19 @@ words, never a journal's text.
 - **Each style's fonts** are in its own asset folder (`assets/style-modern/`, `style-news/`, `style-diary/`, each with
   its licence), published only when the journal chooses that style (D44). Each weight is declared on its own, and
   one font, the running text's, is preloaded.
+- **The map** (rust-09d), at `/graph/`, in every style: a picture of the tales and their links, the most linked
+  selected, a panel for the selected tale, and the plain list under them. The places are SVG attributes in the page,
+  from the engine's layout, scaled so the outermost tale reaches the box's edge. With scripts off the page is
+  complete; one listed script, `assets/map.js` (about 6 kB), loaded by that page only with `assets/map.css`, makes it
+  answer: a tap, a click or Enter on a tale selects it. It reads the journal's own `/graph.json` and nothing else,
+  sends and stores nothing, puts text in as text, and changes nothing if the data does not match the page. The
+  picture moves a little by itself, holds still under a finger, the pointer or the focus, and stays still for a
+  reader who asked for less motion. With no links, the page shows its counts and the list; with no tales, its
+  counts.
+- **Thai** (D36, rust-09d): every site carries its style's Thai font (Anuphan for `modern`, IBM Plex Sans Thai for
+  `news` and `diary`), declared for Thai's letters only, so a browser fetches it only for a page with Thai text. Thai
+  text gets more line height, no negative tracking, and no capitals in a label, through `:lang(th)`: on a Thai
+  journal, and on a Thai tale in any journal, which carries `lang` on its article and wherever its title is listed.
 - **No inline script and no inline style**, in any page.
 
 ## Safety belongs to the engine

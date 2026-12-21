@@ -66,6 +66,8 @@ theme_files![
     "templates/words/th.html",
     "assets/default.css",
     "assets/icons/LICENSE.txt",
+    "assets/map.css",
+    "assets/map.js",
     "assets/mode.js",
     "assets/style-diary/IBMPlexMono-Medium.woff2",
     "assets/style-diary/IBMPlexMono-Regular.woff2",
@@ -87,6 +89,13 @@ theme_files![
     "assets/style-news/Archivo-SemiBold.woff2",
     "assets/style-news/OFL.txt",
     "assets/style-news/news.css",
+    "assets/thai-anuphan/OFL.txt",
+    "assets/thai-anuphan/anuphan.woff2",
+    "assets/thai-plex/IBMPlexSansThai-Bold.woff2",
+    "assets/thai-plex/IBMPlexSansThai-Medium.woff2",
+    "assets/thai-plex/IBMPlexSansThai-Regular.woff2",
+    "assets/thai-plex/IBMPlexSansThai-SemiBold.woff2",
+    "assets/thai-plex/LICENSE.txt",
 ];
 
 /// The theme's files, read from the program.

@@ -5,8 +5,9 @@ name: default
 version: 0.1.0
 contract: 1
 description: Agent-Tale's own theme. One theme, three styles - modern, news and diary.
-# The Auto, Light and Dark control in the footer: one word kept on the reader's device.
-scripts: [mode.js]
+# The Auto, Light and Dark control in the footer: one word kept on the reader's device. The map,
+# which makes the map page answer; it is loaded by that page only.
+scripts: [mode.js, map.js]
 supports:
   spotlight: true
   greeting: true
@@ -20,6 +21,6 @@ options:
     default: modern
     # A site holds only its own style's files (D44): its fonts, and its stylesheet.
     assets:
-      modern: style-modern/
-      news: style-news/
-      diary: style-diary/
+      modern: [style-modern/, thai-anuphan/]
+      news: [style-news/, thai-plex/]
+      diary: [style-diary/, thai-plex/]

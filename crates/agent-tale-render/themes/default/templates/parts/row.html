@@ -3,6 +3,6 @@
     when last). -#}
 <article class="row">
 {% include "parts/section-label.html" %}{% include "parts/meta.html" %}
-<{{ heading }} class="row-title"><a href="{{ r.href }}">{{ r.title }}</a></{{ heading }}>
-{% if with_desc and r.description %}<p class="row-desc">{{ r.description }}</p>
+<{{ heading }} class="row-title"><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a></{{ heading }}>
+{% if with_desc and r.description %}<p class="row-desc"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.description }}</p>
 {% endif %}</article>

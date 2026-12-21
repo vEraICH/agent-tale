@@ -6,7 +6,7 @@
 <div class="wrap most-row">
 <h2 class="label" id="most-title">{{ t.most_linked }}</h2>
 <ol class="most-list">
-{% for r in top %}<li><span class="most-n" aria-hidden="true">{{ loop.index }}</span><div><a href="{{ r.href }}">{{ r.title }}</a><span class="most-count">{% set key = "links_here" %}{% set count = r.linked_from_count %}{% include "parts/count.html" %}</span></div></li>
+{% for r in top %}<li><span class="most-n" aria-hidden="true">{{ loop.index }}</span><div><a href="{{ r.href }}"{% if r.lang %} lang="{{ r.lang }}"{% endif %}>{{ r.title }}</a><span class="most-count">{% set key = "links_here" %}{% set count = r.linked_from_count %}{% include "parts/count.html" %}</span></div></li>
 {% endfor %}</ol>
 </div>
 </section>

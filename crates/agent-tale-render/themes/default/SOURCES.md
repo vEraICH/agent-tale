@@ -1,7 +1,7 @@
 # Where the default theme's outside files came from
 
 Every file in this theme that Agent-Tale did not write, where it came from, under which licence, and its SHA-256.
-Each was downloaded with Vashira's permission (rust-09a and rust-09c, 20 Dec 2026), pinned by full commit ID, and
+Each was downloaded with Vashira's permission (rust-09a and rust-09c, 20 Dec 2026; rust-09d, 21 Dec 2026), pinned by full commit ID, and
 checked against the checksums Merlin read from those commits. A file is changed only with a new permission and a new line
 here.
 
@@ -63,6 +63,43 @@ only for a page that has italic text.
 | `assets/style-diary/IBMPlexMono-Regular.woff2` | `packages/plex-mono/fonts/complete/woff2/IBMPlexMono-Regular.woff2` | 49,248 | `ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350` |
 | `assets/style-diary/IBMPlexMono-Medium.woff2` | `…/IBMPlexMono-Medium.woff2` | 50,400 | `33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25` |
 | `assets/style-diary/LICENSE.txt` | `packages/plex-sans/LICENSE.txt` | 4,456 | `7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da` |
+
+## The Thai fonts (rust-09d)
+
+Every site carries its style's Thai font (Vashira, 21 Dec). Each face is declared with Thai's `unicode-range`
+(`U+0E01-0E5B, U+200C-200D, U+25CC`), under the name of the style's own font, so a browser fetches it only for a page
+with Thai text.
+
+### Anuphan, for `modern`
+
+- **Source:** `github.com/cadsondemak/Anuphan`, commit `a8ee8448324cc13fb69d585c4f6da4994f7652b0` (12 Jul 2024).
+- **Licence:** SIL Open Font License 1.1, no Reserved Font Name. Its text is `assets/thai-anuphan/OFL.txt`, unchanged.
+- **Renamed, not changed:** the upstream name holds `[` and `]`. One variable file for every weight.
+
+| In this theme | Upstream file | Bytes | SHA-256 |
+|---|---|---|---|
+| `assets/thai-anuphan/anuphan.woff2` | `Fonts/webfonts/Anuphan[wght].woff2` | 91,256 | `e1584d4d74a58a5618d73f535742b8941d517636960201f0d7fca6863c6c3c9f` |
+| `assets/thai-anuphan/OFL.txt` | `OFL.txt` | 4,388 | `cbc57ac0dddda1b70f246a16358fc3c2a32628a23a6d10ef64f746141d3fb159` |
+
+### IBM Plex Sans Thai, for `news` and `diary`
+
+- **Source:** `github.com/IBM/plex`, commit `ba3013d72a8419a22c758cc51c44e04ac7ea565b` (24 Nov 2026), the "complete"
+  files.
+- **Licence:** SIL Open Font License 1.1, with the Reserved Font Name "Plex": every file exactly as IBM publishes it.
+  Its `LICENSE.txt` is the same bytes as plex-sans's (checked), and a copy is kept beside these fonts as
+  `assets/thai-plex/LICENSE.txt`, since a `news` site has no `style-diary/`.
+- **One folder for two styles** (D44): `news` and `diary` both name `assets/thai-plex/`; the program holds it once.
+- `news`'s headings that ask for 800 get Bold, declared for 700 to 800, so a browser never thickens it (Vashira, 21
+  Dec). In `diary`, Thai in the mono's places (dates, marks, labels) takes these faces too, declared under Plex
+  Mono's name.
+
+| In this theme | Upstream file, under `packages/plex-sans-thai/fonts/complete/woff2/` | Bytes | SHA-256 |
+|---|---|---|---|
+| `assets/thai-plex/IBMPlexSansThai-Regular.woff2` | `IBMPlexSansThai-Regular.woff2` | 39,824 | `0350508969dad82ffd2b7608d8299454bf19ec54e464a16a66e5a9733e83654d` |
+| `assets/thai-plex/IBMPlexSansThai-Medium.woff2` | `IBMPlexSansThai-Medium.woff2` | 41,132 | `8249537de3768f46ce7b04e9e832c47f3ffa84900bdac2b18968d431d8814c61` |
+| `assets/thai-plex/IBMPlexSansThai-SemiBold.woff2` | `IBMPlexSansThai-SemiBold.woff2` | 41,528 | `83f9d86c099e0006077854cac1cf6f9d3177fb0c4f356254a7d56d047c097e52` |
+| `assets/thai-plex/IBMPlexSansThai-Bold.woff2` | `IBMPlexSansThai-Bold.woff2` | 40,232 | `c65640f017e19c668aa927ec7e539d4306a8c77fec717ea979b12a1bb1c40121` |
+| `assets/thai-plex/LICENSE.txt` | `packages/plex-sans-thai/LICENSE.txt` | 4,456 | `7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da` |
 
 ## The icons: Lucide
 

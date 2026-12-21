@@ -15,3 +15,14 @@
   font-style: italic;
   font-display: swap;
 }
+/* Thai, with Anuphan (assets/thai-anuphan/, OFL.txt beside it): one variable file for every
+   weight, under the same name, for Thai's letters only. A browser fetches it only for a page
+   with Thai text, and takes Instrument Sans for every other letter. */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/assets/thai-anuphan/anuphan.woff2") format("woff2");
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}

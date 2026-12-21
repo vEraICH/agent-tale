@@ -1,23 +1,65 @@
 {% extends "base.html" %}
-{#- The map. For now its plain list only, which works without scripts: the live map is rust-09c. -#}
+{#- The map: a picture of the tales and their links, a panel for the selected tale, and under them
+    the same map as a plain list. Complete with scripts off: the picture as built, with the most
+    linked tale selected and its panel filled in. assets/map.js only makes it answer: it reads
+    the journal's /graph.json, and changes classes and text, never HTML.
+
+    The places are SVG attributes, from the engine's layout (x and y from -1 to 1), scaled by one
+    factor so the outermost tale reaches the box's edge and the shape holds: plainer than a
+    generated stylesheet, and nothing else on the page needs them. A bigger dot has more links;
+    past forty linked tales every dot is smaller, by the square root of forty over their number,
+    so a big journal's tales stay apart.
+    Only tales with a link have a place; the others are in the list. -#}
 {% block title %}{{ t.map_title }} · {{ site.title }}{% endblock %}
+{% block head %}{% if graph.linked %}<link rel="stylesheet" href="/assets/map.css">
+<script src="/assets/map.js" defer></script>
+{% endif %}{% endblock %}
 {% block main_class %}wrap list-wrap{% endblock %}
 {% block rail %}{% include "parts/rail.html" %}{% endblock %}
 {% block main %}
-<header class="page-head">
+{% set g = graph %}{% set pick = g.pick %}<header class="page-head">
 <h1 class="page-title">{{ t.map_title }}</h1>
-</header>
-<section aria-labelledby="map-list-title">
+{% if g.linked %}<p class="lede">{{ t.map_how }}</p>
+{% else %}<p class="counts">{% set key = "tales" %}{% set count = g.count.tales %}{% include "parts/count.html" %} · {% set key = "links" %}{% set count = g.count.links %}{% include "parts/count.html" %}</p>
+{% endif %}</header>
+{% if g.linked and pick %}<div class="map-wrap" data-map data-json="{{ g.json }}" data-agent="{{ t.agent }}" data-human="{{ t.human }}" data-min="{{ t.min }}">
+<div class="map-main">
+<div class="map-box" role="group" aria-label="{{ t.map_name }}" aria-describedby="map-list-line">
+{% set xs = g.linked | map(attribute="x") | list %}{% set ys = g.linked | map(attribute="y") | list %}{% set wide = [xs | max, 0 - (xs | min), 0.2] | max %}{% set tall = [ys | max, 0 - (ys | min), 0.2] | max %}{% set k = [58 / wide, 38 / tall] | min %}{% set f = [1, (40 / (g.linked | length)) ** 0.5] | min %}<svg class="map-svg" viewBox="0 0 140 100" focusable="false">
+<g class="map-disc">
+{% for l in g.links %}<line class="map-line{% if l.from == pick.id or l.to == pick.id %} on{% endif %}" data-from="{{ l.from }}" data-to="{{ l.to }}" x1="{{ (70 + k * l.x1) | round(2) }}" y1="{{ (50 + k * l.y1) | round(2) }}" x2="{{ (70 + k * l.x2) | round(2) }}" y2="{{ (50 + k * l.y2) | round(2) }}" vector-effect="non-scaling-stroke"/>
+{% endfor %}{% for n in g.linked %}{% set x = (70 + k * n.x) | round(2) %}{% set y = (50 + k * n.y) | round(2) %}{% set r = (f * (2.4 + 0.45 * ([n.links, 6] | min))) | round(2) %}<a class="map-dot {% if n.id == pick.id %}sel{% elif n.id in pick.neighbours %}nb{% else %}far{% endif %}" href="{{ n.href }}" data-id="{{ n.id }}" data-day="{{ n.date | date("day") }}"{% if n.lang %} data-lang="{{ n.lang }}"{% endif %}{% if n.id == pick.id %} aria-current="true"{% endif %} aria-label="{{ n.title }}"><circle class="map-ring" cx="{{ x }}" cy="{{ y }}" r="{{ (r + 2.2 * f) | round(2) }}"/><circle class="map-spot" cx="{{ x }}" cy="{{ y }}" r="{{ r }}"/></a>
+{% endfor %}</g>
+</svg>
+</div>
+<ul class="map-legend" aria-hidden="true"><li><span class="key key-sel"></span>{{ t.map_selected }}</li><li><span class="key key-nb"></span>{{ t.map_linked }}</li><li><span class="key key-far"></span>{{ t.map_other }}</li><li class="map-size">{{ t.map_size }}</li></ul>
+</div>
+<aside class="map-panel" aria-labelledby="map-selected">
+<h2 class="label" id="map-selected">{{ t.map_selected_tale }}</h2>
+<p class="map-title" data-map="title" aria-live="polite"{% if pick.lang %} lang="{{ pick.lang }}"{% endif %}>{{ pick.title }}</p>
+<p class="meta" data-map="meta">{% if pick.author %}<span class="who">{{ pick.author.name }}</span>{% set kind = pick.author.kind %}{% include "parts/kind.html" %}{% endif %}<span class="when"><time datetime="{{ pick.date | date("iso") }}">{{ pick.date | date("day") }}</time>{% if pick.minutes %}<span class="min"> · {% set key = "min" %}{% set count = pick.minutes %}{% include "parts/count.html" %}</span>{% endif %}</span></p>
+<p class="map-read"><a class="more" href="{{ pick.href }}" data-map="read">{{ t.map_read }}{% include "icons/arrow-right.html" %}</a></p>
+<section class="map-side" data-map="to-box"{% if not pick.links_to %} hidden{% endif %}>
+<h3 class="label">{{ t.map_links_to }}</h3>
+<ul data-map="to">{% for id in pick.links_to %}<li><a href="{{ g.by_id[id].href }}"{% if g.by_id[id].lang %} lang="{{ g.by_id[id].lang }}"{% endif %}>{{ g.by_id[id].title }}</a></li>{% endfor %}</ul>
+</section>
+<section class="map-side" data-map="from-box"{% if not pick.linked_from %} hidden{% endif %}>
+<h3 class="label">{{ t.linked_from }}</h3>
+<ul data-map="from">{% for id in pick.linked_from %}<li><a href="{{ g.by_id[id].href }}"{% if g.by_id[id].lang %} lang="{{ g.by_id[id].lang }}"{% endif %}>{{ g.by_id[id].title }}</a></li>{% endfor %}</ul>
+</section>
+</aside>
+</div>
+{% endif %}{% if g.nodes %}<section aria-labelledby="map-list-title">
 <h2 class="label" id="map-list-title">{{ t.map_list }}</h2>
-<p class="section-line">{{ t.map_list_line }}</p>
+<p class="section-line" id="map-list-line">{{ t.map_list_line }}</p>
 <ol class="parts map-list">
-{% for n in graph.nodes %}<li class="part">
+{% for n in g.nodes %}<li class="part">
 <span class="part-n map-n" aria-hidden="true">{{ loop.index }}</span>
 <div class="part-main">
-<h3 class="row-title"><a href="{{ n.href }}">{{ n.title }}</a></h3>
+<h3 class="row-title"><a href="{{ n.href }}"{% if n.lang %} lang="{{ n.lang }}"{% endif %}>{{ n.title }}</a></h3>
 <p class="meta">{% if n.author %}{% set kind = n.author.kind %}{% include "parts/kind.html" %}{% endif %}<span class="when">{% set key = "links" %}{% set count = n.links %}{% include "parts/count.html" %}</span></p>
 </div>
 </li>
 {% endfor %}</ol>
 </section>
-{% endblock %}
+{% endif %}{% endblock %}
