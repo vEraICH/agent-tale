@@ -137,8 +137,18 @@ fn token_at(s: &str) -> Option<(&'static str, usize)> {
 mod tests {
     use super::*;
 
-    // Every value below is made up: none of them is, or was, a real credential.
-    const FAKE_AWS: &str = "AKIAFAKEFAKEFAKEFAKE";
+    // Every value below is made up: none of them is, or was, a real credential. Each is put
+    // together from pieces when the test runs, so no key-shaped value is written whole in the
+    // source, where a secret scanner would take it for a real one.
+    /// An AWS key id's shape: `AKIA` (or `ASIA`, a temporary one) and sixteen letters.
+    fn fake_aws(prefix: &str) -> String {
+        format!("{prefix}{}", "FAKE".repeat(4))
+    }
+    /// A private key block's first and last lines, around a made-up body.
+    fn fake_private_key() -> String {
+        let block = "OPENSSH PRIVATE KEY";
+        format!("-----BEGIN {block}-----\nFAKE\n-----END {block}-----")
+    }
     fn fake(prefix: &str, n: usize) -> String {
         format!(
             "{prefix}{}",
@@ -152,9 +162,10 @@ mod tests {
         let pat = fake("github_pat_", 60);
         let slack = format!("xoxb-{}", "1234567890-fake".repeat(2));
         let sk = fake("sk-ant-", 30);
-        let text = format!(
-            "Line one.\nkey: {FAKE_AWS}\ntoken {gh} and {pat}\n`{slack}`\n{sk}.\n-----BEGIN OPENSSH PRIVATE KEY-----\nFAKE\n-----END OPENSSH PRIVATE KEY-----\n"
-        );
+        let aws = fake_aws("AKIA");
+        let key = fake_private_key();
+        let text =
+            format!("Line one.\nkey: {aws}\ntoken {gh} and {pat}\n`{slack}`\n{sk}.\n{key}\n");
         let found = find_secrets(&text);
         let summary: Vec<(usize, &str, &str, usize)> = found
             .iter()
@@ -175,7 +186,7 @@ mod tests {
         for s in &found {
             let d = s.describe();
             assert!(
-                !d.contains(FAKE_AWS) && !d.contains(&gh) && !d.contains(&sk),
+                !d.contains(&aws) && !d.contains(&gh) && !d.contains(&sk),
                 "{d}"
             );
         }
@@ -183,10 +194,11 @@ mod tests {
 
     #[test]
     fn what_each_matcher_leaves_alone() {
+        let aws = format!("{}X {}", fake_aws("AKIA"), fake_aws("ASIA"));
         for text in [
             "A tale with no secrets, and words like task-oriented and disk-backed.",
             // AWS: a 17th character, or a temporary ASIA key.
-            "AKIAFAKEFAKEFAKEFAKEX ASIAFAKEFAKEFAKEFAKE",
+            aws.as_str(),
             // GitHub: a prefix with a short run, as prose names the format.
             "Classic tokens start with ghp_ and github_pat_ for fine-grained ones.",
             // Slack: a webhook address has no token prefix.

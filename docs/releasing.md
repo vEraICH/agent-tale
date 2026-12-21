@@ -72,7 +72,14 @@ It ends by printing `agent-tale 0.2.0`. If any step fails, the steps after it do
 
 **The programs are not signed with an Apple Developer ID in this version, and Apple has not notarized them.** Each carries only the signature the build itself gives every program for Apple silicon (an "ad hoc" signature), which says the file is whole but not who made it. Signing with a Developer ID needs a paid Apple account, and the decision is taken again for 0.3.0. The command above runs anyway because macOS checks a program's maker only for a file that arrived **quarantined**. Browsers and Mail mark what they download as quarantined; `curl` in Terminal does not. What vouches for the programs here is the checksum and GitHub's attestation (above), not Apple.
 
-**If you downloaded the archive with a browser,** macOS refuses to run the programs the first time. It says Apple could not verify that `agent-tale` is free of malware, and offers "Done" or "Move to Trash": press Done. Check the archive against `SHA256SUMS` first, as above. Then open System Settings → Privacy & Security; near the bottom it names `agent-tale` as blocked, with **Open Anyway**. Press it, confirm, and run the program again; do the same for `agent-tale-mcp`. Or remove the quarantine yourself, for a file you have checked: `xattr -d com.apple.quarantine ~/.local/bin/agent-tale ~/.local/bin/agent-tale-mcp`. The `curl` way avoids all of this.
+**If you downloaded the archive with a browser,** macOS refuses to run the programs the first time. Check the archive against `SHA256SUMS` first, as above. Then, for `agent-tale`:
+
+1. Run it. macOS says: "“agent-tale” Not Opened. Apple could not verify “agent-tale” is free of malware that may harm your Mac or compromise your privacy." It offers **Move to Trash**, the blue, highlighted button, and **Done**. **Press Done.** The highlighted button deletes the program.
+2. Open System Settings and search for "Privacy & Security". From the list, pick **Security settings**. It names `agent-tale` as blocked, with **Open Anyway**: press it.
+3. Run it again. macOS asks: "Open “agent-tale”? Apple is not able to verify that it is free from malware … Don't open this unless you are certain it is from a trustworthy source." It offers **Move to Trash** (highlighted again), **Open Anyway** and **Done**. **Press Open Anyway**, then give your password or Touch ID.
+4. It runs: `agent-tale --version` prints `agent-tale 0.2.0`.
+
+Do the same once more for `agent-tale-mcp`. Or remove the quarantine yourself, for files you have checked: `xattr -d com.apple.quarantine ~/.local/bin/agent-tale ~/.local/bin/agent-tale-mcp`. The `curl` way avoids all of this.
 
 ## Raise the version for the next one
 

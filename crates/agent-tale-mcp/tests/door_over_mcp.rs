@@ -23,6 +23,12 @@ const FULL_RULE: &str = "The rule: help and check; do not write the tale for the
     words stay theirs. You may ask, suggest, point out and check, but every sentence of the tale \
     is theirs, and you change one only when they ask you to.";
 /// The line every tale published through assist-tale ends with.
+/// A GitHub token's shape, made up, and put together here so that no key-shaped value is written
+/// whole in the source, where a secret scanner would take it for a real one.
+fn fake_github_token() -> String {
+    format!("{}{}", "ghp_", "0123456789abcdefghijklmnopqrstuvwxyz0123")
+}
+
 const ASSISTED: &str =
     "*Drafted by an assistant from the author's notes, then edited and approved by the author.*";
 
@@ -439,7 +445,7 @@ fn standard_output_is_only_protocol_across_a_whole_session() {
     d.call("revise_tale", json!({ "slug": "fine-tale", "by": "tim", "kind": "correct", "reason": "", "title": "New" }));
     d.prompt(
         "check-tale",
-        json!({ "text": "token ghp_0123456789abcdefghijklmnopqrstuvwxyz0123" }),
+        json!({ "text": format!("token {}", fake_github_token()) }),
     );
     // Still serving.
     assert!(d.tool_names().contains(&"list_tales".to_owned()));
@@ -779,7 +785,8 @@ fn writing_and_revising_by_the_rules_and_the_journal_passes_check() {
     assert_eq!(
         refused(
             &mut d,
-            json!({ "title": "Leak", "body": "key AKIAIOSFODNN7EXAMPLE here", "author": "ann" })
+            // AWS's own example key id, put together from pieces.
+            json!({ "title": "Leak", "body": format!("key {}{} here", "AKIA", "IOSFODNN7EXAMPLE"), "author": "ann" })
         ),
         "secret"
     );
@@ -1109,13 +1116,13 @@ fn the_prompts_are_listed_use_their_arguments_and_keep_the_rule() {
         );
     }
     // check-tale: a secret by line and kind (never its value), a broken link, frontmatter, length.
-    let secret = "ghp_0123456789abcdefghijklmnopqrstuvwxyz0123";
+    let secret = fake_github_token();
     let t = d.prompt(
         "check-tale",
         json!({ "text": format!("---\ntitle: 5\n---\nOne.\nTwo [[nowhere]].\nkey {secret}\n") }),
     );
     assert!(t.contains("Line 6 looks like a GitHub token (ghp_…"), "{t}");
-    assert!(!t.contains(secret), "the secret itself is never repeated");
+    assert!(!t.contains(&secret), "the secret itself is never repeated");
     assert!(
         t.contains("[[nowhere]] names no tale in this journal"),
         "{t}"
