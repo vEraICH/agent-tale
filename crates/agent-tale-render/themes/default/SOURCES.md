@@ -89,7 +89,8 @@ with Thai text.
   Its `LICENSE.txt` is the same bytes as plex-sans's (checked), and a copy is kept beside these fonts as
   `assets/thai-plex/LICENSE.txt`, since a `news` site has no `style-diary/`.
 - **One folder for two styles** (D44): `news` and `diary` both name `assets/thai-plex/`; the program holds it once.
-- `news`'s headings that ask for 800 get Bold, declared for 700 to 800, so a browser never thickens it (Vashira, 21
+- `news`'s headings that ask for 800 get Bold, declared twice, at exactly 700 and at exactly 800, so a browser
+  takes it and never thickens it (Vashira, 21
   Dec). In `diary`, Thai in the mono's places (dates, marks, labels) takes these faces too, declared under Plex
   Mono's name.
 

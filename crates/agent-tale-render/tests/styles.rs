@@ -991,11 +991,23 @@ fn each_style_s_site_holds_its_thai_font_and_news_and_diary_share_four_files_hel
             "{sheet}: {thai_faces} {ranged}"
         );
     }
-    // news's 800 is Plex Sans Thai's Bold, said so, never thickened.
-    assert!(
-        text(&news, "assets/style-news/news.css")
-            .contains("IBMPlexSansThai-Bold.woff2\") format(\"woff2\");\n  font-weight: 700 800;")
-    );
+    // news's 800 is Plex Sans Thai's Bold: a Thai face at exactly 700 and one at exactly 800, so a
+    // browser takes it beside Archivo's own 800 (one face ranged over both was passed over).
+    let css = text(&news, "assets/style-news/news.css");
+    let bold: Vec<&str> = css
+        .split("@font-face")
+        .filter(|f| f.contains("IBMPlexSansThai-Bold.woff2"))
+        .collect();
+    assert_eq!(bold.len(), 2, "{bold:?}");
+    for weight in ["700", "800"] {
+        assert!(
+            bold.iter()
+                .any(|f| f.contains(&format!("font-weight: {weight};\n"))
+                    && f.contains("unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;")),
+            "{weight}"
+        );
+    }
+    assert!(!css.contains("font-weight: 700 800;"));
 }
 
 #[test]

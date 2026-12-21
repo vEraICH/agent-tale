@@ -51,7 +51,9 @@
 /* Thai, with IBM Plex Sans Thai (assets/thai-plex/, shared with diary; LICENSE.txt beside it),
    under Archivo's name, for Thai's letters only: a browser fetches a weight only for a page with
    Thai text in it. Plex Sans Thai stops at Bold, so Thai headings that ask for 800 get Bold
-   (Vashira, 21 Dec), never a thickened one. */
+   (Vashira, 21 Dec), never a thickened one: the Bold file is declared twice, at exactly 700 and
+   at exactly 800, since beside Archivo's own 800 a browser does not take one face ranged over
+   both (rust-09d review). */
 @font-face {
   font-family: "Archivo";
   src: url("/assets/thai-plex/IBMPlexSansThai-Regular.woff2") format("woff2");
@@ -79,7 +81,15 @@
 @font-face {
   font-family: "Archivo";
   src: url("/assets/thai-plex/IBMPlexSansThai-Bold.woff2") format("woff2");
-  font-weight: 700 800;
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/assets/thai-plex/IBMPlexSansThai-Bold.woff2") format("woff2");
+  font-weight: 800;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0E01-0E5B, U+200C-200D, U+25CC;
