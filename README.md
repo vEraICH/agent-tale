@@ -1,0 +1,1 @@
+Screenshots for the review of rust-09d. beside/: the design screen on the left, this branch on the right, for the six map screens and the six Thai screens. mine/: the map in each style, light and dark; the Thai journal home and tale; the Thai tale inside the English journal, light and dark. Not part of the engine. Delete this branch once the pull request is merged.
