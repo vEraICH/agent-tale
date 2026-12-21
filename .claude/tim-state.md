@@ -5,26 +5,24 @@
 
 ## Current focus
 
-**rust-09c: `news` and `diary`.** In review: branch `feat/rust-09c-news-diary`, pull request into `develop`.
-rust-05d (#79) is merged.
+**rust-09d: the live map, and Thai.** In review: branch `feat/rust-09d-map-thai`, pull request into `develop`.
+rust-09c (#80) is merged.
 
-## This session (2026-12-20)
+## This session (2026-12-21)
 
-- Engine commits `2a17b2b` and `5022243`: `site.series`, `site.latest`, `readout.authors`, `readout.first_tale`,
-  `tale.series.parts`, `linked_from_count` (render crate, `pages.rs`).
-- The styles: `assets/style-news/news.css`, `assets/style-diary/diary.css`, after `default.css`;
-  `templates/parts/head-news.html`, `head-diary.html`, `home-news.html`, `home-diary.html`, `greeting-news.html`,
-  `most-linked.html`, `rail.html`, `cover.html`, `section-label.html`, `spotlight.html`; `icons/menu.html`, drawn by
-  me (not Lucide).
-- Tests: `tests/styles.rs`; engine fields in `tests/theme_engine.rs`.
+- Engine: `lang` on a tale (`eb40450`); D44 lists and shared folders (`48840a2`).
+- Map: `templates/graph.html`, `assets/map.js`, `assets/map.css` (map page only).
+- Thai: `assets/thai-anuphan/`, `assets/thai-plex/`; the `:lang(th)` block in `default.css`; faces in each
+  style's stylesheet.
+- The Working Draft: eight tales, one in Thai (`write-it-down-before-you-forget.md`).
 
-## Open (asked in the pull request)
+## Open
 
-- Lucide's `menu` in place of my three lines? The words left in English in Thai.
+- Asked in the pull request: see its section 8.
 
 ## Next
 
-The map, Thai fonts, `agent-tale new`: after Merlin's briefs.
+09e: `agent-tale new`, the documents, moving `modern` out of `default.css`.
 
 ## Good to know
 
