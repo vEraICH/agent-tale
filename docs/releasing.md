@@ -138,7 +138,7 @@ Each line says `ok`, `MISSING` (and what), or `not checked` (and why), and it ex
 
 Now `build.sh` makes `/journal` itself, in a second copied tree, `journal/`, at the archive's time, and the Dockerfile copies it in as the image's user's (`COPY --chown=65532:65532 journal/ /`). It is the same folder as before: owner 65532, group 65532, mode 755. With it already there, `WORKDIR /journal` has nothing to make; its layer is the empty one. Every entry in every layer is then at the archive's time, and `try.sh` checks that on every build. It reads the saved image's layers and refuses one whose entries are not all at the image's own time, naming the entry and both times. So this cannot come back unseen.
 
-**The proof is two GitHub rehearsals** of the Image workflow on the same Release run, which should give one image id per chip: runs ___ and ___ (Merlin adds them). A Mac cannot show it: its BuildKit already gave the same id twice before the fix, and it reuses a layer of files it has built before, even with `--no-cache`.
+**The proof is two GitHub rehearsals** of the Image workflow on the same Release run, which gave one image id per chip: runs 50840509623 and 50840948621 (21 Dec 2026, on Release run 50794678052), both `8755785c…` for amd64 and `8672480f…` for arm64. A Mac cannot show it: its BuildKit already gave the same id twice before the fix, and it reuses a layer of files it has built before, even with `--no-cache`.
 
 **Check it.** `gh attestation verify oci://ghcr.io/veraich/agent-tale:0.2.0 --repo vEraICH/agent-tale --signer-workflow vEraICH/agent-tale/.github/workflows/image.yml --source-ref refs/heads/main --deny-self-hosted-runners` says GitHub built and pushed it, from this repo, with the image workflow.
 
