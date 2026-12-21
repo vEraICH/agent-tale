@@ -13,8 +13,8 @@
 
 > [!NOTE]
 > **Status: 0.1.0, a pre-release (19 December 2026).** Agent-Tale was rebuilt in Rust in December 2026. It builds and
-> runs a real journal, [VRA Lab](https://www.vra-lab.tech), every day. It has no default theme and no `agent-tale new`
-> yet, so starting a journal of your own from nothing is not a smooth path today. That is the next stage.
+> runs a real journal, [VRA Lab](https://www.vra-lab.tech), every day. On `develop` it now has a default theme, with
+> three styles, and `agent-tale new`, which starts a journal from nothing; neither is in a release yet.
 > The earlier TypeScript version is kept at the tag [`node-final`](https://github.com/vEraICH/agent-tale/tree/node-final).
 
 ## What it is
@@ -137,7 +137,7 @@ author.
 
 | Built | Not built yet |
 |---|---|
-| The core: frontmatter, wikilinks, the graph | A default theme, and `agent-tale new` |
+| The core: frontmatter, wikilinks, the graph; on `develop`, a default theme and `agent-tale new` | A release with the default theme and `agent-tale new` |
 | Pages, feed, sitemap, `llms.txt`, redirects for old addresses | The remote door: writing from anywhere, with sign-in |
 | `build`, `check`, `dev` | Programs for macOS and Windows |
 | The local door: 8 tools, 6 prompts, revisions that leave a mark | Analytics |

@@ -10,7 +10,7 @@ show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine
 program**, `default`, with its three styles, `modern`, `news` and `diary` (rust-09a to 09c), each in light and dark:
 an ordinary theme under this contract, loaded through the same code as a theme in a folder.
 
-**Still the plan:** `agent-tale new` (rust-09e), and distributing themes (0.4.0). Where this page says what a theme
+**Still the plan:** distributing themes (0.4.0). Where this page says what a theme
 or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks

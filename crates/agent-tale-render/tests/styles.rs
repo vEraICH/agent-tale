@@ -529,7 +529,7 @@ fn no_page_holds_an_inline_script_or_style_and_the_site_one_script_file() {
 #[test]
 fn each_style_follows_the_device_in_dark_and_the_control_can_set_it() {
     let sheets = [
-        ("modern", "assets/default.css"),
+        ("modern", "assets/style-modern/fonts.css"),
         ("news", "assets/style-news/news.css"),
         ("diary", "assets/style-diary/diary.css"),
     ];
@@ -1031,4 +1031,25 @@ fn a_thai_journal_builds_in_each_style_and_passes_check_strict() {
         assert_eq!(page.matches(" lang=\"th\"").count(), 1, "{style}");
         assert!(page.contains("<html lang=\"th\""), "{style}");
     }
+}
+
+#[test]
+fn the_shared_stylesheet_names_no_style_and_each_style_has_its_own() {
+    // rust-09e: modern's values and its own rules left default.css for its folder, as news's and
+    // diary's are in theirs, so no style undoes another's rules.
+    for style in STYLES {
+        let s = site(&styled(style).0);
+        let shared = text(&s, "assets/default.css");
+        let rules: String = shared
+            .split("/*")
+            .map(|part| part.split_once("*/").map_or(part, |(_, after)| after))
+            .collect();
+        assert!(
+            !rules.contains("data-style"),
+            "{style}: default.css names a style"
+        );
+    }
+    let modern = text(&site(&styled("modern").0), "assets/style-modern/fonts.css");
+    assert!(modern.contains(":root[data-style=\"modern\"] {\n  --ground: #ffffff;"));
+    assert!(modern.contains(":where(:root[data-style=\"modern\"]) .latest {"));
 }

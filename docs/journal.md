@@ -150,12 +150,45 @@ A static host cannot answer "moved", so `build` writes a small page at each `fro
 ## The commands
 
 ```
+agent-tale new   <folder> [--title <text>] [--author <name>] [--style modern|news|diary] [--language en|th]
 agent-tale build [journal folder] [--theme <folder>] [--out <folder>] [--strict]
 agent-tale check [journal folder] [--theme <folder>] [--strict]
 agent-tale dev   [journal folder] [--theme <folder>] [--port <number>]
 agent-tale --help
 agent-tale --version
 ```
+
+### Starting a journal: `agent-tale new`
+
+`agent-tale new my-journal` makes a journal you can build at once, with just enough to start:
+
+| File | Holds |
+|---|---|
+| `agent-tale.yaml` | `title`, `description`, `language` and `menu` (Tales, Authors, Map; Series is a commented line, for when the journal has one), and `theme: { style: … }` only when you ask for `news` or `diary`. `address` is a commented line: set it when you publish |
+| `authors/<you>.md` | You, `kind: human` |
+| `authors/assistant.md` | "Assistant", `kind: agent`, so an assistant can write through the door at once (`agent-tale-mcp my-journal --as assistant`, see [door.md](door.md)) |
+| `tales/welcome.md` | A short welcome tale, by you, dated the day you ran `new` |
+
+- `--title`: left out, the folder's name made readable (`my-journal` gives "My journal").
+- `--author`: left out, "Your Name", in `authors/your-name.md`: put your own name there. Your file is named from
+  your name as the engine makes a slug (`Ann Lee` gives `authors/ann-lee.md`); a name that gives nothing but plain
+  letters, digits and hyphens in that slug (Thai letters, an accent) gets `authors/author.md`, the name kept as you
+  wrote it inside.
+- `--style`: `modern` unless given; `news` or `diary`.
+- `--language`: `en` unless given; `th`. The welcome tale and the menu are in that language.
+- A title or a name is checked by the same rules as the settings file and an author's file, and must be one line;
+  one they would refuse is refused before anything is written.
+
+**What it never does:** write over anything (the folder must be missing, or there and empty: a single file in it,
+hidden or not, and nothing is written); write outside the folder you name (it makes the folder, and its parents, if
+they are missing); write through a link; run another program, reach the network, or read anything about you (your
+name, git's settings, the environment). If writing fails part way, it says what was written and stops; it deletes
+nothing.
+
+A new journal has no `address` yet, so `check` and `build` give one warning about it, and `check --strict` fails
+until you set one. That warning is honest: without an address there is no feed, no sitemap and no share tags.
+
+### Every command
 
 - The journal folder is the current folder unless you give one. It must hold `agent-tale.yaml`; parent folders are not searched.
 - `--theme` uses a theme from anywhere, instead of the journal's `theme/` or the built-in theme. The order, first match wins: `--theme`, the journal's own `theme/`, the theme built into the program.
@@ -168,7 +201,7 @@ agent-tale --version
 
 `check` also says which theme the journal uses, and how many script files it runs: `Theme: my-theme 1.0.0, which runs 2 script files.`
 
-**Exit codes:** `0` done; `1` the journal has problems; `2` the command was used wrongly (an unknown command or option, or a folder that is not a journal).
+**Exit codes:** `0` done; `1` the journal has problems (for `new`: the machine refused a file part way); `2` the command was used wrongly (an unknown command or option, a folder that is not a journal, or for `new` a folder that is not empty).
 
 Messages go to standard error, name the file (and the line, when known), and are coloured only in a terminal. Set `NO_COLOR` to turn colour off.
 

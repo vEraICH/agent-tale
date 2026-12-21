@@ -2,8 +2,8 @@
 
 > Status: **built through stage 6, and live.** Direction decided by Vashira on 2026-12-18. Agent-Tale 0.1.0 was
 > released on 2026-12-19, VRA Lab was relaunched on it the same day, and the Node version was removed (tag
-> `node-final`). Still to come: the default theme and `new` (rust-09), the remote door (rust-07), releases for other
-> systems (rust-08), analytics (rust-12). The board is `TASKS.md`.
+> `node-final`). The default theme and `new` are built on `develop` (rust-09), not released yet. Still to come: the
+> remote door (rust-07), releases for other systems (rust-08), analytics (rust-12). The board is `TASKS.md`.
 > This document keeps its name. It was written as the plan, and it is now the record: the decisions table is the
 > authority, and the sections after it describe the design as decided, with what changed noted in the table.
 > Written by Merlin. Product direction: `docs/product/manifesto.md`.
@@ -115,7 +115,7 @@ libraries to include. That is why one program or two is a packaging choice and n
 | `core` | library | Frontmatter rules, wikilinks, reading time, the graph and its traversal. Must match the Node core (see "Reference outputs"). |
 | `render` | library | Markdown to HTML, templates, feeds, sitemap, `.md` copies, `llms.txt`, share images. |
 | `door` (`agent-tale-door`) | library | The operations and the door's rules: read, create a tale, revise it with a reason (later: answer). One set, used by every way in. Two stores: files on disk (levels 0 and 1), commits to the journal's repo (level 2). |
-| `agent-tale` | program | `build`, `check`, `dev` (later: `new`). No door, and no MCP code. |
+| `agent-tale` | program | `new`, `build`, `check`, `dev`. No door, and no MCP code. |
 | `agent-tale-mcp` | program | The door over MCP: the local door over a pipe now, the remote door over HTTPS with sign-in later. |
 
 The memory tools of the old MCP server do not come along (manifesto, 2026-12-16).
