@@ -58,11 +58,11 @@ pub fn token() -> Option<String> {
     random::<32>().map(|bytes| text(&bytes))
 }
 
-/// The SHA-256 of a text.
-pub fn hash(value: &str) -> [u8; 32] {
+/// The SHA-256 of a text, or of bytes.
+pub fn hash(value: impl AsRef<[u8]>) -> [u8; 32] {
     let mut out = [0u8; 32];
     // A SHA-256 output is always 32 bytes, so the lengths cannot differ.
-    out.copy_from_slice(Sha256::hash(value.as_bytes()).as_ref());
+    out.copy_from_slice(Sha256::hash(value.as_ref()).as_ref());
     out
 }
 

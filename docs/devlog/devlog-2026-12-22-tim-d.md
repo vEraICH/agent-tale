@@ -40,3 +40,19 @@ No real GitHub App and no real Claude has touched it. The first real sign-in is 
 - Whether a second person can sign in to a GitHub App set to "Only on this account". GitHub's documents don't say.
 - Whether a real Claude sends an `Origin` to `/token`: the door refuses a wrong one on every path.
 - A crowd can stop a sign-in from finishing while it keeps on (`docs/door.md`, "What a crowd can still do").
+
+## Later the same day: the pages, designed
+
+Merlin's note: the plain pages were the brief's doing, and every page a person sees should look good. Built to the
+design Vashira approved (`docs/design/sign-in/`), with the flow, the sealing and the counts untouched.
+
+- The look sits behind one small type (`remote/look.rs`): the stylesheet as given, the default theme's font and its
+  licence, served from a folder named by a hash of all three. The pages hold words and classes only.
+- Two of the sentences for the message pages were not true of every case in the code, so they changed, and the
+  comment on #100 says which.
+- **Headless Chrome with `--host-resolver-rules` and a throwaway certificate runs the flow under the real
+  `https://door.example.com`**, with `claude.ai` answered locally. Over its debugging protocol it reports policy
+  violations, which the browser extension does not. No dependency: Node has a WebSocket built in. Break the policy on
+  purpose first, to see that the listener hears it.
+- That run also walked the redirect chain to `claude.ai`, which the first report listed as not tried.
+- The font is by far the largest thing a stranger can ask for (89 KB). Not limited in all yet: raised on the PR.

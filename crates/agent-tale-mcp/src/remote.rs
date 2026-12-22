@@ -18,6 +18,7 @@
 //!
 //! It calls out only to GitHub (`github.rs`): to sign someone in, and for `--remote-check`.
 
+mod look;
 mod oauth;
 mod pages;
 #[cfg(test)]
@@ -619,6 +620,8 @@ struct Door {
     github: Arc<GitHub>,
     /// Its key is new at each start, so a restart undoes everything sealed before.
     sealer: Sealer,
+    /// The sign-in pages and their look.
+    frame: pages::Frame,
     /// What sealed values' ages are counted from.
     started: Instant,
     /// Seconds the tests say have passed besides.
@@ -721,6 +724,7 @@ impl Door {
             sign_ins: Arc::default(),
             github: Arc::new(github),
             sealer: Sealer::new()?,
+            frame: pages::Frame::new(&settings.origin),
             started: Instant::now(),
             #[cfg(test)]
             skew: std::sync::atomic::AtomicU64::new(0),

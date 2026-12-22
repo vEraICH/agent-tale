@@ -18,6 +18,8 @@ enum Redirects {
 #[derive(Debug)]
 pub struct App {
     pub client_id: &'static str,
+    /// What the consent page calls it. The door's own word for it, never the request's.
+    pub name: &'static str,
     /// The host of the `client_id`, which the consent page shows.
     pub host: &'static str,
     redirects: Redirects,
@@ -26,11 +28,13 @@ pub struct App {
 pub const APPS: [App; 2] = [
     App {
         client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+        name: "claude.ai",
         host: "claude.ai",
         redirects: Redirects::Exactly("https://claude.ai/api/mcp/auth_callback"),
     },
     App {
         client_id: "https://claude.ai/oauth/claude-code-client-metadata",
+        name: "Claude Code",
         host: "claude.ai",
         redirects: Redirects::Loopback,
     },

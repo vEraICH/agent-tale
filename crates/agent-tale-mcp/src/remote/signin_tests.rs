@@ -491,8 +491,15 @@ fn invalid_grant() -> (u16, String) {
 
 fn assert_page_headers(page: &Page) {
     let policy = page.header("content-security-policy");
+    assert!(
+        !policy.contains("unsafe") && !policy.contains("data:"),
+        "{policy}"
+    );
+    assert!(!page.body.contains("style=") && !page.body.contains("<style"));
     for part in [
         "default-src 'none'",
+        "style-src 'self'",
+        "font-src 'self'",
         "frame-ancestors 'none'",
         "base-uri 'none'",
         "form-action ",
@@ -507,6 +514,83 @@ fn assert_page_headers(page: &Page) {
     ] {
         assert_eq!(page.header(name), value, "{name}: {}", page.head);
     }
+}
+
+// ─── The pages' files ───
+
+/// The stylesheet's address, as the consent page gives it.
+fn stylesheet(h: &Harness) -> String {
+    let page = h.get(&authorize_path(WEB, &[]), &[]);
+    between(&page.body, "<link rel=\"stylesheet\" href=\"", "\"")
+}
+
+#[test]
+fn the_pages_files_come_from_the_door_and_may_be_kept() {
+    // Like the pages, they are for a person's browser, which can be anywhere.
+    let h = Harness::with(
+        &[("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21")],
+        Limits::DEFAULT,
+    );
+    let css = stylesheet(&h);
+    assert!(
+        css.starts_with("/look/") && css.ends_with("/sign-in.css"),
+        "{css}"
+    );
+    for (name, kind, holds) in [
+        ("sign-in.css", "text/css; charset=utf-8", "@font-face"),
+        ("instrument-sans.woff2", "font/woff2", "wOF2"),
+        (
+            "OFL.txt",
+            "text/plain; charset=utf-8",
+            "SIL OPEN FONT LICENSE",
+        ),
+    ] {
+        let path = css.replace("sign-in.css", name);
+        let file = h.get(&path, &[]);
+        assert_eq!(file.status, 200, "{path}");
+        assert_eq!(file.header("content-type"), kind, "{path}");
+        assert_eq!(
+            file.header("cache-control"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(file.header("x-content-type-options"), "nosniff");
+        assert_eq!(file.header("set-cookie"), "");
+        assert!(file.body.contains(holds), "{path}");
+        // A browser asks for a font as a page of this origin would.
+        let own = h.get(&path, &[&format!("Origin: {DOOR}")]);
+        assert_eq!(own.status, 200, "{path}");
+        assert_eq!(h.get(&path, &["Origin: https://evil.example"]).status, 403);
+        assert_eq!(h.submit(&path, &[], &[]).status, 405, "{path}");
+    }
+    let folder = css.replace("sign-in.css", "");
+    for path in [
+        "/look/sign-in.css".to_owned(),
+        folder.clone(),
+        format!("{folder}pages.rs"),
+        format!("{folder}../../healthz"),
+    ] {
+        let answer = h.get(&path, &[]);
+        assert_eq!(answer.status, 404, "{path}: {}", answer.body);
+        assert_eq!(answer.header("cache-control"), "", "{path}");
+    }
+}
+
+#[test]
+fn the_pages_files_are_counted_with_the_pages() {
+    let limits = Limits {
+        pages_per_minute: 3,
+        ..Limits::DEFAULT
+    };
+    let h = Harness::with(&[], limits);
+    let css = stylesheet(&h);
+    assert_eq!(h.get(&css, &[]).status, 200);
+    assert_eq!(h.get(&css, &[]).status, 200);
+    let spent = h.get(&css, &[]);
+    assert_eq!(spent.status, 429);
+    assert_eq!(spent.header("cache-control"), "no-store");
+    assert!(spent.body.contains("Too many tries just now."));
+    // It takes nothing from the counts of `/mcp` or `/healthz`.
+    assert_eq!(h.get("/healthz", &[]).status, 200);
 }
 
 // ─── The whole way through ───
@@ -960,11 +1044,8 @@ fn only_the_number_on_the_list_gets_in() {
         assert_eq!(page.status, 403, "{number} {login}");
         assert_eq!(page.header("location"), "");
         assert_page_headers(&page);
-        assert!(page.body.contains("not on this door's list"));
-        assert!(
-            page.body
-                .contains("give the door's owner your GitHub username")
-        );
+        assert!(page.body.contains("This account is not on the list."));
+        assert!(page.body.contains("Send the owner your GitHub username."));
         for name in ["ann", "bo", "mallory"] {
             assert!(!page.body.contains(&format!("{name}-gh")), "{}", page.body);
             assert!(

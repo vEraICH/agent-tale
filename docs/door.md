@@ -202,11 +202,13 @@ The door signs people in through a GitHub App that you own. You make it once. It
 
 ### What you see when you sign in
 
-1. **The door's page, "Allow this app?"** It names the app by the host of its identity (`claude.ai`), where the answer goes, the door's address, and what allowing means. For Claude Code it adds that any program on your computer could be asking. It has two buttons, **Allow** and **Cancel**. It names no account or journal, because anyone can open it.
+1. **The door's page, "Allow claude.ai?"** (or "Allow Claude Code?"). It names the app and the host of its identity (`claude.ai`), where the answer goes, the door's address, and what allowing means. For Claude Code it adds that any program on your computer could be asking. It has two buttons, **Allow** and **Cancel**. It names no account or journal, because anyone can open it.
 2. **GitHub's own page**, on github.com. Choose your account and authorise your app.
 3. **Back to Claude.** You are signed in.
 
-Other pages the door can show: **"Not on this door's list"** (the account you chose on GitHub is not in `AGENT_TALE_DOOR_ACCOUNTS`; give the owner your GitHub username), and **"Sign-in stopped"** (with why: the page is over ten minutes old, GitHub did not answer, and so on). In both cases go back to Claude and start again.
+Other pages the door can show say that nothing was allowed, why, and what to do: **"This account is not on the list."** (the account you chose on GitHub is not in `AGENT_TALE_DOOR_ACCOUNTS`; give the owner your GitHub username), "This sign-in has expired.", "GitHub did not answer." and so on. In each case go back to Claude and connect again.
+
+The pages follow your browser's light or dark setting. Their stylesheet and font come from the door itself, and nothing from anywhere else ([the design](design/sign-in/README.md)).
 
 **Press Allow only for a sign-in you started yourself.** Anyone can send you a link to the door's first page with their own sign-in inside it. If you then allow and sign in, the answer goes to claude.ai carrying their mark, and it is claude.ai that must refuse it, as it was not your session that asked. The door cannot check that.
 
@@ -228,6 +230,7 @@ Other pages the door can show: **"Not on this door's list"** (the account you ch
 | `POST /authorize` | the consent page | Allow: on to GitHub. Cancel: back to the app with `access_denied` |
 | `GET /callback` | GitHub, through the browser | Asks GitHub who this is. A listed account goes back to the app with a code |
 | `POST /token` | the app | Swaps the code, or a refresh token, for tokens |
+| `GET /look/<hash>/…` | the person's browser | The sign-in pages' stylesheet, font and the font's licence. A browser may keep them for a year |
 
 Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. Every refusal closes its connection.
 
@@ -260,7 +263,7 @@ The door answers an app only at an address it knows: for the Claude apps exactly
 | Connections at once | 64 in all, 8 from one address | Beyond them, a connection is closed unread. **Behind a proxy (`AGENT_TALE_DOOR_PROXIES` set), the limit of 8 from one address is not applied**: every connection comes from the proxy, so only the total of 64 applies |
 | Requests to `/mcp` and `/healthz` | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
 | Requests of a signed-in account, to `/mcp` | 120 a minute, over all its tokens | An allowance of its own: these are not counted against any address, and a crowd of strangers cannot use it up. A request with no token or a wrong one is counted by address, as above |
-| The sign-in pages and both metadata | 60 a minute from one address, none in all | They cost nothing to answer, so a crowd does not stop them for you |
+| The sign-in pages, their files and both metadata | 60 a minute from one address, none in all | They cost nothing to answer, so a crowd does not stop them for you |
 | `/token` | 60 a minute from one address, none in all | Claude asks once an hour |
 | Returns from GitHub that make the door call GitHub | 10 a minute from one address, 120 in all | Each costs a call with your app's secret |
 | Refreshes of one sign-in | 10 a minute | Claude needs one an hour |
@@ -270,7 +273,7 @@ The door answers an app only at an address it knows: for the Claude apps exactly
 
 ### What a crowd can still do to someone who wants to sign in
 
-- **Stop you finishing, while they keep at it.** A stranger can press Allow and then come back to `/callback` with a made-up code, which makes the door ask GitHub. Twelve or more addresses doing that fill the 120 a minute, and then your own return from GitHub gets "Too many sign-ins at once" (429). The same crowd can keep all 4 calls to GitHub busy if GitHub is slow (503). Sign-ins you already have go on working.
+- **Stop you finishing, while they keep at it.** A stranger can press Allow and then come back to `/callback` with a made-up code, which makes the door ask GitHub. Twelve or more addresses doing that fill the 120 a minute, and then your own return from GitHub gets "Too many tries just now." (429). The same crowd can keep all 4 calls to GitHub busy if GitHub is slow (503). Sign-ins you already have go on working.
 - **Fill the 64 places for connections** (above).
 - **What GitHub does** about many bad codes for one app is not known to us.
 

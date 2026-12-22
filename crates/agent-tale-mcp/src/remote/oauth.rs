@@ -24,7 +24,8 @@ use hyper::{Method, Request, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
-use super::{Body, Door, Log, MCP_PATH, METADATA_PATH, not_allowed, pages, text as plain_answer};
+use super::pages::{self, Message};
+use super::{Body, Door, Log, MCP_PATH, METADATA_PATH, look, not_allowed, text as plain_answer};
 use crate::apps;
 use crate::github::{Answer, Tokens};
 use crate::seal::{self, Kind, Secret};
@@ -89,6 +90,8 @@ pub fn serves(path: &str) -> bool {
     ]
     .contains(&path)
         || path.strip_prefix(METADATA_PATH) == Some(MCP_PATH)
+        // The pages' stylesheet and font.
+        || path.starts_with(look::PREFIX)
 }
 
 /// An answer from `/token`: JSON that is never kept.
@@ -255,13 +258,15 @@ impl Door {
     ) -> Response<Body> {
         // These cost nothing to answer, so a crowd is held back by address only.
         if let Err(seconds) = self.pages.take(ip) {
-            return after(
-                pages::stopped(
-                    StatusCode::TOO_MANY_REQUESTS,
-                    "Too many requests from your address. Wait a minute.",
-                ),
-                seconds,
-            );
+            let status = StatusCode::TOO_MANY_REQUESTS;
+            return after(self.frame.stopped(status, Message::TooMany), seconds);
+        }
+        if path.starts_with(look::PREFIX) {
+            return match self.frame.file(path) {
+                Some(file) if method == Method::GET => file,
+                Some(_) => not_allowed("GET"),
+                None => plain_answer(StatusCode::NOT_FOUND, ""),
+            };
         }
         match (path, method) {
             (AUTHORIZE_PATH, Method::GET) => self.consent(&request),
@@ -328,17 +333,14 @@ impl Door {
             params.push(("state", state));
         }
         params.push(("iss", &self.settings.origin));
-        pages::redirect(&wire::with_query(redirect, &params))
+        self.frame.redirect(&wire::with_query(redirect, &params))
     }
 
     /// `GET /authorize`: anyone can send it, so it keeps nothing.
     fn consent(&self, request: &Request<Incoming>) -> Response<Body> {
         let unproven = || {
-            pages::stopped(
-                StatusCode::BAD_REQUEST,
-                "This link does not name an app this door knows, at an address that app may be \
-                 answered at. Nothing was sent anywhere.",
-            )
+            self.frame
+                .stopped(StatusCode::BAD_REQUEST, Message::UnknownLink)
         };
         let Some(params) = wire::parse(request.uri().query().unwrap_or_default()) else {
             return unproven();
@@ -403,15 +405,14 @@ impl Door {
             )
         });
         let (Some(tie), Some(sealed)) = (tie, sealed) else {
-            return pages::stopped(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "The door cannot go on now.",
-            );
+            let status = StatusCode::SERVICE_UNAVAILABLE;
+            return self.frame.stopped(status, Message::DoorProblem);
         };
         // The form's redirects: the door itself, GitHub's page, and this app's address.
         let form_action = format!("'self' {} {}", self.github.origin(), answer.origin);
-        let mut response = pages::consent(&pages::Consent {
-            app: apps::APPS[app].host,
+        let mut response = self.frame.consent(&pages::Consent {
+            name: apps::APPS[app].name,
+            from: apps::APPS[app].host,
             answer: &answer.host,
             loopback: answer.loopback,
             door: &self.settings.url,
@@ -424,13 +425,7 @@ impl Door {
 
     /// `POST /authorize`: the person pressed Allow or Cancel on the page this door showed them.
     async fn decide(&self, request: Request<Incoming>) -> Response<Body> {
-        let elsewhere = || {
-            pages::stopped(
-                StatusCode::FORBIDDEN,
-                "This was not sent by the page this door showed in this browser, or that page is \
-                 more than ten minutes old.",
-            )
-        };
+        let elsewhere = || self.frame.stopped(StatusCode::FORBIDDEN, Message::Expired);
         // Another origin is refused before this; here, saying none is refused too.
         if !request.headers().contains_key(header::ORIGIN) {
             return elsewhere();
@@ -438,7 +433,7 @@ impl Door {
         let tie = cookie(&request, FORM_COOKIE).map(str::to_owned);
         let params = match form(request, self.limits.form_bytes, self.limits.form_time).await {
             Ok(params) => params,
-            Err(status) => return pages::stopped(status, "The form could not be read."),
+            Err(status) => return self.frame.stopped(status, Message::Expired),
         };
         let value = |name: &str| wire::one(&params, name).ok().flatten();
         let Some(data) = value("form").and_then(|f| self.sealer.open::<Form>(Kind::Form, f)) else {
@@ -459,10 +454,8 @@ impl Door {
         let (Some(github_state), Some(verifier), Some(id)) =
             (seal::token(), seal::token(), seal::random::<16>())
         else {
-            return pages::stopped(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "The door cannot go on now.",
-            );
+            let status = StatusCode::SERVICE_UNAVAILABLE;
+            return self.frame.stopped(status, Message::DoorProblem);
         };
         let to_github = wire::with_query(
             &self.github.authorize,
@@ -489,12 +482,10 @@ impl Door {
                 id,
             },
         ) else {
-            return pages::stopped(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "The door cannot go on now.",
-            );
+            let status = StatusCode::SERVICE_UNAVAILABLE;
+            return self.frame.stopped(status, Message::DoorProblem);
         };
-        let mut response = pages::redirect(&to_github);
+        let mut response = self.frame.redirect(&to_github);
         set_cookie(&mut response, SIGN_IN_COOKIE, &going, PAGE_TIME.as_secs());
         response
     }
@@ -506,11 +497,8 @@ impl Door {
     /// `GET /callback`: GitHub sends the browser back.
     async fn callback(&self, ip: IpAddr, request: &Request<Incoming>) -> Response<Body> {
         let elsewhere = || {
-            pages::stopped(
-                StatusCode::BAD_REQUEST,
-                "This sign-in did not start in this browser, has been used, or is more than ten \
-                 minutes old.",
-            )
+            self.frame
+                .stopped(StatusCode::BAD_REQUEST, Message::Expired)
         };
         let Some(going) = cookie(request, SIGN_IN_COOKIE)
             .and_then(|c| self.sealer.open::<Going>(Kind::SignIn, c))
@@ -539,19 +527,12 @@ impl Door {
         };
         // From here it costs a call to GitHub.
         if let Err(seconds) = self.callbacks.take(ip) {
-            return after(
-                pages::stopped(
-                    StatusCode::TOO_MANY_REQUESTS,
-                    "Too many sign-ins at once. Wait a minute.",
-                ),
-                seconds,
-            );
+            let status = StatusCode::TOO_MANY_REQUESTS;
+            return after(self.frame.stopped(status, Message::TooMany), seconds);
         }
         let busy = || {
-            pages::stopped(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "GitHub could not be asked just now. Nothing was allowed.",
-            )
+            let status = StatusCode::SERVICE_UNAVAILABLE;
+            self.frame.stopped(status, Message::GitHubSilent)
         };
         let found = self.ask_who(code.to_owned(), going.verifier.clone()).await;
         let (number, tokens) = match found {
@@ -565,27 +546,20 @@ impl Door {
                 self.log.say(&format!(
                     "agent-tale-mcp: sign-in: GitHub did not accept the code ({why})"
                 ));
-                return pages::stopped(
-                    StatusCode::BAD_REQUEST,
-                    "GitHub did not accept this sign-in. If it happens again, tell the door's \
-                     owner.",
-                );
+                let status = StatusCode::BAD_REQUEST;
+                return self.frame.stopped(status, Message::GitHubRefused);
             }
             Found::NoExpiry => {
                 self.log.say(NO_EXPIRY);
-                return pages::stopped(
-                    StatusCode::FORBIDDEN,
-                    "The door's GitHub App gives tokens that never run out, which this door does \
-                     not take. Tell the door's owner to turn on \"Expire user authorization \
-                     tokens\".",
-                );
+                return self.frame.stopped(StatusCode::FORBIDDEN, Message::NoExpiry);
             }
         };
         let Some(account) = self.settings.accounts.iter().find(|a| a.number == number) else {
             // GitHub's tokens are dropped here.
             self.log
                 .say("agent-tale-mcp: sign-in: an account that is not on the list was refused");
-            return pages::not_listed();
+            let status = StatusCode::FORBIDDEN;
+            return self.frame.stopped(status, Message::NotListed);
         };
         let now = Instant::now();
         let grant = Grant {
@@ -600,8 +574,15 @@ impl Door {
             },
             cookie: going.id,
         };
-        let Some(code) = store(&self.sign_ins).code_for(grant, now) else {
-            return elsewhere();
+        let code = store(&self.sign_ins).code_for(grant, now);
+        let Some(code) = code else {
+            // Another return with this cookie got there first, or there is no randomness.
+            return if store(&self.sign_ins).used(&going.id) {
+                elsewhere()
+            } else {
+                let status = StatusCode::SERVICE_UNAVAILABLE;
+                self.frame.stopped(status, Message::DoorProblem)
+            };
         };
         self.log
             .say("agent-tale-mcp: sign-in: a listed account signed in");
