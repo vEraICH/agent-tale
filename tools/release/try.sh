@@ -119,6 +119,8 @@ remote_in_empty_root() {
   local chroot_bin log pid port i health mcp status
   chroot_bin=$(command -v chroot || echo /usr/sbin/chroot)
   log="$fresh/remote.log"
+  # Made here, so that it is there to read however soon the door gets to it.
+  : > "$log"
   $as_root env -i "${door_settings[@]}" PORT=0 "$chroot_bin" \
     --userspec="$(id -u):$(id -g)" "$jail" /agent-tale-mcp --remote 2> "$log" &
   pid=$!
