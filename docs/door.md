@@ -137,6 +137,13 @@ A wrong setting stops the door with one sentence for each, naming the setting an
 
 **For Claude, the allowed ranges are Anthropic's outbound ones.** Anthropic's page [IP addresses](https://platform.claude.com/docs/en/api/ip-addresses) says connectors come from `160.79.104.0/21` or `153.61.216.0/21`, so both are needed: `AGENT_TALE_DOOR_ALLOW=160.79.104.0/21,153.61.216.0/21`. They are not built in, because Anthropic can change them; read that page when you set it. Behind a proxy, `AGENT_TALE_DOOR_PROXIES` must be set too, or every caller looks like the proxy.
 
+**Listing the ranges is what protects your own calls.** The door takes 600 requests a minute, and it cannot yet tell who is asking.
+
+- **With no ranges**, every address shares that one count. This holds a crowd back, but a stranger can fill it: ten addresses sending 60 requests a minute each are enough, and then your own calls get 429 too.
+- **With ranges**, an address outside them gets 403 on `/mcp` and is not counted. On the paths open to everyone, the addresses outside the ranges share a count of 600 of their own. So they cannot use up the count of the addresses you listed.
+- **A range you share with others does not keep them out.** Anthropic's ranges carry the calls of everyone who uses Claude, so someone who adds your door's address to their own Claude is inside them. Sign-in (rust-07c) is what must tell them apart.
+- **It does not protect the places for connections.** There are 64 for everyone. With no proxy in front, strangers at eight addresses can hold them all, and then your connection is closed unread.
+
 ### Its three paths
 
 | Path | Answer |
@@ -145,7 +152,7 @@ A wrong setting stops the door with one sentence for each, naming the setting an
 | `/mcp` | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`. So far no token is ever valid |
 | `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | The protected resource metadata (RFC 9728): its `resource` is `AGENT_TALE_DOOR_URL` exactly, and its `authorization_servers` holds the door's own origin, the issuer that rust-07c builds |
 
-Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header. Every refusal closes its connection.
+Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header. Every refusal closes its connection.
 
 ### Its limits
 
@@ -155,9 +162,9 @@ Every other path is 404; another method on these paths is 405. A request with an
 | A request's headers | 16 KiB in all, at most 64 headers | A request from Claude carries a token and a few headers; 431 beyond |
 | Headers, and an idle connection | 10 seconds | A slow sender does not hold a place: the clock starts whenever the door waits for a request's headers |
 | One request, once its headers are in | 30 seconds | 503 after it |
-| Connections at once | 64 in all, 8 from one address | Beyond them, a connection is closed unread. Behind a proxy every connection comes from the proxy, so there only the total applies |
-| Requests | 60 a minute from one address, 600 in all | 429 with `Retry-After` beyond them |
-| Its counters | At most 4,096 addresses at once | They live in memory only; beyond 4,096, new addresses share one count, so many addresses cannot grow it without end |
+| Connections at once | 64 in all, 8 from one address | Beyond them, a connection is closed unread. **Behind a proxy (`AGENT_TALE_DOOR_PROXIES` set), the limit of 8 from one address is not applied**: every connection comes from the proxy, so only the total of 64 applies |
+| Requests | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
+| Its counters | At most 4,096 addresses at once in each of the two counts | They live in memory only; beyond 4,096, new addresses share one count, so many addresses cannot grow it without end |
 | Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand within 5 seconds, and exits 0 |
 
 ### What it writes down

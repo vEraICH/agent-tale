@@ -11,12 +11,15 @@
 ## This session (2026-12-22)
 
 - `crates/agent-tale-mcp/src/remote.rs`: settings, limits, the `who()` seam, the server, `--remote-check`.
-- `tests/remote.rs` (12) and unit tests in `remote.rs` (13); `try.sh` runs the remote check and the remote door in the
-  empty root. 658 tests.
+- `tests/remote.rs` (17) and unit tests in `remote.rs` (13); `try.sh` runs the remote check and the remote door in the
+  empty root. 663 tests.
+- Merlin's review of #98: fixed the `JoinSet` that was never joined (memory), and strangers spending the shared rate
+  (refused-for-where-it-comes-from is not counted; outside the ranges has its own count).
 
 ## Next
 
-Merlin's review of rust-07b; then rust-07c.
+Merlin's second look at #98; then rust-07c. Open for Vashira: strangers can still hold all 64 connection places
+(no proxy); not fixed, written in `docs/door.md`.
 
 ## Good to know
 

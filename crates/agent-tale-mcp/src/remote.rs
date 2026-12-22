@@ -329,7 +329,8 @@ impl Limits {
 }
 
 /// Requests per minute, per address and in all, in fixed windows of a minute. Its memory is
-/// bounded: at most `addresses_counted` addresses, and the rest share one count.
+/// bounded: at most `addresses_counted` addresses, and the rest share one count. The door has two:
+/// with allowed ranges set, the addresses outside them are counted apart.
 struct Rate {
     limits: Limits,
     state: Mutex<RateState>,
@@ -479,7 +480,10 @@ impl rmcp::ServerHandler for Nothing {}
 struct Door {
     settings: Settings,
     limits: Limits,
+    /// The count of those who may call: every address, or those in the allowed ranges.
     rate: Rate,
+    /// The count of the addresses outside the allowed ranges, on the paths open to them.
+    outside: Rate,
     mcp: StreamableHttpService<Nothing, LocalSessionManager>,
 }
 
@@ -531,6 +535,7 @@ impl Door {
         );
         Self {
             rate: Rate::new(limits),
+            outside: Rate::new(limits),
             settings,
             limits,
             mcp,
@@ -572,12 +577,8 @@ impl Door {
         let Some(ip) = self.caller_address(peer, &request) else {
             return text(StatusCode::BAD_REQUEST, "");
         };
-        if let Err(seconds) = self.rate.take(ip) {
-            let mut r = text(StatusCode::TOO_MANY_REQUESTS, "");
-            r.headers_mut()
-                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
-            return r;
-        }
+        // First, what is refused for where it comes from. It is refused before any count, so it
+        // spends nothing of the allowance of those who may call.
         if let Some(origin) = request.headers().get(header::ORIGIN)
             && !origin
                 .to_str()
@@ -587,6 +588,20 @@ impl Door {
         }
         let path = request.uri().path();
         let method = request.method();
+        let outside =
+            !self.settings.allow.is_empty() && !self.settings.allow.iter().any(|n| n.contains(ip));
+        if outside && path == MCP_PATH {
+            return text(StatusCode::FORBIDDEN, "");
+        }
+        // The other paths are open to every address. Those outside the ranges share a count of
+        // their own, so a crowd of them cannot fill the count of those inside.
+        let rate = if outside { &self.outside } else { &self.rate };
+        if let Err(seconds) = rate.take(ip) {
+            let mut r = text(StatusCode::TOO_MANY_REQUESTS, "");
+            r.headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+            return r;
+        }
         if path == "/healthz" {
             return if method == Method::GET {
                 text(StatusCode::OK, "ok\n")
@@ -604,10 +619,7 @@ impl Door {
         if path != MCP_PATH {
             return text(StatusCode::NOT_FOUND, "");
         }
-        // The MCP endpoint: the allowed ranges, the size, then sign-in, before any MCP code.
-        if !self.settings.allow.is_empty() && !self.settings.allow.iter().any(|n| n.contains(ip)) {
-            return text(StatusCode::FORBIDDEN, "");
-        }
+        // The MCP endpoint: the size, then sign-in, before any MCP code.
         let declared = request
             .headers()
             .get(header::CONTENT_LENGTH)
@@ -660,6 +672,9 @@ pub async fn serve(
     loop {
         let accepted = tokio::select! {
             a = listener.accept() => a,
+            // Let go of each connection that has ended: the set keeps a finished task until it
+            // is joined, so without this the door grows with every connection, for ever.
+            Some(_) = connections.join_next() => continue,
             _ = stop.changed() => break,
         };
         let Ok((stream, peer)) = accepted else {

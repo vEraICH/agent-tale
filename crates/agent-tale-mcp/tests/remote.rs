@@ -413,6 +413,50 @@ fn a_slow_sender_does_not_hold_a_place() {
     );
 }
 
+// ─── What it holds on to ───
+
+/// The door's resident memory in KiB: from `/proc` where there is one, else from `ps`.
+fn resident_kib(pid: u32) -> u64 {
+    let told = std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("VmRSS:"))
+                .map(|v| v.trim().trim_end_matches("kB").trim().to_owned())
+        })
+        .unwrap_or_else(|| {
+            let out = Command::new("ps")
+                .args(["-o", "rss=", "-p", &pid.to_string()])
+                .output()
+                .unwrap_or_else(|e| panic!("ps: {e}"));
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        });
+    told.parse()
+        .unwrap_or_else(|e| panic!("memory {told:?}: {e}"))
+}
+
+/// A host's health checks and passing scanners open connections for as long as the door runs, so
+/// a connection that has ended must leave nothing behind.
+#[test]
+fn memory_does_not_grow_with_the_connections_it_has_served() {
+    let r = Remote::start(&[]);
+    // One connection, taken and answered (200, then 429 past the rate): never closed unread.
+    let serve = |connections: u32| {
+        for i in 0..connections {
+            let c = r.status("GET", "/healthz", &[]);
+            assert!(c == 200 || c == 429, "connection {i}: {c}");
+        }
+    };
+    serve(2_000);
+    let before = resident_kib(r.child.id());
+    serve(10_000);
+    let after = resident_kib(r.child.id());
+    assert!(
+        after.saturating_sub(before) < 4 * 1024,
+        "10,000 connections later: {before} KiB, then {after} KiB"
+    );
+}
+
 // ─── Who is calling ───
 
 #[test]
@@ -485,6 +529,77 @@ fn behind_a_proxy_only_the_trusted_end_of_the_forwarding_header_is_read() {
     }
     // No forwarding header at all, behind a proxy that should have written one: 400.
     assert_eq!(r.status("POST", "/mcp", &["Content-Length: 0"]), 400);
+}
+
+// ─── Whose rate is spent ───
+
+/// A request from `from`, as the one proxy in front would write it: the status it got.
+fn call(r: &Remote, method: &str, path: &str, from: &str, more: &[&str]) -> u16 {
+    let forwarded = format!("X-Forwarded-For: {from}");
+    let mut headers = vec!["Content-Length: 0", forwarded.as_str()];
+    headers.extend_from_slice(more);
+    r.status(method, path, &headers)
+}
+
+const RANGES: [(&str, &str); 2] = [
+    ("AGENT_TALE_DOOR_PROXIES", "1"),
+    ("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21"),
+];
+
+/// Ten strangers, sixty requests each: the whole shared count of a minute.
+fn a_crowd(r: &Remote, method: &str, path: &str, more: &[&str], want: u16) {
+    for stranger in 1..=10 {
+        let from = format!("203.0.113.{stranger}");
+        for i in 0..60 {
+            assert_eq!(
+                call(r, method, path, &from, more),
+                want,
+                "{method} {path} from {from}, request {}",
+                i + 1
+            );
+        }
+    }
+}
+
+#[test]
+fn strangers_outside_the_ranges_do_not_spend_the_allowed_callers_rate() {
+    let owner = "160.79.104.9";
+    let r = Remote::start(&RANGES);
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401);
+    assert_eq!(call(&r, "POST", "/mcp", "203.0.113.1", &[]), 403);
+    a_crowd(&r, "POST", "/mcp", &[], 403);
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401, "after the crowd");
+    // An allowed address still has its own limit: two used above, 58 left.
+    for _ in 0..58 {
+        assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401);
+    }
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 429);
+}
+
+#[test]
+fn strangers_on_the_open_paths_have_a_shared_count_of_their_own() {
+    let r = Remote::start(&RANGES);
+    a_crowd(&r, "GET", "/healthz", &[], 200);
+    // The strangers are held back together: an eleventh gets nothing this minute.
+    assert_eq!(call(&r, "GET", "/healthz", "203.0.113.200", &[]), 429);
+    // The allowed callers are not.
+    assert_eq!(call(&r, "POST", "/mcp", "160.79.104.9", &[]), 401);
+    assert_eq!(call(&r, "GET", "/healthz", "160.79.104.9", &[]), 200);
+}
+
+#[test]
+fn a_request_from_another_origin_spends_nothing() {
+    let r = Remote::start(&[("AGENT_TALE_DOOR_PROXIES", "1")]);
+    let elsewhere = ["Origin: https://evil.example"];
+    a_crowd(&r, "POST", "/mcp", &elsewhere, 403);
+    assert_eq!(call(&r, "POST", "/mcp", "203.0.113.1", &[]), 401);
+}
+
+#[test]
+fn with_no_ranges_a_crowd_is_held_back_by_the_one_shared_count() {
+    let r = Remote::start(&[("AGENT_TALE_DOOR_PROXIES", "1")]);
+    a_crowd(&r, "POST", "/mcp", &[], 401);
+    assert_eq!(call(&r, "POST", "/mcp", "198.51.100.7", &[]), 429);
 }
 
 // ─── What it writes down ───
