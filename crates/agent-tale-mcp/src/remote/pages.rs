@@ -222,8 +222,13 @@ impl Frame {
         let last = words.last.map_or_else(String::new, |last| {
             format!("<p class=\"quiet\">{}</p>\n", wire::html(last))
         });
+        // An expired page can follow a sign-in that did go through: `/callback` loaded again.
+        let label = match why {
+            Message::Expired => "Nothing new was allowed",
+            _ => "Nothing was allowed",
+        };
         let main = format!(
-            "<div>\n<p class=\"label\">Nothing was allowed</p>\n<h1>{title}</h1>\n\
+            "<div>\n<p class=\"label\">{label}</p>\n<h1>{title}</h1>\n\
              <p class=\"lead\">{lead}</p>\n</div>\n<ol class=\"steps side\">\n{steps}</ol>\n{last}",
             title = wire::html(words.title),
             lead = wire::html(words.lead),
@@ -273,6 +278,12 @@ impl Frame {
             &main,
             page_for.form_action,
         )
+    }
+
+    /// Is this the address of a font?
+    pub fn is_font(&self, path: &str) -> bool {
+        let file = self.look.file(path);
+        file.is_some_and(|file| file.content_type.starts_with("font/"))
     }
 
     /// A file of the look. It is named by a hash of its content, so it may be kept for a year.
@@ -402,7 +413,12 @@ mod tests {
         let frame = Frame::new("https://door.example.com");
         for why in ALL {
             let (_, body) = text(frame.stopped(StatusCode::OK, why));
-            assert!(body.contains("<p class=\"label\">Nothing was allowed</p>"));
+            let label = if why == Message::Expired {
+                "Nothing new was allowed"
+            } else {
+                "Nothing was allowed"
+            };
+            assert!(body.contains(&format!("<p class=\"label\">{label}</p>")));
             assert_eq!(body.matches("<li>").count(), 2, "{body}");
             assert_eq!(
                 body.matches("<p class=\"quiet\">").count(),

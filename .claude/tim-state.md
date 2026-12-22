@@ -13,10 +13,14 @@ Reviewed twice: Merlin, and a second reviewer. Next: rust-07d, the tools.
 - rust-07b fixes (#98) and rust-07c1 (#99) merged.
 - rust-07c2: `seal.rs`, `wire.rs`, `apps.rs`, `github.rs`, `signin.rs` (codes, tokens), `remote/oauth.rs`,
   `remote/pages.rs`, `remote/signin_tests.rs` (stand-in GitHub). D55. Tried in real Chrome, not with real GitHub.
+- The pages designed (same PR, #100): `remote/look.rs` and `look/sign-in.css`, design in `docs/design/sign-in/`.
+  A theme changes the look, never the words. rust-07f: themes for these pages; Merlin designs first.
+- Merlin's review of #100: 11 fixes and the font's limit, same PR. Counts by address take `Counted` (IPv6 by /64);
+  a cookie per sign-in, two at most; the refresh token just replaced gets the same pair for 30 s.
 
 ## Next
 
-The two reviews. Then the first real sign-in (Vashira with Merlin), then the rust-07d brief.
+Merlin looks at the fixes and merges. Then the first real sign-in (Vashira with Merlin), then the rust-07d brief.
 
 ## Good to know
 
@@ -43,7 +47,9 @@ The two reviews. Then the first real sign-in (Vashira with Merlin), then the rus
   `cargo --offline` then needs nothing from crates.io.
 - Docker here is colima: mount only folders under the home folder (use `CARGO_TARGET_TMPDIR` or `target/`), and ask
   Docker for its chip (`docker info --format '{{.Architecture}}'`), not `uname -m`.
-- Chrome and the remote door: a temporary `#[ignore]` test serving a door on `http://localhost:8799` with `url` and
-  `origin` overwritten, a stand-in GitHub on 127.0.0.1 and a stand-in app. `__Host-` cookies work on localhost.
-  Loopback app only: never send a made-up code to the real claude.ai.
+- Chrome and the remote door: a temporary `#[ignore]` test serves doors and a stand-in GitHub; a Node script in the
+  scratchpad is a TLS proxy and drives headless Chrome over its debugging protocol, with `--host-resolver-rules`
+  mapping `door.example.com`, `github.test` and `claude.ai` to itself and all else to nothing (so no made-up code
+  reaches the real claude.ai). It hears policy violations; the browser extension does not. Hold `github.test`'s
+  replies to order two tabs' returns; a background tab draws no frames.
 - To sabotage safely: rsync the repo to the scratchpad, `cargo build -p agent-tale` there first, mutate the copy.

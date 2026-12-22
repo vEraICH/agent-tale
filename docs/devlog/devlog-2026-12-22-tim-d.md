@@ -56,3 +56,18 @@ design Vashira approved (`docs/design/sign-in/`), with the flow, the sealing and
   purpose first, to see that the listener hears it.
 - That run also walked the redirect chain to `claude.ai`, which the first report listed as not tried.
 - The font is by far the largest thing a stranger can ask for (89 KB). Not limited in all yet: raised on the PR.
+
+## The review
+
+Merlin and a second reviewer found no way in. Five things to fix before the merge, six small ones, and the font's
+limit. A test was written first for each and seen to fail: 300 of 300 pages answered from one IPv6 /64, two sign-ins
+in one browser both refused, and 7.99 seconds to stop while GitHub hung.
+
+- **A rule that is safe on paper can be hard on a person.** One sign-in cookie, and a lost refresh answer ending a
+  sign-in, were both "correct" and both lock out someone who did nothing wrong.
+- **An address is not a person on IPv6.** The counts now take a `Counted` (an IPv4 address or a /64) and not an
+  `IpAddr`, so a new limit cannot forget it: it would not compile.
+- **Dropping a tokio runtime waits for its blocking threads.** `shutdown_background` does not. The test runs the
+  door as a child process of the test binary and sends it SIGTERM while the stand-in hangs.
+- **In headless Chrome a background tab draws no frames,** so a script waiting on one waits for ever. Bring the tab to
+  the front before a screenshot.

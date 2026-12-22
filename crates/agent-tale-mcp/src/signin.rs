@@ -1,7 +1,8 @@
 //! The store of sign-ins (rust-07c1, rust-07c2, D54, D55): the door's codes and tokens, in memory
 //! only. A restart forgets them all, so no token is ever written anywhere and there is no key to
-//! guard. Only hashes of the door's codes and access tokens are kept. No networking here, and no
-//! clock: the time is passed in.
+//! guard. Only hashes of the door's codes and access tokens are kept, with one exception: the
+//! newest access token itself, for the [`GRACE`] after a refresh, so that it can be given again.
+//! No networking here, and no clock: the time is passed in.
 //!
 //! **One way in.** A sign-in is made only by [`SignIns::exchange`], from a code that
 //! [`SignIns::code_for`] made, for an account on the owner's list: `add` is private.
@@ -26,7 +27,8 @@ pub const SIGN_IN_TIME: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 pub const CODE_TIME: Duration = Duration::from_secs(60);
 /// How long a person has from the consent page to the end of GitHub's page.
 pub const PAGE_TIME: Duration = Duration::from_secs(10 * 60);
-/// How long after a refresh the old refresh token is only refused; later, it ends the sign-in.
+/// How long after a refresh the refresh token just replaced gets the same new pair again; later,
+/// it ends the sign-in.
 pub const GRACE: Duration = Duration::from_secs(30);
 /// The most codes, and the most sign-ins, one account holds; one more ends the oldest.
 pub const PER_ACCOUNT: usize = 8;
@@ -72,11 +74,23 @@ pub struct Issued {
     pub expires_in: u64,
 }
 
+// Without the token: it is never printed.
+impl fmt::Debug for Issued {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Issued")
+            .field("id", &self.id)
+            .field("turn", &self.turn)
+            .finish_non_exhaustive()
+    }
+}
+
 /// What a refresh token leads to.
 #[derive(Debug)]
 pub enum Refresh {
     /// Give a new pair now.
     Ready,
+    /// Give the pair the last refresh gave, once more: its answer may not have arrived.
+    Again(Issued),
     /// GitHub's token runs out first: refresh it with this, then give the new pair.
     AskGitHub(Secret),
     /// This sign-in is asking GitHub already.
@@ -126,6 +140,8 @@ struct SignIn {
     ends: Instant,
     access: [u8; 32],
     access_ends: Instant,
+    /// The access token itself, for the [`GRACE`] after a refresh and no longer.
+    again: Option<Secret>,
     /// How many times it has been refreshed: the turn the newest refresh token names.
     turn: u64,
     /// When the turn last changed.
@@ -271,6 +287,7 @@ impl SignIns {
                 ends,
                 access: seal::hash(&access),
                 access_ends,
+                again: None,
                 turn: 0,
                 turned: now,
                 code: hash,
@@ -303,11 +320,23 @@ impl SignIns {
             return Refresh::Invalid;
         };
         if turn != held.turn {
-            // The one just replaced may be an answer that was lost on the way. Any older, or
-            // that one later, means someone has a copy.
+            // The one just replaced may be an answer that was lost on the way, or two requests
+            // that crossed: the same app gets the same pair, and nothing moves on. Any older,
+            // or that one later, means someone has a copy.
             let just_replaced =
                 turn + 1 == held.turn && now.saturating_duration_since(held.turned) <= GRACE;
-            if turn < held.turn && !just_replaced {
+            if just_replaced {
+                return match &held.again {
+                    Some(access) if held.app == app => Refresh::Again(Issued {
+                        access: access.expose().to_owned(),
+                        id,
+                        turn: held.turn,
+                        expires_in: held.access_ends.saturating_duration_since(now).as_secs(),
+                    }),
+                    _ => Refresh::Invalid,
+                };
+            }
+            if turn < held.turn {
                 self.end(id);
             }
             return Refresh::Invalid;
@@ -345,7 +374,8 @@ impl SignIns {
         }
     }
 
-    /// GitHub did not answer: nothing is used up.
+    /// GitHub did not answer: the door's refresh token is not used up, and GitHub's is kept to
+    /// try again. If GitHub took it all the same, the next try ends the sign-in.
     pub fn github_was_silent(&mut self, id: u64) {
         if let Some(held) = self.held.get_mut(&id) {
             held.asking = false;
@@ -359,6 +389,7 @@ impl SignIns {
         self.by_access.remove(&held.access);
         held.access = seal::hash(&access);
         held.access_ends = held.ends.min(now + TOKEN_TIME);
+        held.again = Some(Secret::new(access.clone()));
         held.turn += 1;
         held.turned = now;
         self.by_access.insert(held.access, id);
@@ -377,7 +408,8 @@ impl SignIns {
         }
     }
 
-    fn clear(&mut self, now: Instant) {
+    /// Forget what has run out. The door does this on a timer as well as when it is used.
+    pub fn clear(&mut self, now: Instant) {
         self.codes
             .retain(|_, c| now.saturating_duration_since(c.authorized) < CODE_TIME);
         let by_access = &mut self.by_access;
@@ -389,6 +421,11 @@ impl SignIns {
             goes_on
         });
         self.used.retain(|_, until| now < *until);
+        for held in self.held.values_mut() {
+            if now.saturating_duration_since(held.turned) > GRACE {
+                held.again = None;
+            }
+        }
     }
 }
 
@@ -421,6 +458,13 @@ pub mod for_tests {
             store.by_access.len(),
             store.used.len(),
         )
+    }
+
+    /// When each of GitHub's access tokens held will end.
+    pub fn github_ends(store: &SignIns) -> Vec<Instant> {
+        let codes = store.codes.values().map(|c| c.github.access_ends);
+        let held = store.held.values().map(|s| s.github.access_ends);
+        codes.chain(held).collect()
     }
 
     /// What a good return from GitHub at `now` would grant this account.
@@ -588,18 +632,25 @@ mod tests {
     }
 
     #[test]
-    fn an_old_refresh_token_is_only_refused_for_thirty_seconds_and_then_ends_the_sign_in() {
+    fn the_refresh_token_just_replaced_gets_the_same_pair_for_thirty_seconds() {
         let mut store = SignIns::default();
         let now = Instant::now();
         let first = sign_in(&mut store, &account(5), now);
         let next = store
             .rotate(first.id, now)
             .unwrap_or_else(|| panic!("no pair"));
-        // Within the grace: refused, and nothing else.
-        let again = store.begin_refresh(first.id, 0, 0, 10, now + GRACE);
-        assert!(matches!(again, Refresh::Invalid));
-        assert!(store.whose(&next.access, now).is_some());
-        // After it: someone has a copy.
+        let Refresh::Again(again) = store.begin_refresh(first.id, 0, 0, 10, now + GRACE) else {
+            panic!("not again");
+        };
+        assert_eq!(
+            (again.access.as_str(), again.turn),
+            (next.access.as_str(), 1)
+        );
+        assert_eq!(again.expires_in, (HOUR - GRACE).as_secs());
+        assert!(!format!("{again:?} {store:?}").contains(&next.access));
+        // After it: the token is kept no longer, and the old one means someone has a copy.
+        store.clear(now + GRACE + SECOND);
+        assert!(store.held.values().all(|s| s.again.is_none()));
         let late = store.begin_refresh(first.id, 0, 0, 10, now + GRACE + SECOND);
         assert!(matches!(late, Refresh::Invalid));
         assert_eq!(store.whose(&next.access, now), None);
@@ -643,7 +694,7 @@ mod tests {
             store.begin_refresh(first.id, 0, 0, 10, later),
             Refresh::Busy
         ));
-        // Silent: nothing is used up, and it may be asked again.
+        // Silent: the sign-in is as it was, and it may be asked again.
         store.github_was_silent(first.id);
         assert!(matches!(
             store.begin_refresh(first.id, 0, 0, 10, later),

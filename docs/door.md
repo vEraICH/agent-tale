@@ -130,7 +130,7 @@ It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it 
 
 | Setting | What it is | If it is missing | If it is wrong |
 |---|---|---|---|
-| `AGENT_TALE_DOOR_URL` | The door's public address, exactly as people reach it: `https://`, the host, an optional port, and the path `/mcp`, such as `https://door.example.com/mcp`. It is the `resource` of the metadata, and its origin (`https://door.example.com`) is the door's own | The door does not start | The door does not start: not `https://`, a path other than `/mcp`, or a user, query or fragment in it |
+| `AGENT_TALE_DOOR_URL` | The door's public address, exactly as people reach it: `https://`, the host, an optional port, and the path `/mcp`, such as `https://door.example.com/mcp`. Its origin (`https://door.example.com`) is the door's own, and the metadata's `resource` is that origin with `/mcp`, in one spelling: the host in small letters and no `:443`, however you wrote it | The door does not start | The door does not start: not `https://`, a path other than `/mcp`, or a user, query or fragment in it |
 | `AGENT_TALE_DOOR_GITHUB_CLIENT_ID` | Your GitHub App's client id | The door does not start | The door does not start: anything but letters, digits, dots and hyphens |
 | `AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET` | Your GitHub App's client secret. The door never prints it | The door does not start | The door does not start: spaces, line breaks or other marks that are not plain letters and signs |
 | `AGENT_TALE_DOOR_ACCOUNTS` | Who may sign in, and as which authors: see [Who may sign in](#who-may-sign-in) | The door does not start | The door does not start, naming the entry by its place |
@@ -223,13 +223,13 @@ The pages follow your browser's light or dark setting. Their stylesheet and font
 | Path | Who calls it | Answer |
 |---|---|---|
 | `GET /healthz` | your host | 200, `ok`. Nothing about the version, the journal or the machine |
-| `/mcp` | Claude, signed in | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`. Each request is answered on its own: there are no MCP sessions, and GET and DELETE get 405 |
-| `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | Claude | The protected resource metadata (RFC 9728): its `resource` is `AGENT_TALE_DOOR_URL` exactly, and its `authorization_servers` holds the door's own origin |
+| `/mcp` | Claude, signed in | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`, and `error="invalid_token"` after it when a token was sent. Each request is answered on its own: there are no MCP sessions, and GET and DELETE get 405 |
+| `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | Claude | The protected resource metadata (RFC 9728): its `resource` is the door's address (`AGENT_TALE_DOOR_URL` in its one spelling), and its `authorization_servers` holds the door's own origin |
 | `GET /.well-known/oauth-authorization-server` | Claude | The door as an authorization server (RFC 8414). Its `issuer` is the door's origin |
 | `GET /authorize` | the person's browser | The consent page. It stores nothing |
 | `POST /authorize` | the consent page | Allow: on to GitHub. Cancel: back to the app with `access_denied` |
 | `GET /callback` | GitHub, through the browser | Asks GitHub who this is. A listed account goes back to the app with a code |
-| `POST /token` | the app | Swaps the code, or a refresh token, for tokens |
+| `POST /token` | the app | Swaps the code, or a refresh token, for tokens. A `resource` that is not this door is refused (`invalid_target`) |
 | `GET /look/<hash>/…` | the person's browser | The sign-in pages' stylesheet, font and the font's licence. A browser may keep them for a year |
 
 Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. Every refusal closes its connection.
@@ -241,16 +241,20 @@ The door's tokens and GitHub's tokens are different things. Claude never sees Gi
 | What | Lasts, and how often it works |
 |---|---|
 | The consent page's form | 10 minutes, in the browser it was shown in |
-| The sign-in, from Allow to GitHub and back | 10 minutes; its cookie signs in once |
+| The sign-in, from Allow to GitHub and back | 10 minutes; its cookie signs in once. One browser may have two on the way at once; a third drops the oldest |
 | The door's code | 60 seconds, once. It is for one app, one address and one verifier. A wrong try uses it up, and a second use ends the sign-in it made |
 | Access token | 1 hour |
-| Refresh token | Once. The new pair stops the old access token. An old one that comes back within 30 seconds is refused and nothing else (an answer may have been lost); later than that, someone has a copy, and the sign-in ends |
+| Refresh token | Once. The new pair stops the old access token. The one just replaced, asked with again by the same app within 30 seconds, gets the same new pair again: an answer may have been lost, or two requests crossed. Later than that, or for an older one, someone has a copy, and the sign-in ends |
 | A sign-in | At most 30 days from GitHub's page, however often it is refreshed |
 | Codes and sign-ins for one account | 8 of each; a ninth ends the oldest |
 
 The door answers an app only at an address it knows: for the Claude apps exactly `https://claude.ai/api/mcp/auth_callback`, and for Claude Code `http://localhost/callback` or `http://127.0.0.1/callback` with any port.
 
+**When GitHub does not answer a refresh** (503), the door's refresh token still works, and the app tries again. GitHub's own refresh token works once: if GitHub took it and its answer was lost or came too late, the next try ends that sign-in, and the person signs in again.
+
 ### Its limits
+
+Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 /64 network, which is what a single connection is commonly given.
 
 | Limit | Number | Why |
 |---|---|---|
@@ -264,20 +268,21 @@ The door answers an app only at an address it knows: for the Claude apps exactly
 | Requests to `/mcp` and `/healthz` | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
 | Requests of a signed-in account, to `/mcp` | 120 a minute, over all its tokens | An allowance of its own: these are not counted against any address, and a crowd of strangers cannot use it up. A request with no token or a wrong one is counted by address, as above |
 | The sign-in pages, their files and both metadata | 60 a minute from one address, none in all | They cost nothing to answer, so a crowd does not stop them for you |
+| The pages' font | 60 a minute in all | It is the one large file (89 KB), so a crowd cannot make the door send it without end. When the count is spent a page uses your system's font, so nobody is stopped |
 | `/token` | 60 a minute from one address, none in all | Claude asks once an hour |
 | Returns from GitHub that make the door call GitHub | 10 a minute from one address, 120 in all | Each costs a call with your app's secret |
 | Refreshes of one sign-in | 10 a minute | Claude needs one an hour |
 | Calls to GitHub | 4 at once (one more waits 1 second, then 503), 8 seconds for a whole sign-in or refresh, 64 KiB read, no redirect followed | Claude gives up on `/token` after 10 seconds. While GitHub hangs, the rest of the door answers as ever |
 | Its counters | At most 4,096 addresses at once in each count | They live in memory only. Beyond 4,096, new addresses share one count on `/mcp` and `/healthz`, and are not counted on the sign-in pages and `/token` |
-| Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand within 5 seconds, and exits 0 |
+| Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand, and exits 0, all within 5 seconds. A request still waiting on GitHub then is cut off |
 
 ### What a crowd can still do to someone who wants to sign in
 
-- **Stop you finishing, while they keep at it.** A stranger can press Allow and then come back to `/callback` with a made-up code, which makes the door ask GitHub. Twelve or more addresses doing that fill the 120 a minute, and then your own return from GitHub gets "Too many tries just now." (429). The same crowd can keep all 4 calls to GitHub busy if GitHub is slow (503). Sign-ins you already have go on working.
+- **Stop you finishing, while they keep at it.** A stranger can press Allow and then come back to `/callback` with a made-up code, which makes the door ask GitHub. Twelve or more addresses (for IPv6, twelve or more /64 networks) doing that fill the 120 a minute, and then your own return from GitHub gets "Too many tries just now." (429). The same crowd can keep all 4 calls to GitHub busy if GitHub is slow (503). Sign-ins you already have go on working.
 - **Fill the 64 places for connections** (above).
 - **What GitHub does** about many bad codes for one app is not known to us.
 
-What a crowd cannot do: push your sign-in out (nothing is kept for a sign-in until GitHub has named a listed account), grow the door's memory, spend the allowance of `/mcp` or `/healthz` through the sign-in pages, or touch your refreshes (they need a token only the door can make; one that must ask GitHub can get 503 while the 4 calls are busy, and uses nothing up).
+What a crowd cannot do: push your sign-in out (nothing is kept for a sign-in until GitHub has named a listed account), grow the door's memory, spend the allowance of `/mcp` or `/healthz` through the sign-in pages, or touch your refreshes (they need a token only the door can make; one that must ask GitHub can get 503 while the 4 calls are busy, and the app tries again).
 
 ### What it keeps in memory about a person
 
@@ -287,10 +292,11 @@ Nothing is written to disk. A restart forgets all of it.
 |---|---|
 | For each sign-in: the GitHub account's number, the login and authors as you wrote them in the settings, GitHub's access and refresh tokens, hashes of the door's code and access token, which app, and when | Until it ends: at most 30 days |
 | The same, for a code not yet swapped | 60 seconds |
+| After a refresh, the new access token itself, to give again if the answer was lost | 30 seconds |
 | A random number that says a sign-in cookie has been used | 10 minutes |
 | The caller's network address, with a count of requests | 1 minute |
 
-In the person's own browser there are two cookies, each for 10 minutes: one ties the consent page to that browser, one carries the sign-in to GitHub and back. Both are only for the door, and only over HTTPS.
+In the person's own browser there are cookies, each for 10 minutes: one ties the consent page to that browser, and one carries each sign-in on the way to GitHub and back (at most two). A sign-in's cookie is cleared when GitHub sends the browser back with its `state`; nothing else touches it. All are only for the door, and only over HTTPS.
 
 ### What it writes down
 

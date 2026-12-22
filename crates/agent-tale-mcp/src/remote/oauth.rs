@@ -12,20 +12,23 @@
 //! GitHub never sees the door's. No code, token, `state`, cookie, secret, query or login is ever
 //! written to the log or to a page.
 
-use std::net::IpAddr;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Incoming;
-use hyper::header::{self, HeaderValue};
+use hyper::header::{self, HeaderMap, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
 use super::pages::{self, Message};
-use super::{Body, Door, Log, MCP_PATH, METADATA_PATH, look, not_allowed, text as plain_answer};
+use super::{
+    Body, Counted, Door, Log, MCP_PATH, METADATA_PATH, look, not_allowed, text as plain_answer,
+    too_many,
+};
 use crate::apps;
 use crate::github::{Answer, Tokens};
 use crate::seal::{self, Kind, Secret};
@@ -39,8 +42,11 @@ pub const SERVER_METADATA_PATH: &str = "/.well-known/oauth-authorization-server"
 
 /// The cookie that ties the consent page's form to the browser it was shown in.
 pub const FORM_COOKIE: &str = "__Host-agent-tale-form";
-/// The cookie that carries a sign-in to GitHub and back.
+/// The cookies that carry sign-ins to GitHub and back: each has this name and a short hash of its
+/// own `state` for GitHub, so that two sign-ins in one browser do not undo each other.
 pub const SIGN_IN_COOKIE: &str = "__Host-agent-tale-sign-in";
+/// The most sign-ins one browser has on the way at once: one more drops the oldest.
+const AT_ONCE: usize = 2;
 /// The longest `state` an app may give.
 const STATE_BYTES: usize = 1024;
 
@@ -70,6 +76,28 @@ struct Going {
     at: u64,
     /// It signs in once.
     id: [u8; 16],
+    /// Which came first of one browser's: seconds are too coarse to say.
+    number: u64,
+}
+
+/// The name of the cookie that goes with this `state` for GitHub.
+fn sign_in_cookie(github_state: &str) -> String {
+    format!(
+        "{SIGN_IN_COOKIE}-{}",
+        seal::text(&seal::hash(github_state)[..8])
+    )
+}
+
+/// Is this a name [`sign_in_cookie`] could have given? Only such a name is ever set.
+fn is_sign_in_cookie(name: &str) -> bool {
+    name.strip_prefix(SIGN_IN_COOKIE)
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|hash| {
+            hash.len() == 11
+                && hash
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
 }
 
 /// What a refresh token holds, sealed.
@@ -123,7 +151,7 @@ fn after(mut response: Response<Body>, seconds: u64) -> Response<Body> {
     response
 }
 
-/// Try again: nothing was used up.
+/// Try again: the door has used up nothing of its own.
 fn unavailable() -> Response<Body> {
     after(
         error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable"),
@@ -144,13 +172,13 @@ pub fn refused_outside() -> Response<Body> {
     error(StatusCode::FORBIDDEN, "invalid_request")
 }
 
+fn cookie_headers(headers: &HeaderMap) -> impl Iterator<Item = &str> {
+    let all = headers.get_all(header::COOKIE).iter();
+    all.filter_map(|v| v.to_str().ok())
+}
+
 fn cookie<'a>(request: &'a Request<Incoming>, name: &str) -> Option<&'a str> {
-    let headers = request
-        .headers()
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok());
-    wire::cookie(headers, name)
+    wire::cookie(cookie_headers(request.headers()), name)
 }
 
 /// A `__Host-` cookie: only for this host, only over HTTPS, out of reach of scripts.
@@ -199,9 +227,10 @@ async fn form(
         .ok_or(StatusCode::BAD_REQUEST)
 }
 
-/// What GitHub said of a code: the person's number with their tokens, or why not.
+/// What GitHub said of a code: the person's number with their tokens, and when the door asked for
+/// them, or why not.
 enum Found {
-    Person(u64, Tokens),
+    Person(u64, Tokens, Instant),
     Refused(&'static str),
     NoExpiry,
     Silent,
@@ -212,7 +241,8 @@ enum Renewed {
     Given(Issued),
     /// The sign-in is over.
     Ended,
-    /// GitHub did not answer: nothing was used up.
+    /// GitHub did not answer: the door's refresh token still works. GitHub's may not, if GitHub
+    /// took it and its answer was lost or late.
     Silent,
 }
 
@@ -224,7 +254,7 @@ impl Door {
     /// One request to a sign-in path, from `ip`.
     pub(super) async fn sign_in_paths(
         &self,
-        ip: IpAddr,
+        ip: Counted,
         request: Request<Incoming>,
     ) -> Response<Body> {
         let path = request.uri().path().to_owned();
@@ -240,18 +270,13 @@ impl Door {
                 response
             };
         }
-        let mut response = self.page_paths(ip, &path, method, request).await;
-        // Whatever happened, the cookie that came back from GitHub has had its use.
-        if path == CALLBACK_PATH {
-            set_cookie(&mut response, SIGN_IN_COOKIE, "", 0);
-        }
-        response
+        self.page_paths(ip, &path, method, request).await
     }
 
     /// The pages and the metadata.
     async fn page_paths(
         &self,
-        ip: IpAddr,
+        ip: Counted,
         path: &str,
         method: Method,
         request: Request<Incoming>,
@@ -262,6 +287,14 @@ impl Door {
             return after(self.frame.stopped(status, Message::TooMany), seconds);
         }
         if path.starts_with(look::PREFIX) {
+            // The font has a count in all as well. A page without it uses the system's font, so a
+            // crowd that spends it stops nobody.
+            if self.frame.is_font(path)
+                && method == Method::GET
+                && let Err(seconds) = self.fonts.take(())
+            {
+                return too_many(seconds);
+            }
             return match self.frame.file(path) {
                 Some(file) if method == Method::GET => file,
                 Some(_) => not_allowed("GET"),
@@ -383,7 +416,7 @@ impl Door {
         let (Some(challenge), Some("S256")) = (challenge, value("code_challenge_method")) else {
             return no(state, "invalid_request");
         };
-        if value("resource").is_some_and(|r| r != self.settings.url) {
+        if value("resource").is_some_and(|r| !self.settings.is_address(r)) {
             return no(state, "invalid_target");
         }
         // Kept if the browser has one, so that a second page does not undo the first.
@@ -431,6 +464,8 @@ impl Door {
             return elsewhere();
         }
         let tie = cookie(&request, FORM_COOKIE).map(str::to_owned);
+        // Kept, as reading the form takes the request with it.
+        let headers = request.headers().clone();
         let params = match form(request, self.limits.form_bytes, self.limits.form_time).await {
             Ok(params) => params,
             Err(status) => return self.frame.stopped(status, Message::Expired),
@@ -469,6 +504,7 @@ impl Door {
                 ("prompt", "select_account"),
             ],
         );
+        let name = sign_in_cookie(&github_state);
         let Some(going) = self.sealer.seal(
             Kind::SignIn,
             &Going {
@@ -480,14 +516,42 @@ impl Door {
                 verifier,
                 at: self.seconds(),
                 id,
+                number: self.begun.fetch_add(1, Ordering::Relaxed),
             },
         ) else {
             let status = StatusCode::SERVICE_UNAVAILABLE;
             return self.frame.stopped(status, Message::DoorProblem);
         };
         let mut response = self.frame.redirect(&to_github);
-        set_cookie(&mut response, SIGN_IN_COOKIE, &going, PAGE_TIME.as_secs());
+        for old in self.to_drop(&headers) {
+            set_cookie(&mut response, &old, "", 0);
+        }
+        set_cookie(&mut response, &name, &going, PAGE_TIME.as_secs());
         response
+    }
+
+    /// The sign-in cookies of this browser that make way for one more: those that can no longer
+    /// finish, and then the oldest, so that no more than [`AT_ONCE`] are on the way.
+    fn to_drop(&self, headers: &HeaderMap) -> Vec<String> {
+        let values = || cookie_headers(headers);
+        let mut live = Vec::new();
+        let mut dropped = Vec::new();
+        for name in wire::cookie_names(values(), SIGN_IN_COOKIE) {
+            if !is_sign_in_cookie(name) {
+                continue;
+            }
+            let going = wire::cookie(values(), name)
+                .and_then(|c| self.sealer.open::<Going>(Kind::SignIn, c))
+                .filter(|going| !self.too_old(going.at));
+            match going {
+                Some(going) => live.push((going.number, name.to_owned())),
+                None => dropped.push(name.to_owned()),
+            }
+        }
+        live.sort_unstable();
+        let too_many = (live.len() + 1).saturating_sub(AT_ONCE);
+        dropped.extend(live.into_iter().take(too_many).map(|(_, name)| name));
+        dropped
     }
 
     fn callback_address(&self) -> String {
@@ -495,24 +559,47 @@ impl Door {
     }
 
     /// `GET /callback`: GitHub sends the browser back.
-    async fn callback(&self, ip: IpAddr, request: &Request<Incoming>) -> Response<Body> {
+    ///
+    /// A cookie is touched only when its `state` is the one that came back, so another site that
+    /// sends a browser here cancels nothing. Once matched it has had its use, whatever happens.
+    async fn callback(&self, ip: Counted, request: &Request<Incoming>) -> Response<Body> {
         let elsewhere = || {
             self.frame
                 .stopped(StatusCode::BAD_REQUEST, Message::Expired)
         };
-        let Some(going) = cookie(request, SIGN_IN_COOKIE)
-            .and_then(|c| self.sealer.open::<Going>(Kind::SignIn, c))
-        else {
-            return elsewhere();
-        };
         let Some(params) = wire::parse(request.uri().query().unwrap_or_default()) else {
             return elsewhere();
         };
-        let value = |name: &str| wire::one(&params, name).ok().flatten();
-        let ours = value("state").is_some_and(|s| seal::same(s, &going.github_state));
-        if !ours || self.too_old(going.at) || store(&self.sign_ins).used(&going.id) {
+        let Some(state) = wire::one(&params, "state").ok().flatten() else {
+            return elsewhere();
+        };
+        let name = sign_in_cookie(state);
+        let Some(going) = cookie(request, &name)
+            .and_then(|c| self.sealer.open::<Going>(Kind::SignIn, c))
+            .filter(|going| seal::same(state, &going.github_state))
+        else {
+            return elsewhere();
+        };
+        let mut response = self.returned(ip, &params, going).await;
+        set_cookie(&mut response, &name, "", 0);
+        response
+    }
+
+    /// A return from GitHub to the browser whose sign-in it is.
+    async fn returned(
+        &self,
+        ip: Counted,
+        params: &[(String, String)],
+        going: Going,
+    ) -> Response<Body> {
+        let elsewhere = || {
+            self.frame
+                .stopped(StatusCode::BAD_REQUEST, Message::Expired)
+        };
+        if self.too_old(going.at) || store(&self.sign_ins).used(&going.id) {
             return elsewhere();
         }
+        let value = |name: &str| wire::one(params, name).ok().flatten();
         let state = going.state.as_deref();
         if let Some(why) = value("error") {
             let name = if why == "access_denied" {
@@ -535,8 +622,8 @@ impl Door {
             self.frame.stopped(status, Message::GitHubSilent)
         };
         let found = self.ask_who(code.to_owned(), going.verifier.clone()).await;
-        let (number, tokens) = match found {
-            Found::Person(number, tokens) => (number, tokens),
+        let (number, tokens, asked) = match found {
+            Found::Person(number, tokens, asked) => (number, tokens, asked),
             Found::Silent => {
                 self.log
                     .say("agent-tale-mcp: sign-in: GitHub did not answer");
@@ -569,7 +656,7 @@ impl Door {
             challenge: going.challenge,
             github: GitHubTokens {
                 access: tokens.access,
-                access_ends: now + tokens.lasts,
+                access_ends: asked + tokens.lasts,
                 refresh: tokens.refresh,
             },
             cookie: going.id,
@@ -591,7 +678,9 @@ impl Door {
 
     /// Ask GitHub, on a thread that may wait, who the code is for.
     async fn ask_who(&self, code: String, verifier: String) -> Found {
-        let by = Instant::now() + self.limits.github_time;
+        // What GitHub gives is counted from here, before the call: never later than it was made.
+        let asked = Instant::now();
+        let by = asked + self.limits.github_time;
         let Some(turn) = self.github.turn(self.limits.github_wait).await else {
             return Found::Silent;
         };
@@ -603,7 +692,7 @@ impl Door {
             let _turn = turn;
             match github.exchange((&id, &secret), &code, &redirect, &verifier, by) {
                 Answer::Tokens(tokens) => match github.account(&tokens.access, by) {
-                    Some(number) => Found::Person(number, tokens),
+                    Some(number) => Found::Person(number, tokens, asked),
                     None => Found::Silent,
                 },
                 Answer::Refused(why) => Found::Refused(why),
@@ -627,6 +716,7 @@ impl Door {
         }
         let value = |name: &str| wire::one(&params, name).ok().flatten();
         let app = value("client_id").and_then(apps::find);
+        let other_resource = value("resource").is_some_and(|r| !self.settings.is_address(r));
         match value("grant_type") {
             Some("authorization_code") => {
                 let Some(code) = value("code") else {
@@ -637,7 +727,7 @@ impl Door {
                 // A real code is used up by any try, so this comes before the other checks.
                 let issued = store(&self.sign_ins).exchange(
                     code,
-                    app,
+                    app.filter(|_| !other_resource),
                     redirect.unwrap_or_default(),
                     verifier.unwrap_or_default(),
                     Instant::now(),
@@ -647,6 +737,9 @@ impl Door {
                 }
                 if redirect.is_none() || verifier.is_none() {
                     return error(bad, "invalid_request");
+                }
+                if other_resource {
+                    return error(bad, "invalid_target");
                 }
                 match issued {
                     Some(issued) => self.give(&issued),
@@ -660,6 +753,9 @@ impl Door {
                 let Some(token) = value("refresh_token") else {
                     return error(bad, "invalid_request");
                 };
+                if other_resource {
+                    return error(bad, "invalid_target");
+                }
                 let Some(renewal) = self.sealer.open::<Renewal>(Kind::Refresh, token) else {
                     return error(bad, "invalid_grant");
                 };
@@ -677,6 +773,7 @@ impl Door {
                     }
                 };
                 match asked {
+                    Refresh::Again(issued) => self.give(&issued),
                     Refresh::AskGitHub(refresh) => match self.renew(renewal.id, refresh).await {
                         Renewed::Given(issued) => self.give(&issued),
                         Renewed::Ended => error(bad, "invalid_grant"),

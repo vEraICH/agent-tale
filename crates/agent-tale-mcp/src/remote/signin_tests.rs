@@ -14,7 +14,7 @@ use super::tests::{INITIALIZE, Live, post, send, settings};
 use super::{Door, Limits, Log};
 use crate::github::GitHub;
 use crate::seal;
-use crate::signin::for_tests::{age, sizes};
+use crate::signin::for_tests::{age, github_ends, sizes};
 use crate::wire;
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -255,6 +255,20 @@ impl Page {
         })
     }
 
+    /// The sign-in cookie the page sets, as `name=value`: of those it sets, the one with a value,
+    /// or else one it clears.
+    fn sign_in_cookie(&self) -> Option<String> {
+        let set = || {
+            self.headers("set-cookie")
+                .filter(|c| c.starts_with(SIGN_IN_COOKIE))
+                .filter_map(|c| c.split(';').next())
+        };
+        set()
+            .find(|c| !c.ends_with('='))
+            .or_else(|| set().next())
+            .map(str::to_owned)
+    }
+
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap_or(Value::Null)
     }
@@ -397,7 +411,7 @@ impl Harness {
         assert_eq!(allowed.status, 303, "{}", allowed.body);
         Going {
             to_github: allowed.header("location").to_owned(),
-            cookie: allowed.cookie(SIGN_IN_COOKIE).unwrap_or_default(),
+            cookie: allowed.sign_in_cookie().unwrap_or_default(),
         }
     }
 
@@ -414,7 +428,7 @@ impl Harness {
     }
 
     fn callback(&self, path: &str, cookie: &str) -> Page {
-        self.get(path, &[&format!("Cookie: {SIGN_IN_COOKIE}={cookie}")])
+        self.get(path, &[&format!("Cookie: {cookie}")])
     }
 
     /// As far as the answer to the app.
@@ -593,6 +607,29 @@ fn the_pages_files_are_counted_with_the_pages() {
     assert_eq!(h.get("/healthz", &[]).status, 200);
 }
 
+#[test]
+fn the_font_has_a_count_in_all_and_nothing_else_does() {
+    let limits = Limits {
+        fonts_per_minute: 3,
+        ..Limits::DEFAULT
+    };
+    let h = Harness::with(&[("AGENT_TALE_DOOR_PROXIES", "1")], limits);
+    let css = {
+        let page = h.get(&authorize_path(WEB, &[]), &["X-Forwarded-For: 192.0.2.1"]);
+        between(&page.body, "<link rel=\"stylesheet\" href=\"", "\"")
+    };
+    let font = css.replace("sign-in.css", "instrument-sans.woff2");
+    let get = |path: &str, n: u8| h.get(path, &[&format!("X-Forwarded-For: 198.51.100.{n}")]);
+    assert_eq!([1, 2, 3].map(|n| get(&font, n).status), [200; 3]);
+    // A new address is refused the font and nothing else.
+    let spent = get(&font, 4);
+    assert_eq!(spent.status, 429);
+    assert!(!spent.header("retry-after").is_empty());
+    assert_eq!(spent.header("cache-control"), "");
+    assert_eq!(get(&css, 4).status, 200);
+    assert_eq!(get(&authorize_path(WEB, &[]), 4).status, 200);
+}
+
 // ─── The whole way through ───
 
 #[test]
@@ -632,7 +669,7 @@ fn both_apps_sign_in_and_reach_mcp_with_both_revisions() {
             assert!(!consent.body.contains(unsaid), "{unsaid}");
         }
         // Nothing is kept and nothing is set for GitHub before Allow.
-        assert_eq!(consent.cookie(SIGN_IN_COOKIE), None);
+        assert_eq!(consent.sign_in_cookie(), None);
         assert_eq!(sizes(&lock(&h.door.sign_ins)), (0, 0, 0, 0));
         assert_eq!(h.github.asked("/login"), 0);
         for cookie in consent.headers("set-cookie") {
@@ -661,7 +698,7 @@ fn both_apps_sign_in_and_reach_mcp_with_both_revisions() {
             seal::challenge(VERIFIER)
         );
         assert!(!to_github.contains("made-up-secret"));
-        let cookie = allowed.cookie(SIGN_IN_COOKIE).unwrap_or_default();
+        let cookie = allowed.sign_in_cookie().unwrap_or_default();
         assert!(!cookie.contains(APP_STATE) && !cookie.is_empty());
 
         let path = h.at_github(&to_github);
@@ -670,7 +707,7 @@ fn both_apps_sign_in_and_reach_mcp_with_both_revisions() {
         assert!(back.header("location").starts_with(&format!("{}?", app.1)));
         assert_eq!(back.sent("state"), APP_STATE);
         assert_eq!(back.sent("iss"), DOOR);
-        assert_eq!(back.cookie(SIGN_IN_COOKIE).as_deref(), Some(""));
+        assert!(back.sign_in_cookie().is_some_and(|c| c.ends_with('=')));
         let code = back.sent("code");
         assert_eq!(code.len(), 43);
 
@@ -847,13 +884,9 @@ fn the_longest_state_still_fits_in_a_cookie_and_comes_back_whole() {
     let state = "\"".repeat(1024);
     let consent = h.get(&authorize_path(WEB, &[("state", Some(&state))]), &[]);
     let allowed = h.press(&consent, "allow", &[]);
-    let cookie = allowed.cookie(SIGN_IN_COOKIE).unwrap_or_default();
+    let cookie = allowed.sign_in_cookie().unwrap_or_default();
     // Browsers keep a cookie of up to 4096 bytes, name and value.
-    assert!(
-        SIGN_IN_COOKIE.len() + cookie.len() < 4096,
-        "{}",
-        cookie.len()
-    );
+    assert!(cookie.len() < 4096, "{}", cookie.len());
     let path = h.at_github(allowed.header("location"));
     let back = h.callback(&path, &cookie);
     assert_eq!(back.sent("state"), state);
@@ -912,7 +945,7 @@ fn the_allow_form_is_taken_only_from_this_door_s_page_in_this_browser() {
         let page = h.submit("/authorize", &headers, form);
         assert_eq!(page.status, 403, "{name}: {}", page.body);
         assert_eq!(page.header("location"), "", "{name}");
-        assert_eq!(page.cookie(SIGN_IN_COOKIE), None, "{name}");
+        assert_eq!(page.sign_in_cookie(), None, "{name}");
     }
     // Ten minutes on, the same page is too old.
     let consent = h.get(&authorize_path(WEB, &[]), &[]);
@@ -931,22 +964,8 @@ fn cancel_goes_back_with_access_denied_and_starts_nothing() {
     assert_eq!(page.sent("error"), "access_denied");
     assert_eq!(page.sent("state"), APP_STATE);
     assert_eq!(page.sent("iss"), DOOR);
-    assert_eq!(page.cookie(SIGN_IN_COOKIE), None);
+    assert_eq!(page.sign_in_cookie(), None);
     assert_eq!(h.github.asked("/"), 0);
-}
-
-#[test]
-fn a_second_consent_page_does_not_undo_the_first() {
-    let h = Harness::new();
-    let first = h.get(&authorize_path(WEB, &[]), &[]);
-    let cookie = first.cookie(FORM_COOKIE).unwrap_or_default();
-    let second = h.get(
-        &authorize_path(CODE, &[]),
-        &[&format!("Cookie: {FORM_COOKIE}={cookie}")],
-    );
-    assert_eq!(second.cookie(FORM_COOKIE), Some(cookie));
-    assert_eq!(h.press(&first, "allow", &[]).status, 303);
-    assert_eq!(h.press(&second, "allow", &[]).status, 303);
 }
 
 // ─── 3. A callback that is not this browser's ───
@@ -960,33 +979,58 @@ fn a_callback_without_this_browser_s_cookie_and_state_is_refused_before_github_i
     let their_path = h.at_github(&theirs.to_github);
     let form = h.get(&authorize_path(WEB, &[]), &[]).form_value();
     let code_only = my_path.split("&state=").next().unwrap_or("").to_owned();
-    for (name, path, cookie) in [
+    let my_name = mine.cookie.split('=').next().unwrap_or("").to_owned();
+    let their_value = theirs.cookie.split_once('=').map_or("", |(_, v)| v);
+    let form_as_mine = format!("{my_name}={form}");
+    let theirs_as_mine = format!("{my_name}={their_value}");
+    for (name, path, cookie, matched) in [
         // Someone starts a sign-in and gets another person to finish it…
-        ("their link, my cookie", &their_path, mine.cookie.as_str()),
+        (
+            "their link, my cookie",
+            &their_path,
+            mine.cookie.as_str(),
+            false,
+        ),
         // …and the other way round.
-        ("my link, their cookie", &my_path, theirs.cookie.as_str()),
-        ("no cookie", &my_path, ""),
+        (
+            "my link, their cookie",
+            &my_path,
+            theirs.cookie.as_str(),
+            false,
+        ),
+        (
+            "their cookie under my name",
+            &my_path,
+            &theirs_as_mine,
+            false,
+        ),
+        ("no cookie", &my_path, "", false),
         (
             "another state",
             &format!("{code_only}&state=other"),
             mine.cookie.as_str(),
+            false,
         ),
-        ("no state", &code_only, mine.cookie.as_str()),
-        ("the form's seal as a cookie", &my_path, form.as_str()),
+        ("no state", &code_only, mine.cookie.as_str(), false),
+        (
+            "the form's seal as a cookie",
+            &my_path,
+            &form_as_mine,
+            false,
+        ),
         (
             "no code",
             &my_path.replace("code=", "kode="),
             mine.cookie.as_str(),
+            true,
         ),
     ] {
         let page = h.callback(path, cookie);
         assert_eq!(page.status, 400, "{name}: {}", page.body);
         assert_eq!(page.header("location"), "", "{name}");
-        assert_eq!(
-            page.cookie(SIGN_IN_COOKIE).as_deref(),
-            Some(""),
-            "{name}: the cookie is cleared"
-        );
+        assert!(page.body.contains("Nothing new was allowed"), "{name}");
+        let cleared = matched.then(|| format!("{my_name}="));
+        assert_eq!(page.sign_in_cookie(), cleared, "{name}");
         assert_page_headers(&page);
     }
     assert_eq!(h.github.asked("access_token"), 0);
@@ -1172,16 +1216,10 @@ fn a_request_to_token_that_is_not_one_is_named_by_its_fault() {
 // ─── 6. Refresh tokens ───
 
 #[test]
-fn an_old_refresh_token_is_refused_quietly_then_ends_the_sign_in() {
+fn an_old_refresh_token_ends_the_sign_in_after_thirty_seconds() {
     let h = Harness::new();
     let first = h.sign_in(WEB);
     let second = signed_in(&h.refresh(WEB, &first.refresh));
-    assert_eq!(refused(&h.refresh(WEB, &first.refresh)), invalid_grant());
-    assert_eq!(
-        h.mcp(&second.access),
-        200,
-        "within 30 seconds: nothing else"
-    );
     age(&mut lock(&h.door.sign_ins), Duration::from_secs(31));
     assert_eq!(refused(&h.refresh(WEB, &first.refresh)), invalid_grant());
     assert_eq!(h.mcp(&second.access), 401, "someone has a copy");
@@ -1227,7 +1265,13 @@ fn two_refreshes_at_once_use_github_s_refresh_token_once() {
     let next = signed_in(&one);
     assert_eq!(h.mcp(&next.access), 200);
     assert_eq!(h.github.asked("grant_type=refresh_token"), 1);
-    // Without GitHub: one wins, the other is told only no.
+    // The one told to try again gets what the other got.
+    assert_eq!(
+        signed_in(&h.refresh(WEB, &first.refresh)).access,
+        next.access
+    );
+    assert_eq!(h.github.asked("grant_type=refresh_token"), 1);
+    // Without GitHub: both are given the same pair.
     let h = Harness::new();
     let first = h.sign_in(WEB);
     let answers = std::thread::scope(|scope| {
@@ -1238,12 +1282,9 @@ fn two_refreshes_at_once_use_github_s_refresh_token_once() {
             .map(|t| t.join().unwrap_or_else(|_| panic!("died")))
             .collect::<Vec<_>>()
     });
-    let mut statuses: Vec<u16> = answers.iter().map(|p| p.status).collect();
-    statuses.sort_unstable();
-    assert_eq!(statuses, [200, 400]);
-    let won = answers.iter().find(|p| p.status == 200);
-    let token = won.map(|p| signed_in(p).access).unwrap_or_default();
-    assert_eq!(h.mcp(&token), 200, "the sign-in lives");
+    let given: Vec<String> = answers.iter().map(|p| signed_in(p).access).collect();
+    assert_eq!(given[0], given[1]);
+    assert_eq!(h.mcp(&given[0]), 200, "the sign-in lives");
 }
 
 #[test]
@@ -1290,7 +1331,7 @@ fn a_sign_in_that_github_will_not_finish_allows_nothing() {
         assert!(started.elapsed() < Duration::from_secs(2), "{mood:?}");
         assert_eq!(page.status, status, "{mood:?}: {}", page.body);
         assert_eq!(page.header("location"), "", "{mood:?}");
-        assert_eq!(page.cookie(SIGN_IN_COOKIE).as_deref(), Some(""));
+        assert!(page.sign_in_cookie().is_some_and(|c| c.ends_with('=')));
         assert_eq!(sizes(&lock(&h.door.sign_ins)), (0, 0, 0, 0), "{mood:?}");
         assert_eq!(h.github.asked("/elsewhere"), 0, "no redirect is followed");
     }
@@ -1304,7 +1345,7 @@ fn a_sign_in_that_github_will_not_finish_allows_nothing() {
 }
 
 #[test]
-fn a_refresh_github_does_not_answer_uses_nothing_up() {
+fn a_refresh_github_does_not_answer_leaves_the_door_s_token_working() {
     for (mood, _) in moods() {
         let (h, first) = needing_github(hasty());
         h.github.set(|g| {
@@ -1546,11 +1587,8 @@ fn thousands_of_strangers_pressing_allow_keep_nothing_and_the_owner_signs_in() {
         let consent = h.get(&authorize_path(WEB, &[]), &[owner]);
         let allowed = h.press(&consent, "allow", &[owner]);
         let path = h.at_github(allowed.header("location"));
-        let cookie = allowed.cookie(SIGN_IN_COOKIE).unwrap_or_default();
-        let back = h.get(
-            &path,
-            &[&format!("Cookie: {SIGN_IN_COOKIE}={cookie}"), owner],
-        );
+        let cookie = allowed.sign_in_cookie().unwrap_or_default();
+        let back = h.get(&path, &[&format!("Cookie: {cookie}"), owner]);
         let body = wire::with_query(
             "",
             &[
@@ -1618,10 +1656,11 @@ fn the_sign_in_paths_have_counts_of_their_own() {
     let elsewhere = h.submit("/token", &["Origin: https://evil.example"], &[]);
     assert_eq!(elsewhere.status, 403);
     assert_eq!(elsewhere.header("cache-control"), "no-store");
-    // A return from GitHub that is refused for its address still loses its cookie.
+    // A return from GitHub that is refused for its address has matched nothing: no cookie is
+    // touched.
     let page = h.get("/callback", &[]);
     assert_eq!(page.status, 429);
-    assert_eq!(page.cookie(SIGN_IN_COOKIE).as_deref(), Some(""));
+    assert_eq!(page.sign_in_cookie(), None);
     // None of that touched /healthz's or /mcp's.
     assert_eq!(h.get("/healthz", &[]).status, 200);
     assert_eq!(h.mcp("x"), 401);
@@ -1638,7 +1677,11 @@ fn returns_that_cost_a_call_to_github_are_limited() {
         },
     );
     let back = || h.back_from_github(WEB).status;
-    assert_eq!([back(), back(), back()], [303, 303, 429]);
+    assert_eq!([back(), back()], [303, 303]);
+    // Refused after its `state` matched: it has had its use.
+    let over = h.back_from_github(WEB);
+    assert_eq!(over.status, 429);
+    assert!(over.sign_in_cookie().is_some_and(|c| c.ends_with('=')));
     assert_eq!(h.github.asked("access_token"), 2);
 }
 
@@ -1666,7 +1709,7 @@ fn nothing_secret_is_printed_or_shown_during_good_and_bad_sign_ins() {
     let consent = h.get(&authorize_path(WEB, &[]), &[]);
     let allowed = h.press(&consent, "allow", &[]);
     let to_github = allowed.header("location").to_owned();
-    let cookie = allowed.cookie(SIGN_IN_COOKIE).unwrap_or_default();
+    let cookie = allowed.sign_in_cookie().unwrap_or_default();
     let path = h.at_github(&to_github);
     let back = h.callback(&path, &cookie);
     let code = back.sent("code");
@@ -1745,4 +1788,465 @@ fn nothing_secret_is_printed_or_shown_during_good_and_bad_sign_ins() {
     ] {
         assert!(!debugged.contains(secret), "{secret}");
     }
+}
+
+// ─── The review of 22 Dec ───
+
+/// A browser's cookies: what a page sets, it sends back.
+#[derive(Default)]
+struct Jar(Vec<(String, String)>);
+
+impl Jar {
+    fn take(&mut self, page: &Page) {
+        for cookie in page.headers("set-cookie") {
+            let (name, rest) = cookie.split_once('=').unwrap_or((cookie, ""));
+            let value = rest.split(';').next().unwrap_or("");
+            self.0.retain(|(n, _)| n != name);
+            if !value.is_empty() {
+                self.0.push((name.to_owned(), value.to_owned()));
+            }
+        }
+    }
+
+    fn header(&self) -> String {
+        let all: Vec<String> = self.0.iter().map(|(n, v)| format!("{n}={v}")).collect();
+        format!("Cookie: {}", all.join("; "))
+    }
+
+    fn sign_in_cookies(&self) -> usize {
+        self.0
+            .iter()
+            .filter(|(n, _)| n.starts_with(SIGN_IN_COOKIE))
+            .count()
+    }
+}
+
+/// What a real browser sends besides, so that a test of the headers' size is an honest one.
+fn browser_headers() -> String {
+    format!("User-Agent: {}", "a".repeat(1500))
+}
+
+impl Harness {
+    fn visit(&self, jar: &mut Jar, path: &str) -> Page {
+        let page = self.get(path, &[&jar.header(), &browser_headers()]);
+        jar.take(&page);
+        page
+    }
+
+    /// Press Allow on this consent page, with this browser's cookies.
+    fn allow_in(&self, jar: &mut Jar, consent: &Page) -> Page {
+        let page = self.submit(
+            "/authorize",
+            &[
+                &jar.header(),
+                &format!("Origin: {DOOR}"),
+                &browser_headers(),
+            ],
+            &[("form", &consent.form_value()), ("action", "allow")],
+        );
+        jar.take(&page);
+        page
+    }
+
+    /// A consent page, Allow, and GitHub's page: the path GitHub sends this browser back to.
+    fn start_in(&self, jar: &mut Jar, path: &str) -> String {
+        let consent = self.visit(jar, path);
+        assert_eq!(consent.status, 200, "{}", consent.head);
+        let allowed = self.allow_in(jar, &consent);
+        assert_eq!(allowed.status, 303, "{}", allowed.head);
+        self.at_github(allowed.header("location"))
+    }
+}
+
+#[test]
+fn however_the_address_is_spelt_in_the_settings_its_usual_form_is_answered() {
+    for url in [
+        "https://Door.Example.com/mcp",
+        "https://door.example.com:443/mcp",
+    ] {
+        let h = Harness::with(&[("AGENT_TALE_DOOR_URL", url)], Limits::DEFAULT);
+        let asked =
+            |resource: &str| h.get(&authorize_path(WEB, &[("resource", Some(resource))]), &[]);
+        for spelt in [
+            "https://door.example.com/mcp",
+            "https://DOOR.Example.com/mcp",
+            "HTTPS://door.example.com:443/mcp",
+        ] {
+            let page = asked(spelt);
+            assert_eq!(page.status, 200, "{url} {spelt}: {}", page.head);
+        }
+        for other in [
+            "https://door.example.com/mcp/",
+            "https://door.example.com/MCP",
+            "https://door.example.com:8443/mcp",
+            "http://door.example.com/mcp",
+            "https://door.example.com.evil.example/mcp",
+            "https://x@door.example.com/mcp",
+        ] {
+            assert_eq!(
+                asked(other).sent("error"),
+                "invalid_target",
+                "{url} {other}"
+            );
+        }
+        let meta = h.get("/.well-known/oauth-protected-resource/mcp", &[]);
+        assert_eq!(meta.json()["resource"], format!("{DOOR}/mcp"), "{url}");
+    }
+}
+
+#[test]
+fn a_second_consent_page_does_not_undo_the_first() {
+    for order in [[0, 1], [1, 0]] {
+        let h = Harness::new();
+        let mut jar = Jar::default();
+        let first = h.visit(&mut jar, &authorize_path(WEB, &[]));
+        let second = h.visit(&mut jar, &authorize_path(CODE, &[]));
+        let back: Vec<String> = [&first, &second]
+            .iter()
+            .map(|consent| {
+                let allowed = h.allow_in(&mut jar, consent);
+                h.at_github(allowed.header("location"))
+            })
+            .collect();
+        // Another site sends this browser to `/callback`: it cancels nothing.
+        for stray in [
+            "/callback",
+            "/callback?code=x&state=other",
+            "/callback?error=access_denied&state=",
+        ] {
+            assert_eq!(h.visit(&mut jar, stray).status, 400, "{stray}");
+        }
+        let answers: Vec<u16> = order
+            .iter()
+            .map(|&i| h.visit(&mut jar, &back[i]).status)
+            .collect();
+        assert_eq!(answers, [303, 303], "{order:?}");
+        assert_eq!(jar.sign_in_cookies(), 0, "each is cleared once used");
+    }
+}
+
+#[test]
+fn a_third_sign_in_drops_the_oldest_and_the_headers_still_fit() {
+    let h = Harness::new();
+    let mut jar = Jar::default();
+    // The longest `state` there is, of the letters that grow most on the way into a cookie.
+    let longest = "\"".repeat(1024);
+    let path = authorize_path(WEB, &[("state", Some(&longest))]);
+    let back: Vec<String> = (0..3).map(|_| h.start_in(&mut jar, &path)).collect();
+    assert_eq!(jar.sign_in_cookies(), 2);
+    let oldest = h.visit(&mut jar, &back[0]);
+    assert_eq!(oldest.status, 400, "{}", oldest.head);
+    for path in &back[1..] {
+        let page = h.visit(&mut jar, path);
+        assert_eq!(page.status, 303, "{}", page.head);
+        assert_eq!(page.sent("state"), longest);
+    }
+}
+
+#[test]
+fn one_ipv6_network_is_counted_as_one_however_many_addresses_it_uses() {
+    let h = Harness::with(&[("AGENT_TALE_DOOR_PROXIES", "1")], Limits::DEFAULT);
+    let page = |from: &str| {
+        let from = format!("X-Forwarded-For: {from}");
+        h.get(&authorize_path(WEB, &[]), &[&from]).status
+    };
+    let answered = (0..300)
+        .filter(|n| page(&format!("2001:db8:1:2::{n:x}")) == 200)
+        .count();
+    assert_eq!(answered, 60);
+    assert_eq!(page("2001:db8:1:2:ffff:ffff:ffff:ffff"), 429);
+    assert_eq!(page("2001:db8:1:3::1"), 200, "the next network over");
+    // An IPv4 address written as IPv6 is that IPv4 address, not one of a crowd in `::/64`.
+    let answered = (0..61).filter(|_| page("::ffff:192.0.2.1") == 200).count();
+    assert_eq!(answered, 60);
+    assert_eq!(page("192.0.2.1"), 429);
+    assert_eq!(page("::ffff:192.0.2.2"), 200);
+    // The other counts too.
+    for (path, most) in [("/healthz", 60), ("/mcp", 60)] {
+        let answered = (0..80)
+            .filter(|n| {
+                let from = format!("X-Forwarded-For: 2001:db8:9:9::{n:x}");
+                h.get(path, &[&from]).status != 429
+            })
+            .count();
+        // `/healthz` and `/mcp` share one count.
+        assert!(answered <= most, "{path}: {answered}");
+    }
+}
+
+#[test]
+fn one_ipv6_network_cannot_fill_the_returns_from_github() {
+    let h = Harness::with(&[("AGENT_TALE_DOOR_PROXIES", "1")], Limits::DEFAULT);
+    let back = |from: &str| {
+        let from = format!("X-Forwarded-For: {from}");
+        let consent = h.get(&authorize_path(WEB, &[]), &[&from]);
+        let allowed = h.press(&consent, "allow", &[&from]);
+        let cookies: Vec<String> = allowed
+            .headers("set-cookie")
+            .map(|c| c.split(';').next().unwrap_or("").to_owned())
+            .collect();
+        let path = h.at_github(allowed.header("location"));
+        h.get(&path, &[&format!("Cookie: {}", cookies.join("; ")), &from])
+            .status
+    };
+    // A stranger on one connection, a new address each time, and too few pages to be held back
+    // there.
+    h.github.set(|g| g.number = 999);
+    let asked = (0..15)
+        .filter(|n| back(&format!("2001:db8:1:2::{n:x}")) == 403)
+        .count();
+    assert_eq!(asked, 10);
+    h.github.set(|g| g.number = 1);
+    assert_eq!(back("203.0.113.7"), 303, "the owner gets in");
+}
+
+#[test]
+fn the_refresh_token_just_replaced_gets_the_same_pair_again() {
+    let h = Harness::new();
+    let first = h.sign_in(WEB);
+    let second = signed_in(&h.refresh(WEB, &first.refresh));
+    // That answer was lost on the way, so the app asks again with what it has.
+    let answer = h.refresh(WEB, &first.refresh);
+    let again = signed_in(&answer);
+    assert_eq!(again.access, second.access);
+    assert!(
+        answer.json()["expires_in"]
+            .as_u64()
+            .is_some_and(|s| s > 3500 && s <= 3600)
+    );
+    assert_eq!(h.mcp(&second.access), 200);
+    assert_eq!(refused(&h.refresh(CODE, &first.refresh)), invalid_grant());
+    assert_eq!(
+        h.mcp(&second.access),
+        200,
+        "another app's name: only refused"
+    );
+    // Nothing moved on: what the second answer gave works as the first's would.
+    let third = signed_in(&h.refresh(WEB, &again.refresh));
+    assert_ne!(third.access, second.access);
+    assert_eq!(
+        signed_in(&h.refresh(WEB, &second.refresh)).access,
+        third.access
+    );
+    // Two turns old is a copy.
+    assert_eq!(refused(&h.refresh(WEB, &first.refresh)), invalid_grant());
+    assert_eq!(h.mcp(&third.access), 401);
+}
+
+/// The door as a process of its own, for the test below: the program's own serving and stopping,
+/// with a stand-in for GitHub. Run as a test by itself it does nothing.
+#[test]
+fn the_door_as_a_process() {
+    let Ok(github) = std::env::var(CHILD) else {
+        return;
+    };
+    let mut settings = settings(&[]);
+    settings.port = 0;
+    let client = GitHub::stand_in(&github, Limits::DEFAULT.github_at_once);
+    let code = super::serve(settings, client, Log::standard_error());
+    std::process::exit(code.into());
+}
+
+const CHILD: &str = "AGENT_TALE_TEST_DOOR_GITHUB";
+
+/// Stops the child if the test fails before it has.
+struct Stopped(std::process::Child);
+
+impl Drop for Stopped {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn it_stops_within_five_seconds_while_github_hangs() {
+    use std::process::{Command, Stdio};
+    let github = StandIn::start();
+    github.set(|g| g.mood = Mood::Slow(Duration::from_secs(30)));
+    let program = std::env::current_exe().unwrap_or_else(|e| panic!("{e}"));
+    let child = Command::new(program)
+        .args([
+            "--exact",
+            "remote::signin_tests::the_door_as_a_process",
+            "--nocapture",
+        ])
+        .env(CHILD, format!("http://{}", github.at))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|e| panic!("{e}"));
+    let mut child = Stopped(child);
+    let mut lines = BufReader::new(child.0.stderr.take().unwrap_or_else(|| panic!("none")));
+    let mut first = String::new();
+    lines
+        .read_line(&mut first)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let at: SocketAddr = between(&first, "http://", ",")
+        .parse()
+        .unwrap_or_else(|e| panic!("{e}: {first:?}"));
+    // What it says after that is read, so that it is never stuck saying it.
+    std::thread::spawn(move || std::io::copy(&mut lines, &mut std::io::sink()));
+
+    // As far as the return from GitHub, which the door then waits on.
+    let consent = Page::read(&send(at, "GET", &authorize_path(WEB, &[]), &[], ""));
+    let form_cookie = consent.cookie(FORM_COOKIE).unwrap_or_default();
+    let body = wire::with_query("", &[("form", &consent.form_value()), ("action", "allow")]);
+    let allowed = Page::read(&send(
+        at,
+        "POST",
+        "/authorize",
+        &[
+            "Content-Type: application/x-www-form-urlencoded",
+            &format!("Origin: {DOOR}"),
+            &format!("Cookie: {FORM_COOKIE}={form_cookie}"),
+        ],
+        &body[1..],
+    ));
+    let cookie = allowed
+        .header("set-cookie")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .to_owned();
+    let to_github = allowed.header("location").to_owned();
+    let asked = to_github
+        .strip_prefix(&format!("http://{}", github.at))
+        .unwrap_or_else(|| panic!("{}", allowed.head));
+    let back = Page::read(&send(github.at, "GET", asked, &[], ""));
+    let path = back
+        .header("location")
+        .strip_prefix(DOOR)
+        .unwrap_or_else(|| panic!("{}", back.head))
+        .to_owned();
+    std::thread::spawn(move || send(at, "GET", &path, &[&format!("Cookie: {cookie}")], ""));
+    let waiting = Instant::now();
+    while github.asked("access_token") == 0 {
+        assert!(waiting.elapsed() < Duration::from_secs(5), "never asked");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let asked_to_stop = Instant::now();
+    Command::new("kill")
+        .arg("-TERM")
+        .arg(child.0.id().to_string())
+        .status()
+        .unwrap_or_else(|e| panic!("{e}"));
+    let status = loop {
+        if let Some(status) = child.0.try_wait().unwrap_or_else(|e| panic!("{e}")) {
+            break status;
+        }
+        assert!(
+            asked_to_stop.elapsed() < Duration::from_secs(20),
+            "did not stop"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let took = asked_to_stop.elapsed();
+    assert_eq!(status.code(), Some(0));
+    assert!(took < Duration::from_secs(5), "took {took:?}");
+}
+
+#[test]
+fn token_refuses_another_resource() {
+    let h = Harness::new();
+    let with = |form: &[(&str, &str)], resource: Option<&str>| {
+        let mut form = form.to_vec();
+        if let Some(resource) = resource {
+            form.push(("resource", resource));
+        }
+        h.token(&form)
+    };
+    let swap = |code: &str, resource| {
+        with(
+            &[
+                ("grant_type", "authorization_code"),
+                ("client_id", WEB.0),
+                ("redirect_uri", WEB.1),
+                ("code_verifier", VERIFIER),
+                ("code", code),
+            ],
+            resource,
+        )
+    };
+    let code = h.code(WEB);
+    assert_eq!(
+        refused(&swap(&code, Some("https://other.example/mcp"))),
+        (400, "invalid_target".into())
+    );
+    assert_eq!(refused(&swap(&code, None)), invalid_grant(), "used up");
+    assert_eq!(sizes(&lock(&h.door.sign_ins)).1, 0, "nothing was made");
+    let held = signed_in(&swap(
+        &h.code(WEB),
+        Some("https://DOOR.example.com:443/mcp"),
+    ));
+    let refresh = |token: &str, resource| {
+        with(
+            &[
+                ("grant_type", "refresh_token"),
+                ("client_id", WEB.0),
+                ("refresh_token", token),
+            ],
+            resource,
+        )
+    };
+    assert_eq!(
+        refused(&refresh(
+            &held.refresh,
+            Some("https://door.example.com/other")
+        )),
+        (400, "invalid_target".into())
+    );
+    signed_in(&refresh(
+        &held.refresh,
+        Some("https://door.example.com/mcp"),
+    ));
+    signed_in(&swap(&h.code(WEB), None));
+}
+
+#[test]
+fn a_token_that_was_sent_and_is_no_good_is_called_invalid() {
+    let h = Harness::new();
+    let challenge = |headers: &[&str]| {
+        let page = h.get("/mcp", headers);
+        assert_eq!(page.status, 401);
+        page.header("www-authenticate").to_owned()
+    };
+    let metadata = format!("{DOOR}/.well-known/oauth-protected-resource/mcp");
+    let none = format!("Bearer resource_metadata=\"{metadata}\"");
+    let wrong = format!("{none}, error=\"invalid_token\"");
+    assert_eq!(challenge(&[]), none);
+    assert_eq!(challenge(&["Authorization: Basic abc"]), none);
+    assert_eq!(challenge(&["Authorization: Bearer wrong"]), wrong);
+    let held = h.sign_in(WEB);
+    age(&mut lock(&h.door.sign_ins), Duration::from_secs(3601));
+    let ended = format!("Authorization: Bearer {}", held.access);
+    assert_eq!(challenge(&[&ended]), wrong);
+}
+
+#[test]
+fn a_code_nobody_swaps_is_forgotten_with_its_github_tokens() {
+    let h = Harness::new();
+    let _ = h.code(WEB);
+    assert_eq!(sizes(&lock(&h.door.sign_ins)).0, 1);
+    age(&mut lock(&h.door.sign_ins), Duration::from_secs(61));
+    // Nothing is asked of the door.
+    std::thread::sleep(Duration::from_millis(2500));
+    assert_eq!(sizes(&lock(&h.door.sign_ins)).0, 0);
+}
+
+#[test]
+fn github_s_token_is_counted_from_before_the_door_asked_for_it() {
+    let h = Harness::new();
+    let going = h.allow(WEB);
+    let path = h.at_github(&going.to_github);
+    h.github
+        .set(|g| g.mood = Mood::Slow(Duration::from_millis(1500)));
+    let before = Instant::now();
+    assert_eq!(h.callback(&path, &going.cookie).status, 303);
+    let ends = github_ends(&lock(&h.door.sign_ins));
+    let latest = before + Duration::from_secs(8 * 60 * 60) + Duration::from_millis(500);
+    assert_eq!(ends.len(), 1);
+    assert!(ends[0] <= latest, "{:?} too late", ends[0] - latest);
 }

@@ -113,6 +113,19 @@ pub fn cookie<'a>(headers: impl Iterator<Item = &'a str>, name: &str) -> Option<
     first.filter(|_| found.next().is_none())
 }
 
+/// The names of a request's cookies that start so, each once.
+pub fn cookie_names<'a>(headers: impl Iterator<Item = &'a str>, start: &str) -> Vec<&'a str> {
+    let mut names: Vec<&str> = headers
+        .flat_map(|header| header.split(';'))
+        .filter_map(|part| part.trim().split_once('='))
+        .map(|(name, _)| name)
+        .filter(|name| name.starts_with(start))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
