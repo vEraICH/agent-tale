@@ -36,6 +36,8 @@ hyper = { version = "1", default-features = false, features = ["server", "http1"
 hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 http-body-util = "0.1"
 bytes = "1"
+# A token as text, for the store of sign-ins (rust-07c1). Already in the tree through rmcp and ureq.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 # To ask out, over HTTPS: ureq with rustls but no crypto of rustls's own choosing; graviola,
 # pure Rust, is the crypto (`graviola` itself for its CPU check); the roots come with the program,
 # as the image has none: Mozilla's, through ureq's `rustls-webpki-roots` (the webpki-roots crate).

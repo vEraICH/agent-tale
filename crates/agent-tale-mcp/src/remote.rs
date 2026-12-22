@@ -1,23 +1,26 @@
-//! The remote door (rust-07b): `agent-tale-mcp --remote`. It listens, it limits, and it lets no
-//! one in. Nobody can sign in yet (rust-07c brings the way in), so nothing behind sign-in is
-//! reachable.
+//! The remote door (rust-07b, rust-07c1): `agent-tale-mcp --remote`. It listens, it limits, and
+//! it lets no one in. Nobody can sign in yet (rust-07c2 brings the way in), so nothing behind
+//! sign-in is reachable.
 //!
 //! - Plain HTTP/1.1 only, on 127.0.0.1 unless all addresses are asked for in words. The host in
 //!   front gives HTTPS: the program never holds a certificate (D49).
 //! - Three paths and nothing else: `GET /healthz`; the MCP endpoint, `/mcp`, served by rmcp's
 //!   Streamable HTTP service **behind the sign-in check, which runs before any MCP code**; and
 //!   the protected resource metadata (RFC 9728). Everything else: 404 or 405.
-//! - Sign-in is one seam, [`who`]: "is this token valid, and whose is it?". Its only answer here
-//!   is no. Nothing switches it off.
+//! - Sign-in is one seam, `who`: "is this token valid, and whose is it?". It asks the store of
+//!   sign-ins (`signin.rs`), which nothing in the program fills yet. Nothing switches it off.
 //! - Limits on size, time, connections and rate, with counters in a bounded amount of memory.
+//! - No MCP sessions: every request is served on its own, so there is no session to keep or to
+//!   take over.
 //! - It writes one line per request to standard error: method, path, status. No address, header,
 //!   token or body, unless an address is asked for.
 //!
-//! `--remote-check` reads the settings, checks the chip, and makes one HTTPS request to
-//! <https://api.github.com/zen>, with no token. It listens on nothing.
+//! `--remote-check` is in `check.rs`: it is the only part that calls out.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
+use std::fmt;
+use std::hash::Hash;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -32,19 +35,30 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioIo, TokioTimer};
-use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
+use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
+
+use crate::accounts::{self, Account};
+use crate::signin::{Caller, SignIns};
 
 /// The one MCP path. The public address must end in it.
 pub const MCP_PATH: &str = "/mcp";
 /// The protected resource metadata, at the well-known path and with the MCP path added.
 pub const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
-/// The one address `--remote-check` asks.
-pub const CHECK_URL: &str = "https://api.github.com/zen";
 /// The settings' prefix; `PORT` is the host's own, and has none.
 pub const PREFIX: &str = "AGENT_TALE_DOOR_";
 
 // ─── The settings ───
+
+/// A value that is never printed: its `Debug` is a fixed word, and it has no `Display`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Secret(String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[secret]")
+    }
+}
 
 /// The remote door's settings, from the environment, where a container host sets them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,9 +76,37 @@ pub struct Settings {
     pub allow: Vec<Net>,
     /// Add the caller's address to the log line.
     pub log_addresses: bool,
+    /// The GitHub App's client id.
+    pub client_id: String,
+    /// The GitHub App's client secret.
+    pub client_secret: Secret,
+    /// Who may sign in, and as which authors.
+    pub accounts: Vec<Account>,
 }
 
-const KNOWN: [&str; 5] = ["URL", "LISTEN", "PROXIES", "ALLOW", "LOG_ADDRESSES"];
+const KNOWN: [&str; 8] = [
+    "URL",
+    "GITHUB_CLIENT_ID",
+    "GITHUB_CLIENT_SECRET",
+    "ACCOUNTS",
+    "LISTEN",
+    "PROXIES",
+    "ALLOW",
+    "LOG_ADDRESSES",
+];
+
+/// The environment as text. A value that is not text is read with marks where it is broken, which
+/// no setting accepts: it is never a panic that would print it.
+pub fn environment() -> Vec<(String, String)> {
+    std::env::vars_os()
+        .map(|(k, v)| {
+            (
+                k.to_string_lossy().into_owned(),
+                v.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
+}
 
 impl Settings {
     /// Read them. `vars` is every variable of the environment. Each problem is one sentence,
@@ -157,6 +199,48 @@ impl Settings {
                 false
             }
         };
+        let mut needed = |name: &str, give: &str| {
+            let value = get(&format!("{PREFIX}{name}")).filter(|v| !v.is_empty());
+            if value.is_none() {
+                wrong.push(format!("{PREFIX}{name} is not set: give {give}"));
+            }
+            value
+        };
+        let client_id = needed("GITHUB_CLIENT_ID", "your GitHub App's client id");
+        let client_secret = needed("GITHUB_CLIENT_SECRET", "your GitHub App's client secret");
+        let accounts = needed(
+            "ACCOUNTS",
+            "who may sign in, as login:account-number=author, such as ann-gh:12345=ann",
+        );
+        let client_id = client_id.unwrap_or_default();
+        if !client_id.is_empty()
+            && (client_id.len() > 100
+                || !client_id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_')))
+        {
+            wrong.push(format!(
+                "{PREFIX}GITHUB_CLIENT_ID must be the client id alone: letters, digits, dots and \
+                 hyphens"
+            ));
+        }
+        let client_secret = client_secret.unwrap_or_default();
+        if client_secret.len() > 200 || !client_secret.bytes().all(|b| b.is_ascii_graphic()) {
+            wrong.push(format!(
+                "{PREFIX}GITHUB_CLIENT_SECRET must be the client secret alone, with no spaces or \
+                 line breaks in it"
+            ));
+        }
+        let accounts = accounts.map_or_else(Vec::new, |setting| {
+            let listed = accounts::read(&setting);
+            wrong.extend(
+                listed
+                    .wrong
+                    .iter()
+                    .map(|why| format!("{PREFIX}ACCOUNTS: {why}")),
+            );
+            listed.accounts
+        });
         if wrong.is_empty() {
             Ok(Self {
                 url,
@@ -166,6 +250,9 @@ impl Settings {
                 proxies,
                 allow,
                 log_addresses,
+                client_id,
+                client_secret: Secret(client_secret),
+                accounts,
             })
         } else {
             Err(wrong)
@@ -173,7 +260,7 @@ impl Settings {
     }
 
     pub fn from_env() -> Result<Self, Vec<String>> {
-        Self::read(&std::env::vars().collect::<Vec<_>>())
+        Self::read(&environment())
     }
 
     /// Where the metadata about this resource is, for `WWW-Authenticate`.
@@ -306,6 +393,9 @@ pub struct Limits {
     pub per_address_per_minute: u32,
     /// Requests per minute in all.
     pub all_per_minute: u32,
+    /// Requests to the MCP endpoint per minute from one signed-in account, over all its tokens.
+    /// They count against nothing else.
+    pub per_account_per_minute: u32,
     /// The most addresses counted at once; beyond it, new addresses share one count.
     pub addresses_counted: usize,
     /// How long requests in hand may take to finish when the host asks the door to stop.
@@ -323,30 +413,36 @@ impl Limits {
         connections_per_address: 8,
         per_address_per_minute: 60,
         all_per_minute: 600,
+        per_account_per_minute: 120,
         addresses_counted: 4096,
         stop_time: Duration::from_secs(5),
     };
 }
 
-/// Requests per minute, per address and in all, in fixed windows of a minute. Its memory is
-/// bounded: at most `addresses_counted` addresses, and the rest share one count. The door has two:
-/// with allowed ranges set, the addresses outside them are counted apart.
-struct Rate {
-    limits: Limits,
-    state: Mutex<RateState>,
+/// Requests per minute, per key and in all, in fixed windows of a minute. Its memory is bounded:
+/// at most `keys` keys, and the rest share one count. The door has three: two by address (with
+/// allowed ranges set, the addresses outside them are counted apart), and one by signed-in
+/// account.
+struct Rate<K> {
+    per_key: u32,
+    all: u32,
+    keys: usize,
+    state: Mutex<RateState<K>>,
 }
 
-struct RateState {
+struct RateState<K> {
     window: Instant,
     all: u32,
-    per: HashMap<IpAddr, u32>,
+    per: HashMap<K, u32>,
     others: u32,
 }
 
-impl Rate {
-    fn new(limits: Limits) -> Self {
+impl<K: Eq + Hash> Rate<K> {
+    fn new(per_key: u32, all: u32, keys: usize) -> Self {
         Self {
-            limits,
+            per_key,
+            all,
+            keys,
             state: Mutex::new(RateState {
                 window: Instant::now(),
                 all: 0,
@@ -356,8 +452,8 @@ impl Rate {
         }
     }
 
-    /// Count one request from `ip`; `Err(seconds)` until the window ends when over a limit.
-    fn take(&self, ip: IpAddr) -> Result<(), u64> {
+    /// Count one request for `key`; `Err(seconds)` until the window ends when over a limit.
+    fn take(&self, key: K) -> Result<(), u64> {
         let minute = Duration::from_secs(60);
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
@@ -371,20 +467,20 @@ impl Rate {
             .saturating_sub(now.duration_since(s.window))
             .as_secs())
         .max(1);
-        if s.all >= self.limits.all_per_minute {
+        if s.all >= self.all {
             return Err(wait);
         }
-        let full = s.per.len() >= self.limits.addresses_counted;
-        let count = match s.per.get_mut(&ip) {
+        let full = s.per.len() >= self.keys;
+        let count = match s.per.get_mut(&key) {
             Some(c) => c,
             None if full => &mut s.others,
-            None => s.per.entry(ip).or_insert(0),
+            None => s.per.entry(key).or_insert(0),
         };
-        if *count >= self.limits.per_address_per_minute {
+        if *count >= self.per_key {
             return Err(wait);
         }
         *count += 1;
-        s.all += 1;
+        s.all = s.all.saturating_add(1);
         Ok(())
     }
 }
@@ -441,29 +537,14 @@ impl Drop for Place {
 
 // ─── Sign-in: the one seam ───
 
-/// Someone signed in: who they are. Nothing makes one yet; rust-07c does.
-#[derive(Debug)]
-pub struct Caller {
-    #[expect(dead_code, reason = "rust-07c fills it, when a token can be valid")]
-    login: String,
-}
-
-/// Is this token valid, and whose is it? The one place it is decided, before any MCP code.
-/// Nobody can sign in yet, so the answer is always no: there is no setting, flag or build
-/// feature that skips it.
-fn who(_token: Option<&str>) -> Option<Caller> {
-    None
-}
-
 /// The bearer token of a request, if it has one in the `Authorization` header (the only place a
-/// token is read: not a query, a cookie or any other header).
+/// token is read: not a query, a cookie or any other header). Two such headers are none.
 fn bearer(request: &Request<Incoming>) -> Option<&str> {
-    let value = request
-        .headers()
-        .get(header::AUTHORIZATION)?
-        .to_str()
-        .ok()?;
-    let (scheme, token) = value.split_once(' ')?;
+    let mut values = request.headers().get_all(header::AUTHORIZATION).iter();
+    let (Some(value), None) = (values.next(), values.next()) else {
+        return None;
+    };
+    let (scheme, token) = value.to_str().ok()?.split_once(' ')?;
     (scheme.eq_ignore_ascii_case("bearer") && !token.trim().is_empty()).then(|| token.trim())
 }
 
@@ -481,10 +562,13 @@ struct Door {
     settings: Settings,
     limits: Limits,
     /// The count of those who may call: every address, or those in the allowed ranges.
-    rate: Rate,
+    rate: Rate<IpAddr>,
     /// The count of the addresses outside the allowed ranges, on the paths open to them.
-    outside: Rate,
-    mcp: StreamableHttpService<Nothing, LocalSessionManager>,
+    outside: Rate<IpAddr>,
+    /// The count of each signed-in account.
+    signed_in: Rate<u64>,
+    sign_ins: Mutex<SignIns>,
+    mcp: StreamableHttpService<Nothing, NeverSessionManager>,
 }
 
 /// A short answer. Every refusal also closes the connection, so a sender cannot hold its place
@@ -527,19 +611,39 @@ impl Door {
             .with_allowed_hosts([host])
             .with_allowed_origins([settings.origin.clone()])
             .with_max_request_body_bytes(limits.body_bytes)
-            .with_json_response(true);
+            .with_json_response(true)
+            .with_legacy_session_mode(false);
         let mcp = StreamableHttpService::new(
             || Ok(Nothing),
-            Arc::new(LocalSessionManager::default()),
+            Arc::new(NeverSessionManager::default()),
             config,
         );
+        let by_address = || {
+            Rate::new(
+                limits.per_address_per_minute,
+                limits.all_per_minute,
+                limits.addresses_counted,
+            )
+        };
         Self {
-            rate: Rate::new(limits),
-            outside: Rate::new(limits),
+            rate: by_address(),
+            outside: by_address(),
+            // Only listed accounts sign in, so there are never more keys than these.
+            signed_in: Rate::new(limits.per_account_per_minute, u32::MAX, accounts::MOST),
+            sign_ins: Mutex::new(SignIns::default()),
             settings,
             limits,
             mcp,
         }
+    }
+
+    /// Is this token valid, and whose is it? The one place it is decided, before any MCP code:
+    /// a hash and one lookup.
+    fn who(&self, token: Option<&str>) -> Option<Caller> {
+        self.sign_ins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .whose(token?, Instant::now())
     }
 
     /// Who is asking, as far as can be trusted: the connection's address, or behind N proxies
@@ -593,10 +697,21 @@ impl Door {
         if outside && path == MCP_PATH {
             return text(StatusCode::FORBIDDEN, "");
         }
+        // Then who is asking, before any count of addresses: a signed-in caller has an allowance
+        // of their own, which strangers cannot use up.
+        let caller = if path == MCP_PATH {
+            self.who(bearer(&request))
+        } else {
+            None
+        };
         // The other paths are open to every address. Those outside the ranges share a count of
         // their own, so a crowd of them cannot fill the count of those inside.
-        let rate = if outside { &self.outside } else { &self.rate };
-        if let Err(seconds) = rate.take(ip) {
+        let spent = match caller {
+            Some(caller) => self.signed_in.take(caller.account),
+            None if outside => self.outside.take(ip),
+            None => self.rate.take(ip),
+        };
+        if let Err(seconds) = spent {
             let mut r = text(StatusCode::TOO_MANY_REQUESTS, "");
             r.headers_mut()
                 .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
@@ -627,7 +742,7 @@ impl Door {
         if declared.is_some_and(|n| n > self.limits.body_bytes as u64) {
             return text(StatusCode::PAYLOAD_TOO_LARGE, "");
         }
-        let Some(_caller) = who(bearer(&request)) else {
+        if caller.is_none() {
             let mut r = text(StatusCode::UNAUTHORIZED, "");
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
@@ -637,8 +752,8 @@ impl Door {
                 r.headers_mut().insert(header::WWW_AUTHENTICATE, v);
             }
             return r;
-        };
-        // Signed in (rust-07c): the request goes on to rmcp, its body read to its limit only.
+        }
+        // Signed in: the request goes on to rmcp, its body read to its limit only.
         let (parts, body) = request.into_parts();
         let limited = Request::from_parts(parts, Limited::new(body, self.limits.body_bytes));
         self.mcp.handle(limited).await
@@ -660,14 +775,22 @@ pub async fn serve(
     listener: tokio::net::TcpListener,
     settings: Settings,
     limits: Limits,
+    stop: tokio::sync::watch::Receiver<bool>,
+) {
+    serve_door(listener, Arc::new(Door::new(settings, limits)), stop).await;
+}
+
+async fn serve_door(
+    listener: tokio::net::TcpListener,
+    door: Arc<Door>,
     mut stop: tokio::sync::watch::Receiver<bool>,
 ) {
+    let limits = door.limits;
     let open = Arc::new(Open {
         limits,
-        per_address: settings.proxies == 0,
+        per_address: door.settings.proxies == 0,
         state: Mutex::new((0, HashMap::new())),
     });
-    let door = Arc::new(Door::new(settings, limits));
     let mut connections = tokio::task::JoinSet::new();
     loop {
         let accepted = tokio::select! {
@@ -757,7 +880,7 @@ pub fn secure_connections_here() -> Result<(), String> {
     ))
 }
 
-// ─── The two modes ───
+// ─── The mode ───
 
 /// `--remote`: until the host asks it to stop.
 pub fn run() -> ExitCode {
@@ -834,90 +957,10 @@ async fn stopped() {
     }
 }
 
-/// `--remote-check`: what is right and what is wrong, one line each. It listens on nothing.
-pub fn check() -> ExitCode {
-    let mut good = true;
-    match Settings::from_env() {
-        Ok(s) => {
-            say_check(
-                true,
-                &format!("the settings: the door's address is {}", s.url),
-            );
-            say_check(
-                true,
-                &format!(
-                    "it would listen on {}, port {}",
-                    if s.all_addresses {
-                        "all addresses"
-                    } else {
-                        "127.0.0.1 only"
-                    },
-                    s.port
-                ),
-            );
-        }
-        Err(wrong) => {
-            good = false;
-            for w in wrong {
-                say_check(false, &w);
-            }
-        }
-    }
-    match secure_connections_here() {
-        Ok(()) => say_check(true, "this processor can make secure connections"),
-        Err(why) => {
-            say_check(false, &why);
-            eprintln!("agent-tale-mcp: the check is not complete: GitHub was not asked.");
-            return ExitCode::from(1);
-        }
-    }
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::Rustls)
-        .root_certs(ureq::tls::RootCerts::WebPki)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls_graviola::default_provider()))
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        .http_status_as_error(false)
-        .build()
-        .into();
-    match agent.get(CHECK_URL).call() {
-        Ok(r) if r.status().is_success() => say_check(
-            true,
-            &format!(
-                "GitHub answered: {} {} from {CHECK_URL}, over rustls with graviola and \
-                 Mozilla's roots",
-                r.status().as_u16(),
-                r.status().canonical_reason().unwrap_or("")
-            ),
-        ),
-        Ok(r) => {
-            good = false;
-            say_check(
-                false,
-                &format!("GitHub answered {} from {CHECK_URL}", r.status().as_u16()),
-            );
-        }
-        Err(e) => {
-            good = false;
-            say_check(false, &format!("GitHub did not answer {CHECK_URL}: {e}"));
-        }
-    }
-    if good {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(1)
-    }
-}
-
-/// A line of the check, on standard error as everything this program says.
-fn say_check(ok: bool, line: &str) {
-    eprintln!("{}  {line}", if ok { "ok   " } else { "WRONG" });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::signin::TOKEN_TIME;
 
     fn vars(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
@@ -925,13 +968,32 @@ mod tests {
             .collect()
     }
 
+    /// Every setting the door cannot start without, with made-up values.
+    const NEEDED: [(&str, &str); 4] = [
+        ("AGENT_TALE_DOOR_URL", "https://door.example.com/mcp"),
+        ("AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "Iv1.made-up"),
+        ("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", "made-up-secret-77"),
+        ("AGENT_TALE_DOOR_ACCOUNTS", "ann-gh:1=ann;bo-gh:2=bo"),
+    ];
+
+    /// `list`, with every needed setting it does not give itself.
+    fn with_needed(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut all = vars(list);
+        for (k, v) in NEEDED {
+            if !list.iter().any(|(given, _)| *given == k) {
+                all.push((k.to_owned(), v.to_owned()));
+            }
+        }
+        all
+    }
+
+    fn settings(list: &[(&str, &str)]) -> Settings {
+        Settings::read(&with_needed(list)).unwrap_or_else(|e| panic!("{e:?}"))
+    }
+
     #[test]
     fn the_settings_are_read_and_each_wrong_one_is_named_without_its_value() {
-        let s = Settings::read(&vars(&[(
-            "AGENT_TALE_DOOR_URL",
-            "https://Door.Example.com/mcp",
-        )]))
-        .unwrap_or_else(|e| panic!("{e:?}"));
+        let s = settings(&[("AGENT_TALE_DOOR_URL", "https://Door.Example.com/mcp")]);
         assert_eq!(s.url, "https://Door.Example.com/mcp");
         assert_eq!(s.origin, "https://door.example.com");
         assert_eq!(s.port, 8787);
@@ -940,7 +1002,12 @@ mod tests {
             s.metadata_url(),
             "https://door.example.com/.well-known/oauth-protected-resource/mcp"
         );
-        let s = Settings::read(&vars(&[
+        assert_eq!(
+            (s.client_id.as_str(), s.client_secret.0.as_str()),
+            ("Iv1.made-up", "made-up-secret-77")
+        );
+        assert_eq!(s.accounts.len(), 2);
+        let s = Settings::read(&with_needed(&[
             ("AGENT_TALE_DOOR_URL", "https://door.example.com:8443/mcp"),
             ("PORT", "9000"),
             ("AGENT_TALE_DOOR_LISTEN", "all-addresses"),
@@ -960,8 +1027,22 @@ mod tests {
             ),
             (9000, true, 1, 2, true)
         );
+        // Each needed setting, left out.
+        for (name, _) in NEEDED {
+            let without: Vec<_> = with_needed(&[])
+                .into_iter()
+                .filter(|(k, _)| k != name)
+                .collect();
+            for all in [
+                without.clone(),
+                [without, vec![(name.to_owned(), "  ".to_owned())]].concat(),
+            ] {
+                let e = Settings::read(&all).err().unwrap_or_default().join(" | ");
+                assert!(e.starts_with(name), "{name}: {e:?}");
+                assert!(!e.contains(" | "), "one sentence: {e:?}");
+            }
+        }
         for (list, wrong) in [
-            (vec![], "AGENT_TALE_DOOR_URL is not set"),
             (
                 vec![("AGENT_TALE_DOOR_URL", "http://door.example.com/mcp")],
                 "must start with https://",
@@ -1007,17 +1088,27 @@ mod tests {
                 vec![("AGENT_TALE_DOOR_SIGN_IN", "off")],
                 "AGENT_TALE_DOOR_SIGN_IN is not a setting of the remote door",
             ),
+            (
+                vec![("AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "an id with spaces")],
+                "GITHUB_CLIENT_ID must be the client id alone",
+            ),
+            (
+                vec![("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", "hunter2\nhunter3")],
+                "GITHUB_CLIENT_SECRET must be the client secret alone",
+            ),
+            (
+                vec![("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", "hunter2-\u{fffd}")],
+                "GITHUB_CLIENT_SECRET must be the client secret alone",
+            ),
+            (
+                vec![("AGENT_TALE_DOOR_ACCOUNTS", "ann-gh=ann")],
+                "AGENT_TALE_DOOR_ACCOUNTS: its entry 1 has no account number",
+            ),
         ] {
-            let mut all = vars(&list);
-            if !list.iter().any(|(k, _)| *k == "AGENT_TALE_DOOR_URL")
-                && wrong != "AGENT_TALE_DOOR_URL is not set"
-            {
-                all.push((
-                    "AGENT_TALE_DOOR_URL".into(),
-                    "https://door.example.com/mcp".into(),
-                ));
-            }
-            let e = Settings::read(&all).err().unwrap_or_default().join(" | ");
+            let e = Settings::read(&with_needed(&list))
+                .err()
+                .unwrap_or_default()
+                .join(" | ");
             assert!(e.contains(wrong), "{list:?}: {wrong:?} missing from {e:?}");
             // A value is never repeated, so a secret set by mistake is not printed.
             for (_, v) in &list {
@@ -1025,6 +1116,15 @@ mod tests {
                     assert!(!e.contains(v), "{list:?}: the value is repeated in {e:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_secret_cannot_be_printed() {
+        let s = settings(&[]);
+        assert_eq!(format!("{:?}", s.client_secret), "[secret]");
+        for printed in [format!("{s:?}"), format!("{s:#?}")] {
+            assert!(!printed.contains("made-up-secret-77"), "{printed}");
         }
     }
 
@@ -1062,13 +1162,7 @@ mod tests {
 
     #[test]
     fn the_rate_is_counted_per_address_and_in_all_in_bounded_memory() {
-        let limits = Limits {
-            per_address_per_minute: 3,
-            all_per_minute: 5,
-            addresses_counted: 2,
-            ..Limits::DEFAULT
-        };
-        let rate = Rate::new(limits);
+        let rate = Rate::new(3, 5, 2);
         let a: IpAddr = "10.0.0.1".parse().unwrap_or_else(|_| panic!());
         let b: IpAddr = "10.0.0.2".parse().unwrap_or_else(|_| panic!());
         for _ in 0..3 {
@@ -1081,10 +1175,7 @@ mod tests {
         // Five in all this minute: everyone waits now.
         assert!(rate.take(b).is_err());
         // Bounded: with two addresses counted, a third shares the others' count.
-        let rate = Rate::new(Limits {
-            all_per_minute: 1000,
-            ..limits
-        });
+        let rate = Rate::new(3, 1000, 2);
         for i in 0..100 {
             let ip: IpAddr = format!("10.1.0.{i}").parse().unwrap_or_else(|_| panic!());
             let _ = rate.take(ip);
@@ -1122,7 +1213,9 @@ mod tests {
     }
 
     #[test]
-    fn sign_in_says_no_to_every_token() {
+    fn a_new_door_s_store_is_empty_so_sign_in_says_no_to_every_token() {
+        let door = Door::new(settings(&[]), Limits::DEFAULT);
+        let shaped = "A".repeat(43);
         for token in [
             None,
             Some(""),
@@ -1130,8 +1223,10 @@ mod tests {
             Some("ghp_0000"),
             Some("admin"),
             Some("Bearer"),
+            Some("made-up-secret-77"),
+            Some(shaped.as_str()),
         ] {
-            assert!(who(token).is_none(), "{token:?}");
+            assert!(door.who(token).is_none(), "{token:?}");
         }
     }
 
@@ -1146,11 +1241,10 @@ mod tests {
 
     impl Live {
         fn start(limits: Limits) -> Self {
-            let settings = Settings::read(&vars(&[(
-                "AGENT_TALE_DOOR_URL",
-                "https://door.example.com/mcp",
-            )]))
-            .unwrap_or_else(|e| panic!("{e:?}"));
+            Self::serving(Arc::new(Door::new(settings(&[]), limits)))
+        }
+
+        fn serving(door: Arc<Door>) -> Self {
             let (tell, stop) = tokio::sync::watch::channel(false);
             let (send_at, at) = std::sync::mpsc::channel();
             let thread = std::thread::spawn(move || {
@@ -1163,7 +1257,7 @@ mod tests {
                         .await
                         .unwrap_or_else(|e| panic!("{e}"));
                     let _ = send_at.send(listener.local_addr().unwrap_or_else(|e| panic!("{e}")));
-                    serve(listener, settings, limits, stop).await;
+                    serve_door(listener, door, stop).await;
                 });
             });
             let at = at.recv().unwrap_or_else(|e| panic!("{e}"));
@@ -1296,103 +1390,209 @@ mod tests {
         );
     }
 
-    /// What rmcp's service behind sign-in answers, for the two revisions Claude may speak. Only
-    /// a test reaches it: in the program, nothing gets past [`who`]. Its handler offers nothing.
-    #[test]
-    fn behind_sign_in_rmcp_answers_both_revisions_and_offers_nothing() {
-        let settings = Settings::read(&vars(&[(
-            "AGENT_TALE_DOOR_URL",
-            "https://door.example.com/mcp",
-        )]))
-        .unwrap_or_else(|e| panic!("{e:?}"));
-        let door = Door::new(settings, Limits::DEFAULT);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap_or_else(|e| panic!("{e}"));
-        let ask =
-            |body: serde_json::Value, extra: &[(&str, &str)]| -> (u16, serde_json::Value, String) {
-                let mut request = Request::builder()
-                    .method(Method::POST)
-                    .uri("/mcp")
-                    .header(header::HOST, "door.example.com")
-                    .header(header::ORIGIN, "https://door.example.com")
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .header(header::ACCEPT, "application/json, text/event-stream");
-                for (k, v) in extra {
-                    request = request.header(*k, *v);
-                }
-                let request = request
-                    .body(Full::new(Bytes::from(body.to_string())))
-                    .unwrap_or_else(|e| panic!("{e}"));
-                runtime.block_on(async {
-                    let response = door.mcp.handle(request).await;
-                    let status = response.status().as_u16();
-                    let session = response
-                        .headers()
-                        .get("mcp-session-id")
-                        .and_then(|v| v.to_str().ok())
-                        .unwrap_or_default()
-                        .to_owned();
-                    let bytes = response
-                        .into_body()
-                        .collect()
-                        .await
-                        .map(|b| b.to_bytes())
-                        .unwrap_or_default();
-                    let raw = String::from_utf8_lossy(&bytes).into_owned();
-                    // A JSON answer, or the data line of a one-event stream.
-                    let json = serde_json::from_str(&raw)
-                        .or_else(|_| {
-                            raw.lines()
-                                .filter_map(|l| l.strip_prefix("data:"))
-                                .find_map(|d| serde_json::from_str(d.trim()).ok())
-                                .ok_or(())
-                        })
-                        .unwrap_or_else(|_| serde_json::json!({ "raw": raw }));
-                    (status, json, session)
-                })
-            };
-        // 2025-11-25: initialize, then the tools and prompts it offers.
-        let (status, answer, session) = ask(
-            serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
-                "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}),
-            &[],
+    // ─── Signed in: only a test can be, by putting a sign-in in the store itself ───
+
+    /// A new token for the listed account at this place, made at `when`.
+    fn sign_in(door: &Door, account: usize, when: Instant) -> String {
+        door.sign_ins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .add(&door.settings.accounts[account], when)
+            .unwrap_or_else(|| panic!("no token"))
+    }
+
+    /// One request to the door, and its whole answer.
+    fn send(at: SocketAddr, method: &str, path: &str, headers: &[&str], body: &str) -> String {
+        use std::io::{Read, Write};
+        let mut request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: door.example.com\r\nConnection: close\r\n\
+             Content-Length: {}\r\n",
+            body.len()
         );
-        assert_eq!(status, 200, "{answer}");
-        assert_eq!(
-            answer["result"]["protocolVersion"], "2025-11-25",
+        for h in headers {
+            request.push_str(h);
+            request.push_str("\r\n");
+        }
+        request.push_str("\r\n");
+        request.push_str(body);
+        let mut stream = std::net::TcpStream::connect(at).unwrap_or_else(|e| panic!("{e}"));
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap_or_else(|e| panic!("{e}"));
+        stream
+            .write_all(request.as_bytes())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let mut answer = Vec::new();
+        let _ = stream.read_to_end(&mut answer);
+        String::from_utf8_lossy(&answer).into_owned()
+    }
+
+    fn status(answer: &str) -> u16 {
+        answer
+            .split_whitespace()
+            .nth(1)
+            .and_then(|c| c.parse().ok())
+            .unwrap_or(0)
+    }
+
+    const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;
+    const POSTING: [&str; 2] = [
+        "Content-Type: application/json",
+        "Accept: application/json, text/event-stream",
+    ];
+
+    /// A POST to `/mcp` with a token and these headers more.
+    fn post(at: SocketAddr, token: &str, more: &[&str], body: &str) -> String {
+        let authorization = format!("Authorization: Bearer {token}");
+        let mut headers = vec![authorization.as_str()];
+        headers.extend(POSTING);
+        headers.extend_from_slice(more);
+        send(at, "POST", "/mcp", &headers, body)
+    }
+
+    #[test]
+    fn strangers_fill_the_shared_count_and_a_signed_in_caller_is_still_answered() {
+        let door = Arc::new(Door::new(
+            settings(&[]),
+            Limits {
+                per_address_per_minute: 4,
+                all_per_minute: 4,
+                ..Limits::DEFAULT
+            },
+        ));
+        let token = sign_in(&door, 0, Instant::now());
+        let at = Live::serving(Arc::clone(&door));
+        let healthz = || status(&send(at.at, "GET", "/healthz", &[], ""));
+        for _ in 0..4 {
+            assert_eq!(healthz(), 200);
+        }
+        assert_eq!(healthz(), 429);
+        // No token, or a wrong one, is counted with everyone else.
+        assert_eq!(status(&send(at.at, "POST", "/mcp", &[], "")), 429);
+        assert_eq!(status(&post(at.at, &"A".repeat(43), &[], INITIALIZE)), 429);
+        assert_eq!(status(&post(at.at, &token, &[], INITIALIZE)), 200);
+    }
+
+    #[test]
+    fn an_account_has_one_limit_over_all_its_tokens_and_slows_nobody_else() {
+        let door = Arc::new(Door::new(
+            settings(&[]),
+            Limits {
+                per_address_per_minute: 1,
+                per_account_per_minute: 3,
+                ..Limits::DEFAULT
+            },
+        ));
+        let (first, second) = (
+            sign_in(&door, 0, Instant::now()),
+            sign_in(&door, 0, Instant::now()),
+        );
+        let other = sign_in(&door, 1, Instant::now());
+        let live = Live::serving(Arc::clone(&door));
+        for token in [&first, &second, &first] {
+            assert_eq!(status(&post(live.at, token, &[], INITIALIZE)), 200);
+        }
+        let over = post(live.at, &second, &[], INITIALIZE);
+        assert_eq!(status(&over), 429);
+        assert!(over.to_ascii_lowercase().contains("retry-after:"), "{over}");
+        assert_eq!(status(&post(live.at, &other, &[], INITIALIZE)), 200);
+        // None of those spent anything of the address's allowance of one.
+        assert_eq!(status(&send(live.at, "GET", "/healthz", &[], "")), 200);
+        assert_eq!(status(&send(live.at, "GET", "/healthz", &[], "")), 429);
+    }
+
+    #[test]
+    fn where_a_request_comes_from_is_looked_at_before_its_token() {
+        // 127.0.0.1 is outside these ranges.
+        let door = Arc::new(Door::new(
+            settings(&[("AGENT_TALE_DOOR_ALLOW", "10.0.0.0/8")]),
+            Limits::DEFAULT,
+        ));
+        let token = sign_in(&door, 0, Instant::now());
+        let live = Live::serving(Arc::clone(&door));
+        assert_eq!(status(&post(live.at, &token, &[], INITIALIZE)), 403);
+        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let token = sign_in(&door, 0, Instant::now());
+        let live = Live::serving(Arc::clone(&door));
+        let elsewhere = ["Origin: https://evil.example"];
+        assert_eq!(status(&post(live.at, &token, &elsewhere, INITIALIZE)), 403);
+    }
+
+    #[test]
+    fn a_token_that_has_ended_or_comes_twice_is_no_token() {
+        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let now = Instant::now();
+        let ended = sign_in(&door, 0, now.checked_sub(TOKEN_TIME).unwrap_or(now));
+        let good = sign_in(&door, 1, now);
+        let live = Live::serving(Arc::clone(&door));
+        assert_eq!(status(&post(live.at, &ended, &[], INITIALIZE)), 401);
+        let again = [format!("Authorization: Bearer {good}")];
+        let again: Vec<&str> = again.iter().map(String::as_str).collect();
+        assert_eq!(status(&post(live.at, &good, &again, INITIALIZE)), 401);
+        assert_eq!(status(&post(live.at, &good, &[], INITIALIZE)), 200);
+    }
+
+    #[test]
+    fn both_revisions_are_answered_with_no_session() {
+        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let token = sign_in(&door, 0, Instant::now());
+        let live = Live::serving(Arc::clone(&door));
+        let ask = |more: &[&str], body: &str| {
+            let answer = post(live.at, &token, more, body);
+            assert!(
+                !answer.to_ascii_lowercase().contains("mcp-session-id"),
+                "a session: {answer}"
+            );
+            eprintln!("{body}\n  -> {answer}\n");
+            answer
+        };
+        // 2025-11-25: initialize, then the tools it offers, each a request on its own.
+        let answer = ask(&[], INITIALIZE);
+        assert_eq!(status(&answer), 200, "{answer}");
+        assert!(
+            answer.contains(r#""protocolVersion":"2025-11-25""#),
             "{answer}"
         );
-        assert!(!session.is_empty(), "a session for 2025-11-25");
-        let (_, tools, _) = ask(
-            serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
-            &[
-                ("mcp-session-id", &session),
-                ("mcp-protocol-version", "2025-11-25"),
-            ],
+        let version = ["MCP-Protocol-Version: 2025-11-25"];
+        let told = ask(
+            &version,
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         );
-        eprintln!("2025-11-25 tools/list: {tools}");
-        assert!(tools.get("result").is_none(), "it offers no tools: {tools}");
-        // 2026-07-28: the stateless form, with no handshake.
-        let meta = serde_json::json!({
-            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientInfo": {"name": "t", "version": "1"},
-            "io.modelcontextprotocol/clientCapabilities": {}
-        });
-        let (status, discover, _) = ask(
-            serde_json::json!({"jsonrpc":"2.0","id":3,"method":"server/discover","params":{"_meta": meta}}),
-            &[
-                ("mcp-protocol-version", "2026-07-28"),
-                ("mcp-method", "server/discover"),
-            ],
+        assert_eq!(status(&told), 202, "{told}");
+        let tools = ask(
+            &version,
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
         );
-        eprintln!("2026-07-28 server/discover: {status} {discover}");
-        assert_eq!(status, 200, "{discover}");
-        assert!(discover.get("result").is_some(), "{discover}");
-        assert!(
-            discover.to_string().contains("2026-07-28"),
-            "it speaks 2026-07-28: {discover}"
+        assert!(tools.contains(r#""code":-32601"#), "no tools: {tools}");
+        // A session id one makes up changes nothing: there are no sessions to take over.
+        let made_up = [
+            "MCP-Protocol-Version: 2025-11-25",
+            "Mcp-Session-Id: 00000000-0000-0000-0000-000000000000",
+        ];
+        let tools = ask(
+            &made_up,
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
         );
+        assert!(tools.contains(r#""code":-32601"#), "{tools}");
+        // 2026-07-28.
+        let meta = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"t","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}"#;
+        for (method, wanted) in [
+            ("server/discover", r#""supportedVersions""#),
+            ("tools/list", r#""code":-32601"#),
+        ] {
+            let named = format!("Mcp-Method: {method}");
+            let answer = ask(
+                &["MCP-Protocol-Version: 2026-07-28", &named],
+                &format!(r#"{{"jsonrpc":"2.0","id":4,"method":"{method}","params":{{{meta}}}}}"#),
+            );
+            assert!(answer.contains(wanted), "{method}: {answer}");
+        }
+        // With a token there is nothing to GET or DELETE; without one, sign in first.
+        let authorization = format!("Authorization: Bearer {token}");
+        for method in ["GET", "DELETE", "PUT"] {
+            let with = send(live.at, method, "/mcp", &[&authorization], "");
+            assert_eq!(status(&with), 405, "{method}: {with}");
+            assert_eq!(status(&send(live.at, method, "/mcp", &[], "")), 401);
+        }
     }
 }

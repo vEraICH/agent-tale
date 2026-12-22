@@ -38,6 +38,7 @@ dependencies = [
  "agent-tale-core",
  "agent-tale-door",
  "agent-tale-render",
+ "base64",
  "bytes",
  "graviola",
  "http-body-util",

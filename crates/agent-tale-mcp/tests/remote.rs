@@ -9,9 +9,24 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 const URL: &str = "https://door.example.com/mcp";
+/// The secret every door here is given, to look for in what it prints.
+const SECRET: &str = "made-up-secret-hunter2";
+/// The other settings it cannot start without.
+const SIGN_IN: [(&str, &str); 3] = [
+    ("AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "Iv1.made-up"),
+    ("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", SECRET),
+    ("AGENT_TALE_DOOR_ACCOUNTS", "ann-gh:12345=ann,assistant"),
+];
 
 fn program() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agent-tale-mcp"))
+}
+
+/// The program with every setting the remote door needs.
+fn configured() -> Command {
+    let mut command = program();
+    command.env("AGENT_TALE_DOOR_URL", URL).envs(SIGN_IN);
+    command
 }
 
 /// A remote door, and what it writes to standard error.
@@ -24,10 +39,9 @@ struct Remote {
 
 impl Remote {
     fn start(env: &[(&str, &str)]) -> Self {
-        let mut command = program();
+        let mut command = configured();
         command
             .arg("--remote")
-            .env("AGENT_TALE_DOOR_URL", URL)
             .env("PORT", "0")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -251,6 +265,10 @@ fn every_way_past_sign_in_gets_401_or_nothing() {
         vec!["Authorization: Basic dXNlcjpwYXNz"],
         vec!["Authorization: Bearer x", "Authorization: Bearer y"],
         vec!["Authorization: Bearer ghp_0123456789abcdefghijklmnopqrstuvwxyz0123"],
+        // The shape of the door's own tokens, and the things the owner knows.
+        vec!["Authorization: Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
+        vec!["Authorization: Bearer made-up-secret-hunter2"],
+        vec!["Authorization: Bearer 12345"],
         vec!["Cookie: token=x; session=admin"],
         vec!["X-Forwarded-User: owner", "X-Auth-Request-User: owner"],
         vec!["X-Agent-Tale-Sign-In: off"],
@@ -300,9 +318,8 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
         ("AGENT_TALE_DOOR_INSECURE", "1"),
         ("AGENT_TALE_DOOR_TOKEN", "x"),
     ] {
-        let out = program()
+        let out = configured()
             .arg("--remote")
-            .env("AGENT_TALE_DOOR_URL", URL)
             .env(name, value)
             .env("PORT", "0")
             .stdin(Stdio::null())
@@ -322,9 +339,8 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
         vec!["--remote", "--insecure"],
         vec!["--no-sign-in", "--remote"],
     ] {
-        let out = program()
+        let out = configured()
             .args(&args)
-            .env("AGENT_TALE_DOOR_URL", URL)
             .stdin(Stdio::null())
             .output()
             .unwrap_or_else(|e| panic!("{e}"));
@@ -339,22 +355,32 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
         !manifest.contains("[features]"),
         "agent-tale-mcp has no features"
     );
-    // And the seam answers no in the source, with nothing that reads a setting or a feature.
-    let src = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/remote.rs"),
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for file in std::fs::read_dir(src).unwrap_or_else(|e| panic!("{e}")) {
+        let path = file.unwrap_or_else(|e| panic!("{e}")).path();
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!text.contains("cfg(feature"), "a feature in {path:?}");
+    }
+}
+
+/// The store of sign-ins is filled by nothing in the program. The compiler holds that (the
+/// `expect(dead_code)` on `add`, with clippy's warnings as errors); this checks it is still there.
+#[test]
+fn nothing_outside_the_tests_may_call_the_one_way_into_the_store() {
+    let store = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/signin.rs"),
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    let seam = src
-        .split("fn who(")
-        .nth(1)
-        .and_then(|s| s.split("\n}\n").next())
-        .unwrap_or_else(|| panic!("no fn who"));
-    assert_eq!(
-        seam.trim(),
-        "_token: Option<&str>) -> Option<Caller> {\n    None",
-        "{seam}"
+    let before_add = store
+        .split("pub fn add(")
+        .next()
+        .and_then(|s| s.rsplit("#[cfg_attr(").next())
+        .unwrap_or_default();
+    assert!(
+        before_add.contains("not(test)") && before_add.contains("dead_code"),
+        "{before_add}"
     );
-    assert!(!src.contains("cfg(feature"), "a feature in remote.rs");
+    assert_eq!(store.matches(".insert(").count(), 1, "one way in");
 }
 
 // ─── Limits ───
@@ -662,7 +688,7 @@ fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
         !err.contains("hunter2") && !err.contains("everywhere-please"),
         "{err}"
     );
-    let out = program()
+    let out = configured()
         .arg("--remote")
         .env_remove("AGENT_TALE_DOOR_URL")
         .stdin(Stdio::null())
@@ -670,6 +696,75 @@ fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
         .unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("AGENT_TALE_DOOR_URL is not set"));
+}
+
+// ─── The settings for signing in ───
+
+#[test]
+fn it_does_not_start_without_each_setting_for_signing_in() {
+    for (name, _) in SIGN_IN {
+        let out = configured()
+            .arg("--remote")
+            .env("PORT", "0")
+            .env_remove(name)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{name}: {err}");
+        assert!(err.contains(&format!("{name} is not set")), "{err}");
+        assert!(!err.contains("listens"), "{name}: it started");
+    }
+}
+
+/// The secret is in nothing the program prints: not when it serves, not when another setting is
+/// wrong, not when it is wrong itself, and not in the check, whose questions to GitHub are sent
+/// to a port nothing listens on, so that no test needs the network.
+#[test]
+fn the_client_secret_appears_in_no_output() {
+    let nowhere = ("HTTPS_PROXY", "http://127.0.0.1:1");
+    let mut said = Vec::new();
+    for (mode, name, value) in [
+        ("--remote", "AGENT_TALE_DOOR_LISTEN", "everywhere"),
+        ("--remote", "AGENT_TALE_DOOR_ACCOUNTS", SECRET),
+        ("--remote", "AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "two words"),
+        (
+            "--remote",
+            "AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET",
+            "made-up-secret-hunter2 with-a-space",
+        ),
+        ("--remote-check", "PORT", "8787"),
+        ("--remote-check", "AGENT_TALE_DOOR_ACCOUNTS", SECRET),
+        ("--remote-check", "AGENT_TALE_DOOR_ACCOUNTS", "ann-gh=ann"),
+    ] {
+        let out = configured()
+            .arg(mode)
+            .env("PORT", "0")
+            .env(name, value)
+            .env(nowhere.0, nowhere.1)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let text = [out.stdout, out.stderr].concat();
+        let text = String::from_utf8_lossy(&text).into_owned();
+        assert_ne!(out.status.code(), Some(0), "{mode} {name}: {text}");
+        said.push(text);
+    }
+    let all = said.join("\n");
+    assert!(
+        all.contains("GitHub did not answer about ann-gh"),
+        "the accounts were asked about: {all}"
+    );
+    let r = Remote::start(&[]);
+    let _ = r.ask(
+        "POST",
+        "/mcp",
+        &["Authorization: Bearer x", "Content-Length: 0"],
+    );
+    let (_, log) = r.stop();
+    for text in [all, log] {
+        assert!(!text.contains("hunter2"), "{text}");
+    }
 }
 
 // ─── Stopping ───
