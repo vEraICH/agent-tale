@@ -23,12 +23,15 @@
 #   neither is possible, the check is skipped and says so loudly, unless TRY_REQUIRE_EMPTY_ROOT
 #   is "true" (the release workflow), when that is a failure.
 #
-# The remote door (rust-07b), on every target:
+# The remote door (rust-07b, rust-07c1), on every target. Its settings here are made up, but for
+# the one account it lists: `ghost`, number 10137, which is GitHub's own stand-in for deleted
+# users and no real person. So the check never depends on anyone's account.
 # - `agent-tale-mcp --remote-check`, outside the empty root (a name is looked up with
-#   /etc/resolv.conf): it reads its settings, checks the chip, and asks https://api.github.com/zen
-#   once. It must say GitHub answered. Where it cannot (no network), it is skipped loudly, unless
+#   /etc/resolv.conf): it reads its settings, checks the chip, asks https://api.github.com/zen
+#   once, and asks GitHub about that account. It must exit 0. Where it cannot (no network, or
+#   GitHub takes no more questions from this address for now), it is skipped loudly, unless
 #   TRY_REQUIRE_EMPTY_ROOT is "true": in the release workflow that skips nothing, so there it must
-#   answer, and so a static x86-64 build shows a real secure connection (D52's third condition).
+#   pass, and so a static x86-64 build shows a real secure connection (D52's third condition).
 # - on a static Linux target, inside the empty root: `agent-tale-mcp --remote` starts, answers
 #   /healthz with 200 and /mcp with 401, and stops with exit 0 when asked (SIGTERM).
 set -euo pipefail
@@ -116,7 +119,7 @@ remote_in_empty_root() {
   local chroot_bin log pid port i health mcp status
   chroot_bin=$(command -v chroot || echo /usr/sbin/chroot)
   log="$fresh/remote.log"
-  $as_root env -i AGENT_TALE_DOOR_URL="$door_url" PORT=0 "$chroot_bin" \
+  $as_root env -i "${door_settings[@]}" PORT=0 "$chroot_bin" \
     --userspec="$(id -u):$(id -g)" "$jail" /agent-tale-mcp --remote 2> "$log" &
   pid=$!
   port=""
@@ -201,13 +204,21 @@ as_a_person() {
 
 as_a_person try "$fresh/try" "in a fresh folder"
 
-# The remote door's check: its settings, the chip, and GitHub, once.
-door_url="https://door.example.com/mcp"
-checked=$(env -i PATH="$PATH" HOME="${HOME-/}" AGENT_TALE_DOOR_URL="$door_url" "$bin/agent-tale-mcp" --remote-check 2>&1) || true
-if printf '%s\n' "$checked" | grep -q '^ok .*GitHub answered: 2'; then
+# The remote door's settings: made up, and one account that is no person's (see the top).
+door_settings=(
+  AGENT_TALE_DOOR_URL="https://door.example.com/mcp"
+  AGENT_TALE_DOOR_GITHUB_CLIENT_ID="Iv1.made-up-for-try"
+  AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET="made-up-for-try"
+  AGENT_TALE_DOOR_ACCOUNTS="ghost:10137=assistant"
+)
+
+# The remote door's check: its settings, the chip, GitHub, and the account.
+if checked=$(env -i PATH="$PATH" HOME="${HOME-/}" "${door_settings[@]}" "$bin/agent-tale-mcp" --remote-check 2>&1) &&
+  printf '%s\n' "$checked" | grep -q '^ok .*GitHub answered: 2' &&
+  printf '%s\n' "$checked" | grep -q '^ok .*ghost is GitHub account 10137'; then
   printf '%s\n' "$checked" | sed 's/^/try.sh: agent-tale-mcp --remote-check: /'
 else
-  why="agent-tale-mcp --remote-check did not say GitHub answered: $(printf '%s' "$checked" | tr '\n' ' ')"
+  why="agent-tale-mcp --remote-check did not pass: $(printf '%s' "$checked" | tr '\n' ' ')"
   if [ "${TRY_REQUIRE_EMPTY_ROOT-}" = true ]; then
     fail "$why; TRY_REQUIRE_EMPTY_ROOT is true, so it may not be skipped"
   fi

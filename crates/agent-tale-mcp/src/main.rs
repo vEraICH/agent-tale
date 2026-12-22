@@ -7,10 +7,13 @@
 
 #![forbid(unsafe_code)]
 
+mod accounts;
+mod check;
 mod prompts;
 mod remote;
 mod server;
 mod show;
+mod signin;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -44,7 +47,9 @@ Options:
 The remote door (docs/door.md, The remote door), each alone, with no journal folder:
   --remote        Listen over plain HTTP, behind a host that gives HTTPS. Sign-in is required,
                   and nobody can sign in yet. Its settings come from the environment:
-                  AGENT_TALE_DOOR_URL (required), PORT, AGENT_TALE_DOOR_LISTEN,
+                  AGENT_TALE_DOOR_URL, AGENT_TALE_DOOR_GITHUB_CLIENT_ID,
+                  AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET and AGENT_TALE_DOOR_ACCOUNTS
+                  (required); PORT, AGENT_TALE_DOOR_LISTEN,
                   AGENT_TALE_DOOR_PROXIES, AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES.
   --remote-check  Read those settings, check this processor, and ask https://api.github.com/zen
                   once, with no token. Listens on nothing.
@@ -151,7 +156,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(Parsed::Remote) => return remote::run(),
-        Ok(Parsed::RemoteCheck) => return remote::check(),
+        Ok(Parsed::RemoteCheck) => return check::run(),
         Ok(Parsed::Serve {
             folder,
             as_author,

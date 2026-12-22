@@ -5,23 +5,25 @@
 
 ## Current focus
 
-**rust-07b: the remote door listens.** In review: branch `feat/rust-07b-remote-door` (from the trial branch, with
-`develop` merged). Draft #96 is closed for it. Next: rust-07c, sign-in with GitHub.
+**rust-07c1: the groundwork for sign-in.** In review: branch `feat/rust-07c1-groundwork`, from `develop` (with #98).
+Next: rust-07c2, the sign-in itself.
 
 ## This session (2026-12-22)
 
-- `crates/agent-tale-mcp/src/remote.rs`: settings, limits, the `who()` seam, the server, `--remote-check`.
-- `tests/remote.rs` (17) and unit tests in `remote.rs` (13); `try.sh` runs the remote check and the remote door in the
-  empty root. 663 tests.
-- Merlin's review of #98: fixed the `JoinSet` that was never joined (memory), and strangers spending the shared rate
-  (refused-for-where-it-comes-from is not counted; outside the ranges has its own count).
+- rust-07b review fixes merged (#98).
+- rust-07c1: `accounts.rs` (the setting), `signin.rs` (the store), `check.rs` (`--remote-check`); `remote.rs` has the
+  account allowance, `who()` asks the store, no MCP sessions. `try.sh` lists `ghost:10137` (GitHub's stand-in, no
+  person) and needed a race fixed.
 
 ## Next
 
-Merlin's second look at #98; then rust-07c. Open for Vashira: strangers can still hold all 64 connection places
-(no proxy); not fixed, written in `docs/door.md`.
+Merlin's review of rust-07c1; then the rust-07c2 brief. `SignIns::add` is what 07c2 calls; remove its
+`expect(dead_code)` then, on purpose.
 
 ## Good to know
+
+- To run `try.sh`'s empty-root part: in the Linux image, build with `RUSTFLAGS="-C target-feature=+crt-static"` for
+  `aarch64-unknown-linux-gnu`, pack as `…-linux-musl` (`RELEASE_COMMIT` needs 40 hex digits), run as root.
 
 - For real download tests, use a real Chrome tab and a fresh port each time; watch the server's log.
 - Headless Chrome won't screenshot with scriptEnabled=false here: serve a copy without the script line instead.

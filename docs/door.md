@@ -116,17 +116,23 @@ On your own machine, nothing verifies who is calling. Without `--as`, the door b
 
 ## The remote door (so far)
 
-`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D53). **So far it listens, it limits, and it lets no one in: nobody can sign in yet.** Sign-in with a GitHub account comes with rust-07c, and the tools over the network with rust-07d. Until then, nothing behind sign-in is reachable.
+`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D53). **So far it listens, it limits, and it lets no one in: nobody can sign in yet.** The ground for sign-in is laid (rust-07c1); signing in with a GitHub account comes with rust-07c2, and the tools over the network with rust-07d. Until then, nothing behind sign-in is reachable.
+
+- **Only Claude's apps will be able to ask** (the Claude apps, and Claude Code). That is built into the door (D54): no other app can ask to sign in, and the door never fetches an address a stranger gives it.
+- **A restart will sign everyone out.** Sign-ins are kept in memory only, so no token is ever stored and there is no key to guard. After each restart, you sign in again.
 
 It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it (Railway, for VRA Lab) gives HTTPS. It takes no journal folder, `--as` or `--read-only`: its journal will be a repo on GitHub, and its settings come from the environment, where a container host sets them.
 
-`agent-tale-mcp --remote-check` reads the same settings, checks this processor, and asks `https://api.github.com/zen` once, with no token. It prints one line for each thing that is right or wrong, and exits 0 or 1. It listens on nothing.
+`agent-tale-mcp --remote-check` reads the same settings, checks this processor, and asks `https://api.github.com/zen` once, with no token. It then asks GitHub about each account in `AGENT_TALE_DOOR_ACCOUNTS` (see below). It prints one line for each thing that is right or wrong, and exits 0 or 1. It listens on nothing, and it is the only part of the remote door that calls out.
 
 ### Its settings
 
 | Setting | What it is | If it is missing | If it is wrong |
 |---|---|---|---|
 | `AGENT_TALE_DOOR_URL` | The door's public address, exactly as people reach it: `https://`, the host, an optional port, and the path `/mcp`, such as `https://door.example.com/mcp`. It is the `resource` of the metadata, and its origin (`https://door.example.com`) is the door's own | The door does not start | The door does not start: not `https://`, a path other than `/mcp`, or a user, query or fragment in it |
+| `AGENT_TALE_DOOR_GITHUB_CLIENT_ID` | Your GitHub App's client id | The door does not start | The door does not start: anything but letters, digits, dots and hyphens |
+| `AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET` | Your GitHub App's client secret. The door never prints it | The door does not start | The door does not start: spaces, line breaks or other marks that are not plain letters and signs |
+| `AGENT_TALE_DOOR_ACCOUNTS` | Who may sign in, and as which authors: see [Who may sign in](#who-may-sign-in) | The door does not start | The door does not start, naming the entry by its place |
 | `PORT` | The port to listen on. Railway sets it | 8787 | The door does not start |
 | `AGENT_TALE_DOOR_LISTEN` | `localhost` (127.0.0.1 only) or `all-addresses`, which a container needs. All addresses must be asked for in these words | `localhost` | The door does not start |
 | `AGENT_TALE_DOOR_PROXIES` | How many proxies stand in front of the door, 0 to 9 (Railway: 1). Only then is `X-Forwarded-For` read, and only its trusted end | 0: the header is never read, as anyone can forge it | The door does not start |
@@ -137,22 +143,42 @@ A wrong setting stops the door with one sentence for each, naming the setting an
 
 **For Claude, the allowed ranges are Anthropic's outbound ones.** Anthropic's page [IP addresses](https://platform.claude.com/docs/en/api/ip-addresses) says connectors come from `160.79.104.0/21` or `153.61.216.0/21`, so both are needed: `AGENT_TALE_DOOR_ALLOW=160.79.104.0/21,153.61.216.0/21`. They are not built in, because Anthropic can change them; read that page when you set it. Behind a proxy, `AGENT_TALE_DOOR_PROXIES` must be set too, or every caller looks like the proxy.
 
-**Listing the ranges is what protects your own calls.** The door takes 600 requests a minute, and it cannot yet tell who is asking.
+**Listing the ranges is what protects your calls before you have signed in.** A signed-in account has its own allowance (below), but the door takes only 600 requests a minute from those it does not know.
 
 - **With no ranges**, every address shares that one count. This holds a crowd back, but a stranger can fill it: ten addresses sending 60 requests a minute each are enough, and then your own calls get 429 too.
 - **With ranges**, an address outside them gets 403 on `/mcp` and is not counted. On the paths open to everyone, the addresses outside the ranges share a count of 600 of their own. So they cannot use up the count of the addresses you listed.
-- **A range you share with others does not keep them out.** Anthropic's ranges carry the calls of everyone who uses Claude, so someone who adds your door's address to their own Claude is inside them. Sign-in (rust-07c) is what must tell them apart.
+- **A range you share with others does not keep them out.** Anthropic's ranges carry the calls of everyone who uses Claude, so someone who adds your door's address to their own Claude is inside them. Signing in is what tells them apart.
 - **It does not protect the places for connections.** There are 64 for everyone. With no proxy in front, strangers at eight addresses can hold them all, and then your connection is closed unread.
+
+### Who may sign in
+
+`AGENT_TALE_DOOR_ACCOUNTS` lists up to 32 accounts, apart from each other by `;`. Each is a GitHub login, that account's number, then the authors it may write as:
+
+```text
+ann-gh:12345=ann,assistant;bo-gh:678=bo
+```
+
+- **The number is who the person is; the login is only a label.** A login can be renamed, and then someone else can take the old name. The door goes by the number.
+- **An author** is the name of its file in `authors/`, without `.md`, in any script (`สมชาย-ใจดี`): lowercase letters, digits, `-` and `_`, with no spaces or dots. The first one listed is the default, and a tale may carry any of them and no other. Whether the file exists is not checked yet (rust-07d, where the journal is).
+- Refused: an account with no number or no author, the same number or login twice (logins compare without case), the same author twice in one account, and an empty entry, such as a `;` at the end. The same author may be in two accounts.
+
+**To find an account's number,** write the account without it and run `--remote-check`, which asks GitHub and tells you what to write:
+
+```text
+WRONG  ann-gh has no account number: write ann-gh:12345=…
+```
+
+For an account with its number, the check asks too, and says `WRONG` if the login now belongs to a different number, or to nobody. **Do not change the number just because the check names another one:** someone else may have taken the name. GitHub answers only so many questions an hour from one address with no token; when it stops, the check says so.
 
 ### Its three paths
 
 | Path | Answer |
 |---|---|
 | `GET /healthz` | 200, `ok`. Nothing about the version, the journal or the machine |
-| `/mcp` | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`. So far no token is ever valid |
+| `/mcp` | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`. So far no token is ever valid. With one, each request is answered on its own: there are no MCP sessions, and GET and DELETE get 405 |
 | `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | The protected resource metadata (RFC 9728): its `resource` is `AGENT_TALE_DOOR_URL` exactly, and its `authorization_servers` holds the door's own origin, the issuer that rust-07c builds |
 
-Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header. Every refusal closes its connection.
+Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. A token works for one hour. One account holds at most 8 at once; a ninth ends the oldest. Every refusal closes its connection.
 
 ### Its limits
 
@@ -164,6 +190,7 @@ Every other path is 404; another method on these paths is 405. A request with an
 | One request, once its headers are in | 30 seconds | 503 after it |
 | Connections at once | 64 in all, 8 from one address | Beyond them, a connection is closed unread. **Behind a proxy (`AGENT_TALE_DOOR_PROXIES` set), the limit of 8 from one address is not applied**: every connection comes from the proxy, so only the total of 64 applies |
 | Requests | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
+| Requests of a signed-in account, to `/mcp` | 120 a minute, over all its tokens | An allowance of its own: these are not counted against any address, and a crowd of strangers cannot use it up. A request with no token or a wrong one is counted by address, as above |
 | Its counters | At most 4,096 addresses at once in each of the two counts | They live in memory only; beyond 4,096, new addresses share one count, so many addresses cannot grow it without end |
 | Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand within 5 seconds, and exits 0 |
 
