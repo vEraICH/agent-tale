@@ -9,6 +9,7 @@ The door is how an assistant reads and writes a journal, by the journal's rules.
 ```
 agent-tale-mcp [journal folder] [--as <author>] [--read-only]
 agent-tale-mcp --help | --version
+agent-tale-mcp --remote | --remote-check      (the remote door: see "The remote door (so far)")
 ```
 
 - `--as <author>` makes every tale and revision be by that author (their slug or name, from `authors/`). The tools then take no author at all, so a caller cannot name another. If the author has no valid file, the door says so and does not start. The door names them to the assistant by their name, as a page shows it, not by their file's name. **Use it:** give each assistant's configuration its own author.
@@ -112,6 +113,67 @@ After a revision, the tale's page shows an "Edited" line under its date (or "Rep
 ## The honest limit of `--as`
 
 On your own machine, nothing verifies who is calling. Without `--as`, the door believes the author a caller names, as long as that author has a file. `--as` is the honest control there is: it fixes the author for the whole session, in a configuration you wrote. It does not prove who is typing. Signing in comes with the remote door (board task rust-07).
+
+## The remote door (so far)
+
+`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D53). **So far it listens, it limits, and it lets no one in: nobody can sign in yet.** Sign-in with a GitHub account comes with rust-07c, and the tools over the network with rust-07d. Until then, nothing behind sign-in is reachable.
+
+It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it (Railway, for VRA Lab) gives HTTPS. It takes no journal folder, `--as` or `--read-only`: its journal will be a repo on GitHub, and its settings come from the environment, where a container host sets them.
+
+`agent-tale-mcp --remote-check` reads the same settings, checks this processor, and asks `https://api.github.com/zen` once, with no token. It prints one line for each thing that is right or wrong, and exits 0 or 1. It listens on nothing.
+
+### Its settings
+
+| Setting | What it is | If it is missing | If it is wrong |
+|---|---|---|---|
+| `AGENT_TALE_DOOR_URL` | The door's public address, exactly as people reach it: `https://`, the host, an optional port, and the path `/mcp`, such as `https://door.example.com/mcp`. It is the `resource` of the metadata, and its origin (`https://door.example.com`) is the door's own | The door does not start | The door does not start: not `https://`, a path other than `/mcp`, or a user, query or fragment in it |
+| `PORT` | The port to listen on. Railway sets it | 8787 | The door does not start |
+| `AGENT_TALE_DOOR_LISTEN` | `localhost` (127.0.0.1 only) or `all-addresses`, which a container needs. All addresses must be asked for in these words | `localhost` | The door does not start |
+| `AGENT_TALE_DOOR_PROXIES` | How many proxies stand in front of the door, 0 to 9 (Railway: 1). Only then is `X-Forwarded-For` read, and only its trusted end | 0: the header is never read, as anyone can forge it | The door does not start |
+| `AGENT_TALE_DOOR_ALLOW` | Address ranges allowed to reach `/mcp`, separated by commas. Others get 403. It does not apply to `/healthz` (nor, later, to the pages a person's browser opens to sign in) | Every address may try | The door does not start, naming which entry |
+| `AGENT_TALE_DOOR_LOG_ADDRESSES` | `yes` adds the caller's address to each log line | `no` | The door does not start |
+
+A wrong setting stops the door with one sentence for each, naming the setting and never repeating its value. A name that starts with `AGENT_TALE_DOOR_` but is none of these is refused too, so a misspelt setting is never silently ignored, and nothing like `AGENT_TALE_DOOR_SIGN_IN=off` exists.
+
+**For Claude, the allowed ranges are Anthropic's outbound ones.** Anthropic's page [IP addresses](https://platform.claude.com/docs/en/api/ip-addresses) says connectors come from `160.79.104.0/21` or `153.61.216.0/21`, so both are needed: `AGENT_TALE_DOOR_ALLOW=160.79.104.0/21,153.61.216.0/21`. They are not built in, because Anthropic can change them; read that page when you set it. Behind a proxy, `AGENT_TALE_DOOR_PROXIES` must be set too, or every caller looks like the proxy.
+
+**Listing the ranges is what protects your own calls.** The door takes 600 requests a minute, and it cannot yet tell who is asking.
+
+- **With no ranges**, every address shares that one count. This holds a crowd back, but a stranger can fill it: ten addresses sending 60 requests a minute each are enough, and then your own calls get 429 too.
+- **With ranges**, an address outside them gets 403 on `/mcp` and is not counted. On the paths open to everyone, the addresses outside the ranges share a count of 600 of their own. So they cannot use up the count of the addresses you listed.
+- **A range you share with others does not keep them out.** Anthropic's ranges carry the calls of everyone who uses Claude, so someone who adds your door's address to their own Claude is inside them. Sign-in (rust-07c) is what must tell them apart.
+- **It does not protect the places for connections.** There are 64 for everyone. With no proxy in front, strangers at eight addresses can hold them all, and then your connection is closed unread.
+
+### Its three paths
+
+| Path | Answer |
+|---|---|
+| `GET /healthz` | 200, `ok`. Nothing about the version, the journal or the machine |
+| `/mcp` | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`. So far no token is ever valid |
+| `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | The protected resource metadata (RFC 9728): its `resource` is `AGENT_TALE_DOOR_URL` exactly, and its `authorization_servers` holds the door's own origin, the issuer that rust-07c builds |
+
+Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header. Every refusal closes its connection.
+
+### Its limits
+
+| Limit | Number | Why |
+|---|---|---|
+| A request's body | 512 KiB | A tale's text is at most 200 KiB (the door's own limit), and JSON's escaping can double it. A long tale today, `docs/architecture-to-be.md` as one, weighs 32 kB as a `write_tale` request |
+| A request's headers | 16 KiB in all, at most 64 headers | A request from Claude carries a token and a few headers; 431 beyond |
+| Headers, and an idle connection | 10 seconds | A slow sender does not hold a place: the clock starts whenever the door waits for a request's headers |
+| One request, once its headers are in | 30 seconds | 503 after it |
+| Connections at once | 64 in all, 8 from one address | Beyond them, a connection is closed unread. **Behind a proxy (`AGENT_TALE_DOOR_PROXIES` set), the limit of 8 from one address is not applied**: every connection comes from the proxy, so only the total of 64 applies |
+| Requests | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
+| Its counters | At most 4,096 addresses at once in each of the two counts | They live in memory only; beyond 4,096, new addresses share one count, so many addresses cannot grow it without end |
+| Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand within 5 seconds, and exits 0 |
+
+### What it writes down
+
+On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. **Never a header, a token, a body or a query.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
+
+### Its chip
+
+The remote door's secure connections need a processor with certain instructions (D52): on x86-64 aes, pclmulqdq, bmi1, bmi2, popcnt, adx, avx and avx2; on ARM neon, aes, pmull and sha2. A Raspberry Pi 4, for one, lacks them. On such a chip `--remote` and `--remote-check` say so in a sentence and exit 1. The local door does not check the chip at all, and works on every one.
 
 ## Without the door
 

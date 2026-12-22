@@ -1,6 +1,6 @@
 //! `agent-tale-mcp`: the door over MCP, on the writer's own machine (D25). An assistant starts it
 //! and talks to it through its standard input and output; it opens no port, and it ends when its
-//! standard input closes.
+//! standard input closes. With `--remote` it is the remote door instead (rust-07b, `remote.rs`).
 //!
 //! Standard output carries the protocol and nothing else. Everything a person might read (help,
 //! the version, a problem, a panic) goes to standard error.
@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 mod prompts;
+mod remote;
 mod server;
 mod show;
 
@@ -27,6 +28,7 @@ const HELP: &str = "agent-tale-mcp: the door to a journal, for an assistant on t
 Usage:
   agent-tale-mcp [journal folder] [--as <author>] [--read-only]
   agent-tale-mcp --help | --version
+  agent-tale-mcp --remote | --remote-check
 
 An assistant starts this program and speaks MCP to it over standard input and output. It opens
 no port. It ends when its standard input closes.
@@ -38,6 +40,14 @@ Options:
   --read-only     Offer only the tools that read.
   --help          Show this help.
   --version       Show the version.
+
+The remote door (docs/door.md, The remote door), each alone, with no journal folder:
+  --remote        Listen over plain HTTP, behind a host that gives HTTPS. Sign-in is required,
+                  and nobody can sign in yet. Its settings come from the environment:
+                  AGENT_TALE_DOOR_URL (required), PORT, AGENT_TALE_DOOR_LISTEN,
+                  AGENT_TALE_DOOR_PROXIES, AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES.
+  --remote-check  Read those settings, check this processor, and ask https://api.github.com/zen
+                  once, with no token. Listens on nothing.
 
 The journal folder is the current folder unless one is given; it must hold agent-tale.yaml.
 Standard output carries the protocol only: this help, the version and every message go to
@@ -57,6 +67,9 @@ enum Parsed {
         as_author: Option<String>,
         read_only: bool,
     },
+    /// The remote door, and its check: alone, never with a journal.
+    Remote,
+    RemoteCheck,
 }
 
 /// Read the arguments, by hand. `Err` is what was used wrongly, in one line.
@@ -64,6 +77,24 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut folder: Option<PathBuf> = None;
     let mut as_author = None;
     let mut read_only = false;
+    // The remote door stands alone: its journal is a repo on GitHub (rust-07d), and its
+    // settings come from the environment.
+    if let Some(r) = args
+        .iter()
+        .find(|a| *a == "--remote" || *a == "--remote-check")
+    {
+        if args.len() != 1 {
+            return Err(format!(
+                "{r} takes no journal folder, --as or --read-only: its settings come from the \
+                 environment"
+            ));
+        }
+        return Ok(if r == "--remote" {
+            Parsed::Remote
+        } else {
+            Parsed::RemoteCheck
+        });
+    }
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let (name, inline) = match arg.split_once('=') {
@@ -119,6 +150,8 @@ fn main() -> ExitCode {
             eprintln!("agent-tale-mcp {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
+        Ok(Parsed::Remote) => return remote::run(),
+        Ok(Parsed::RemoteCheck) => return remote::check(),
         Ok(Parsed::Serve {
             folder,
             as_author,
@@ -245,7 +278,20 @@ mod tests {
         assert!(parse(&args(&["--as"])).is_err());
         assert!(parse(&args(&["--as", "--read-only"])).is_err());
         assert!(parse(&args(&["--port", "1"])).is_err());
-        assert!(parse(&args(&["a", "b"])).is_err());
+        // The remote door, alone only.
+        assert_eq!(parse(&args(&["--remote"])), Ok(Parsed::Remote));
+        assert_eq!(parse(&args(&["--remote-check"])), Ok(Parsed::RemoteCheck));
+        for wrong in [
+            vec!["j", "--remote"],
+            vec!["--remote", "--as", "tim"],
+            vec!["--remote", "--read-only"],
+            vec!["--remote-check", "j"],
+        ] {
+            assert!(
+                parse(&args(&wrong)).is_err_and(|e| e.contains("takes no journal folder")),
+                "{wrong:?}"
+            );
+        }
     }
 
     #[test]

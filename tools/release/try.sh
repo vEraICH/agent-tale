@@ -22,6 +22,15 @@
 #   root but the journal. chroot needs root: as root it runs; otherwise through `sudo -n`. Where
 #   neither is possible, the check is skipped and says so loudly, unless TRY_REQUIRE_EMPTY_ROOT
 #   is "true" (the release workflow), when that is a failure.
+#
+# The remote door (rust-07b), on every target:
+# - `agent-tale-mcp --remote-check`, outside the empty root (a name is looked up with
+#   /etc/resolv.conf): it reads its settings, checks the chip, and asks https://api.github.com/zen
+#   once. It must say GitHub answered. Where it cannot (no network), it is skipped loudly, unless
+#   TRY_REQUIRE_EMPTY_ROOT is "true": in the release workflow that skips nothing, so there it must
+#   answer, and so a static x86-64 build shows a real secure connection (D52's third condition).
+# - on a static Linux target, inside the empty root: `agent-tale-mcp --remote` starts, answers
+#   /healthz with 200 and /mcp with 401, and stops with exit 0 when asked (SIGTERM).
 set -euo pipefail
 
 fail() {
@@ -100,6 +109,43 @@ for program in agent-tale agent-tale-mcp; do
   esac
 done
 
+# The remote door in the empty root: it starts, answers /healthz 200 and /mcp 401, and stops
+# with exit 0 when asked.
+remote_in_empty_root() {
+  command -v curl > /dev/null || fail "curl is needed, to ask the remote door"
+  local chroot_bin log pid port i health mcp status
+  chroot_bin=$(command -v chroot || echo /usr/sbin/chroot)
+  log="$fresh/remote.log"
+  $as_root env -i AGENT_TALE_DOOR_URL="$door_url" PORT=0 "$chroot_bin" \
+    --userspec="$(id -u):$(id -g)" "$jail" /agent-tale-mcp --remote 2> "$log" &
+  pid=$!
+  port=""
+  for i in $(seq 1 50); do
+    port=$(sed -n 's/.*listens on http:\/\/127\.0\.0\.1:\([0-9]*\),.*/\1/p' "$log")
+    [ -n "$port" ] && break
+    sleep 0.1
+  done
+  if [ -z "$port" ]; then
+    $as_root kill -TERM "$pid" 2> /dev/null || true
+    cat "$log" >&2
+    fail "in an empty root: agent-tale-mcp --remote did not start"
+  fi
+  health=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$port/healthz" || true)
+  mcp=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -X POST "http://127.0.0.1:$port/mcp" || true)
+  $as_root kill -TERM "$pid" 2> /dev/null || true
+  status=0
+  wait "$pid" || status=$?
+  [ "$health" = 200 ] && [ "$mcp" = 401 ] || {
+    cat "$log" >&2
+    fail "in an empty root: the remote door answered /healthz $health and /mcp $mcp, not 200 and 401"
+  }
+  [ "$status" = 0 ] && grep -q 'agent-tale-mcp: stopped\.' "$log" || {
+    cat "$log" >&2
+    fail "in an empty root: the remote door did not stop cleanly when asked (exit $status)"
+  }
+  echo "try.sh: in an empty root: agent-tale-mcp --remote answered /healthz 200 and /mcp 401, and stopped with exit 0 when asked"
+}
+
 # Run a program: from the unpacked folder, or, in the empty root, inside it.
 jail=""
 as_root=""
@@ -155,6 +201,20 @@ as_a_person() {
 
 as_a_person try "$fresh/try" "in a fresh folder"
 
+# The remote door's check: its settings, the chip, and GitHub, once.
+door_url="https://door.example.com/mcp"
+checked=$(env -i PATH="$PATH" HOME="${HOME-/}" AGENT_TALE_DOOR_URL="$door_url" "$bin/agent-tale-mcp" --remote-check 2>&1) || true
+if printf '%s\n' "$checked" | grep -q '^ok .*GitHub answered: 2'; then
+  printf '%s\n' "$checked" | sed 's/^/try.sh: agent-tale-mcp --remote-check: /'
+else
+  why="agent-tale-mcp --remote-check did not say GitHub answered: $(printf '%s' "$checked" | tr '\n' ' ')"
+  if [ "${TRY_REQUIRE_EMPTY_ROOT-}" = true ]; then
+    fail "$why; TRY_REQUIRE_EMPTY_ROOT is true, so it may not be skipped"
+  fi
+  [ "${GITHUB_ACTIONS-}" != true ] || echo "::warning title=Remote check skipped::$why"
+  echo "try.sh: SKIPPED: $why."
+fi
+
 case "$target" in
   *-linux-musl)
     if [ "$(id -u)" = 0 ]; then
@@ -179,6 +239,7 @@ case "$target" in
       cd "$jail/work"
       as_a_person /work/try "$jail/work/try" "in an empty root"
       cd "$fresh"
+      remote_in_empty_root
       # Nothing else appeared: no /tmp, no file the programs made for themselves.
       held=$(cd "$jail" && find . -path ./work/try -prune -print -o -print | LC_ALL=C sort | tr '\n' ' ')
       [ "$held" = ". ./agent-tale ./agent-tale-mcp ./work ./work/try " ] ||

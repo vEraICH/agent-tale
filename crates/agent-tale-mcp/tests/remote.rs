@@ -1,0 +1,763 @@
+//! The remote door (rust-07b), run as the program: its three paths, sign-in that cannot be got
+//! past, its limits, who is calling, what it writes down, and how it stops. Each test starts its
+//! own door on a port the system picks, so its counters are its own.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
+
+const URL: &str = "https://door.example.com/mcp";
+
+fn program() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_agent-tale-mcp"))
+}
+
+/// A remote door, and what it writes to standard error.
+struct Remote {
+    child: Child,
+    at: String,
+    lines: Receiver<String>,
+    said: Vec<String>,
+}
+
+impl Remote {
+    fn start(env: &[(&str, &str)]) -> Self {
+        let mut command = program();
+        command
+            .arg("--remote")
+            .env("AGENT_TALE_DOOR_URL", URL)
+            .env("PORT", "0")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in env {
+            command.env(k, v);
+        }
+        let mut child = command.spawn().unwrap_or_else(|e| panic!("{e}"));
+        let stderr = child.stderr.take().unwrap_or_else(|| panic!("no stderr"));
+        let (send, lines) = channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines() {
+                let Ok(line) = line else { break };
+                if send.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let first = lines
+            .recv_timeout(Duration::from_secs(20))
+            .unwrap_or_else(|e| panic!("no first line: {e}"));
+        assert!(
+            first.contains("Sign-in is required, and nobody can sign in yet."),
+            "{first}"
+        );
+        let at = first
+            .split("http://")
+            .nth(1)
+            .and_then(|r| r.split(',').next())
+            .unwrap_or_else(|| panic!("no address in {first:?}"))
+            .to_owned();
+        Self {
+            child,
+            at,
+            lines,
+            said: vec![first],
+        }
+    }
+
+    /// Send these bytes as one request; the whole answer, as text.
+    fn raw(&self, request: &str) -> String {
+        let mut stream = TcpStream::connect(&self.at).unwrap_or_else(|e| panic!("{e}"));
+        stream
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap_or_else(|e| panic!("{e}"));
+        stream
+            .write_all(request.as_bytes())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let mut answer = Vec::new();
+        let _ = stream.read_to_end(&mut answer);
+        String::from_utf8_lossy(&answer).into_owned()
+    }
+
+    /// One request with these headers and no body.
+    fn ask(&self, method: &str, path: &str, headers: &[&str]) -> String {
+        let mut request = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n",
+            self.at
+        );
+        for h in headers {
+            request.push_str(h);
+            request.push_str("\r\n");
+        }
+        request.push_str("\r\n");
+        self.raw(&request)
+    }
+
+    /// The status code of an answer.
+    fn status(&self, method: &str, path: &str, headers: &[&str]) -> u16 {
+        code(&self.ask(method, path, headers))
+    }
+
+    /// Everything it has written to standard error so far.
+    fn log(&mut self) -> String {
+        while let Ok(line) = self.lines.recv_timeout(Duration::from_millis(300)) {
+            self.said.push(line);
+        }
+        self.said.join("\n")
+    }
+
+    /// Ask it to stop as a host does (SIGTERM); its exit code and all it said.
+    fn stop(mut self) -> (i32, String) {
+        let _ = Command::new("kill")
+            .arg("-TERM")
+            .arg(self.child.id().to_string())
+            .status();
+        let status = self.child.wait().unwrap_or_else(|e| panic!("{e}"));
+        let log = self.log();
+        (status.code().unwrap_or(-1), log)
+    }
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn code(answer: &str) -> u16 {
+    answer
+        .split_whitespace()
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0)
+}
+
+fn header<'a>(answer: &'a str, name: &str) -> Option<&'a str> {
+    answer
+        .split("\r\n\r\n")
+        .next()?
+        .lines()
+        .find_map(|l| {
+            l.split_once(':')
+                .filter(|(k, _)| k.eq_ignore_ascii_case(name))
+        })
+        .map(|(_, v)| v.trim())
+}
+
+fn body(answer: &str) -> &str {
+    answer.split_once("\r\n\r\n").map_or("", |(_, b)| b)
+}
+
+// ─── The three paths ───
+
+#[test]
+fn three_paths_and_nothing_else() {
+    let mut r = Remote::start(&[]);
+    assert!(
+        r.at.starts_with("127.0.0.1:"),
+        "localhost unless asked: {}",
+        r.at
+    );
+    let health = r.ask("GET", "/healthz", &[]);
+    assert_eq!(code(&health), 200);
+    assert_eq!(body(&health), "ok\n", "a few bytes, nothing about the door");
+    for path in [
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/mcp",
+    ] {
+        let answer = r.ask("GET", path, &[]);
+        assert_eq!(code(&answer), 200, "{path}");
+        assert_eq!(header(&answer, "content-type"), Some("application/json"));
+        let meta: serde_json::Value =
+            serde_json::from_str(body(&answer)).unwrap_or_else(|e| panic!("{e}: {answer}"));
+        assert_eq!(meta["resource"], URL, "the public address, exactly");
+        assert_eq!(
+            meta["authorization_servers"],
+            serde_json::json!(["https://door.example.com"])
+        );
+    }
+    // The MCP endpoint, with no token: 401 and where the metadata is.
+    let answer = r.ask(
+        "POST",
+        "/mcp",
+        &["Content-Type: application/json", "Content-Length: 0"],
+    );
+    assert_eq!(code(&answer), 401);
+    assert_eq!(
+        header(&answer, "www-authenticate"),
+        Some(
+            "Bearer resource_metadata=\"https://door.example.com/.well-known/oauth-protected-resource/mcp\""
+        )
+    );
+    // Every other path and method.
+    for (method, path, want) in [
+        ("POST", "/healthz", 405),
+        ("DELETE", "/healthz", 405),
+        ("POST", "/.well-known/oauth-protected-resource", 405),
+        ("GET", "/", 404),
+        ("GET", "/tales", 404),
+        ("GET", "/.well-known/oauth-authorization-server", 404),
+        ("GET", "/healthz/", 404),
+    ] {
+        let answer = r.ask(method, path, &[]);
+        assert_eq!(code(&answer), want, "{method} {path}");
+        assert!(
+            body(&answer).len() < 8,
+            "{method} {path}: no body worth reading"
+        );
+    }
+    let log = r.log();
+    assert!(log.contains("agent-tale-mcp: GET /healthz 200"), "{log}");
+    assert!(log.contains("agent-tale-mcp: POST /mcp 401"), "{log}");
+}
+
+// ─── Sign-in cannot be switched off or got past ───
+
+#[test]
+fn every_way_past_sign_in_gets_401_or_nothing() {
+    let r = Remote::start(&[]);
+    let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;
+    let json = |extra: &[&str]| {
+        let mut h = vec![
+            "Content-Type: application/json".to_owned(),
+            "Accept: application/json, text/event-stream".to_owned(),
+            format!("Content-Length: {}", initialize.len()),
+        ];
+        h.extend(extra.iter().map(|s| (*s).to_owned()));
+        h
+    };
+    let post = |path: &str, extra: &[&str]| {
+        let mut request = format!(
+            "POST {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n",
+            r.at
+        );
+        for h in json(extra) {
+            request.push_str(&h);
+            request.push_str("\r\n");
+        }
+        request.push_str("\r\n");
+        request.push_str(initialize);
+        r.raw(&request)
+    };
+    // Tokens of every shape, and the places a token is not read from.
+    for extra in [
+        vec![],
+        vec!["Authorization: Bearer x"],
+        vec!["Authorization: bearer x"],
+        vec!["Authorization: Bearer "],
+        vec!["Authorization: Basic dXNlcjpwYXNz"],
+        vec!["Authorization: Bearer x", "Authorization: Bearer y"],
+        vec!["Authorization: Bearer ghp_0123456789abcdefghijklmnopqrstuvwxyz0123"],
+        vec!["Cookie: token=x; session=admin"],
+        vec!["X-Forwarded-User: owner", "X-Auth-Request-User: owner"],
+        vec!["X-Agent-Tale-Sign-In: off"],
+        vec!["Mcp-Session-Id: 00000000-0000-0000-0000-000000000000"],
+    ] {
+        let answer = post("/mcp", &extra);
+        assert_eq!(code(&answer), 401, "{extra:?}: {answer}");
+        assert!(
+            !body(&answer).contains("jsonrpc"),
+            "{extra:?}: an MCP answer"
+        );
+    }
+    for path in ["/mcp?access_token=x", "/mcp?token=x&sign_in=off"] {
+        assert_eq!(code(&post(path, &[])), 401, "{path}");
+    }
+    // Other ways to name the path reach nothing.
+    for path in [
+        "/mcp/",
+        "/MCP",
+        "//mcp",
+        "/./mcp",
+        "/mcp%2F",
+        "/%6dcp",
+        "/mcp/../mcp",
+        "/mcp;x",
+    ] {
+        let c = code(&post(path, &[]));
+        assert!(c == 404 || c == 400, "{path}: {c}");
+    }
+    // Other methods on the MCP path, and an old version of HTTP.
+    for method in ["GET", "DELETE", "OPTIONS", "PUT", "PATCH"] {
+        assert_eq!(r.status(method, "/mcp", &[]), 401, "{method}");
+    }
+    let old = r.raw(&format!(
+        "POST /mcp HTTP/1.0\r\nHost: {}\r\nContent-Length: 0\r\n\r\n",
+        r.at
+    ));
+    assert_eq!(code(&old), 401, "{old}");
+}
+
+#[test]
+fn no_setting_flag_or_feature_switches_sign_in_off() {
+    // A setting that looks like a switch is refused, and the door does not start.
+    for (name, value) in [
+        ("AGENT_TALE_DOOR_SIGN_IN", "off"),
+        ("AGENT_TALE_DOOR_AUTH", "none"),
+        ("AGENT_TALE_DOOR_INSECURE", "1"),
+        ("AGENT_TALE_DOOR_TOKEN", "x"),
+    ] {
+        let out = program()
+            .arg("--remote")
+            .env("AGENT_TALE_DOOR_URL", URL)
+            .env(name, value)
+            .env("PORT", "0")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{name}: {err}");
+        assert!(
+            err.contains(&format!("{name} is not a setting of the remote door")),
+            "{err}"
+        );
+        assert!(!err.contains("listens"), "{name}: it started");
+    }
+    // A flag after --remote, or a flag that sounds like one, is refused.
+    for args in [
+        vec!["--remote", "--no-auth"],
+        vec!["--remote", "--insecure"],
+        vec!["--no-sign-in", "--remote"],
+    ] {
+        let out = program()
+            .args(&args)
+            .env("AGENT_TALE_DOOR_URL", URL)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+    }
+    // No build feature: the program has none at all.
+    let manifest = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        !manifest.contains("[features]"),
+        "agent-tale-mcp has no features"
+    );
+    // And the seam answers no in the source, with nothing that reads a setting or a feature.
+    let src = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/remote.rs"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let seam = src
+        .split("fn who(")
+        .nth(1)
+        .and_then(|s| s.split("\n}\n").next())
+        .unwrap_or_else(|| panic!("no fn who"));
+    assert_eq!(
+        seam.trim(),
+        "_token: Option<&str>) -> Option<Caller> {\n    None",
+        "{seam}"
+    );
+    assert!(!src.contains("cfg(feature"), "a feature in remote.rs");
+}
+
+// ─── Limits ───
+
+#[test]
+fn a_body_too_big_headers_too_big_and_too_many_are_refused() {
+    let r = Remote::start(&[]);
+    // A body over 512 KiB, by its declared length: refused before it is read.
+    assert_eq!(r.status("POST", "/mcp", &["Content-Length: 524289"]), 413);
+    // Just within it, the door still asks who is calling.
+    let at_limit = r.raw(&format!(
+        "POST /mcp HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nContent-Length: 524288\r\n\r\n",
+        r.at
+    ));
+    assert_eq!(code(&at_limit), 401);
+    // Headers over 16 KiB, and more than 64 of them.
+    let long = format!("X-Long: {}", "a".repeat(17 * 1024));
+    assert_eq!(r.status("GET", "/healthz", &[&long]), 431);
+    let many: Vec<String> = (0..70).map(|i| format!("X-H{i}: 1")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    assert_eq!(r.status("GET", "/healthz", &many), 431);
+}
+
+#[test]
+fn over_sixty_requests_a_minute_from_one_address_get_429_with_retry_after() {
+    let r = Remote::start(&[]);
+    for i in 0..60 {
+        assert_eq!(r.status("GET", "/healthz", &[]), 200, "request {}", i + 1);
+    }
+    let answer = r.ask("GET", "/healthz", &[]);
+    assert_eq!(code(&answer), 429);
+    let wait: u64 = header(&answer, "retry-after")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    assert!((1..=60).contains(&wait), "Retry-After: {wait}");
+}
+
+#[test]
+fn a_slow_sender_does_not_hold_a_place() {
+    let r = Remote::start(&[]);
+    // Half a request's headers, then nothing: closed within the 10 seconds headers may take.
+    let mut stream = TcpStream::connect(&r.at).unwrap_or_else(|e| panic!("{e}"));
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .unwrap_or_else(|e| panic!("{e}"));
+    stream
+        .write_all(b"GET /healthz HTTP/1.1\r\nHost: x\r\n")
+        .unwrap_or_else(|e| panic!("{e}"));
+    let started = std::time::Instant::now();
+    let mut rest = Vec::new();
+    let _ = stream.read_to_end(&mut rest);
+    let took = started.elapsed();
+    assert!(
+        took >= Duration::from_secs(9) && took < Duration::from_secs(15),
+        "closed after {took:?}"
+    );
+}
+
+// ─── What it holds on to ───
+
+/// The door's resident memory in KiB: from `/proc` where there is one, else from `ps`.
+fn resident_kib(pid: u32) -> u64 {
+    let told = std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("VmRSS:"))
+                .map(|v| v.trim().trim_end_matches("kB").trim().to_owned())
+        })
+        .unwrap_or_else(|| {
+            let out = Command::new("ps")
+                .args(["-o", "rss=", "-p", &pid.to_string()])
+                .output()
+                .unwrap_or_else(|e| panic!("ps: {e}"));
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        });
+    told.parse()
+        .unwrap_or_else(|e| panic!("memory {told:?}: {e}"))
+}
+
+/// A host's health checks and passing scanners open connections for as long as the door runs, so
+/// a connection that has ended must leave nothing behind.
+#[test]
+fn memory_does_not_grow_with_the_connections_it_has_served() {
+    let r = Remote::start(&[]);
+    // One connection, taken and answered (200, then 429 past the rate): never closed unread.
+    let serve = |connections: u32| {
+        for i in 0..connections {
+            let c = r.status("GET", "/healthz", &[]);
+            assert!(c == 200 || c == 429, "connection {i}: {c}");
+        }
+    };
+    serve(2_000);
+    let before = resident_kib(r.child.id());
+    serve(10_000);
+    let after = resident_kib(r.child.id());
+    assert!(
+        after.saturating_sub(before) < 4 * 1024,
+        "10,000 connections later: {before} KiB, then {after} KiB"
+    );
+}
+
+// ─── Who is calling ───
+
+#[test]
+fn the_allowed_ranges_and_the_origin_guard_the_mcp_endpoint() {
+    let r = Remote::start(&[("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21")]);
+    // 127.0.0.1 is not in Anthropic's range: 403 on the MCP endpoint, not on /healthz.
+    assert_eq!(r.status("POST", "/mcp", &["Content-Length: 0"]), 403);
+    assert_eq!(r.status("GET", "/healthz", &[]), 200);
+    // A forged forwarding header is not read when no proxy is set.
+    assert_eq!(
+        r.status(
+            "POST",
+            "/mcp",
+            &["Content-Length: 0", "X-Forwarded-For: 160.79.104.9"]
+        ),
+        403
+    );
+    let r = Remote::start(&[]);
+    for origin in [
+        "https://evil.example",
+        "null",
+        "https://door.example.com.evil.example",
+        "http://door.example.com",
+    ] {
+        assert_eq!(
+            r.status(
+                "POST",
+                "/mcp",
+                &["Content-Length: 0", &format!("Origin: {origin}")]
+            ),
+            403,
+            "{origin}"
+        );
+    }
+    assert_eq!(
+        r.status(
+            "POST",
+            "/mcp",
+            &["Content-Length: 0", "Origin: https://door.example.com"]
+        ),
+        401
+    );
+}
+
+#[test]
+fn behind_a_proxy_only_the_trusted_end_of_the_forwarding_header_is_read() {
+    let r = Remote::start(&[
+        ("AGENT_TALE_DOOR_PROXIES", "1"),
+        ("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21"),
+    ]);
+    // The proxy wrote the last entry: that is the caller. What the caller wrote before it is not.
+    for (forwarded, want) in [
+        ("160.79.104.9", 401),
+        ("1.2.3.4, 160.79.104.9", 401),
+        ("160.79.104.9, 1.2.3.4", 403),
+        ("not-an-address", 400),
+    ] {
+        assert_eq!(
+            r.status(
+                "POST",
+                "/mcp",
+                &[
+                    "Content-Length: 0",
+                    &format!("X-Forwarded-For: {forwarded}")
+                ]
+            ),
+            want,
+            "{forwarded}"
+        );
+    }
+    // No forwarding header at all, behind a proxy that should have written one: 400.
+    assert_eq!(r.status("POST", "/mcp", &["Content-Length: 0"]), 400);
+}
+
+// ─── Whose rate is spent ───
+
+/// A request from `from`, as the one proxy in front would write it: the status it got.
+fn call(r: &Remote, method: &str, path: &str, from: &str, more: &[&str]) -> u16 {
+    let forwarded = format!("X-Forwarded-For: {from}");
+    let mut headers = vec!["Content-Length: 0", forwarded.as_str()];
+    headers.extend_from_slice(more);
+    r.status(method, path, &headers)
+}
+
+const RANGES: [(&str, &str); 2] = [
+    ("AGENT_TALE_DOOR_PROXIES", "1"),
+    ("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21"),
+];
+
+/// Ten strangers, sixty requests each: the whole shared count of a minute.
+fn a_crowd(r: &Remote, method: &str, path: &str, more: &[&str], want: u16) {
+    for stranger in 1..=10 {
+        let from = format!("203.0.113.{stranger}");
+        for i in 0..60 {
+            assert_eq!(
+                call(r, method, path, &from, more),
+                want,
+                "{method} {path} from {from}, request {}",
+                i + 1
+            );
+        }
+    }
+}
+
+#[test]
+fn strangers_outside_the_ranges_do_not_spend_the_allowed_callers_rate() {
+    let owner = "160.79.104.9";
+    let r = Remote::start(&RANGES);
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401);
+    assert_eq!(call(&r, "POST", "/mcp", "203.0.113.1", &[]), 403);
+    a_crowd(&r, "POST", "/mcp", &[], 403);
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401, "after the crowd");
+    // An allowed address still has its own limit: two used above, 58 left.
+    for _ in 0..58 {
+        assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 401);
+    }
+    assert_eq!(call(&r, "POST", "/mcp", owner, &[]), 429);
+}
+
+#[test]
+fn strangers_on_the_open_paths_have_a_shared_count_of_their_own() {
+    let r = Remote::start(&RANGES);
+    a_crowd(&r, "GET", "/healthz", &[], 200);
+    // The strangers are held back together: an eleventh gets nothing this minute.
+    assert_eq!(call(&r, "GET", "/healthz", "203.0.113.200", &[]), 429);
+    // The allowed callers are not.
+    assert_eq!(call(&r, "POST", "/mcp", "160.79.104.9", &[]), 401);
+    assert_eq!(call(&r, "GET", "/healthz", "160.79.104.9", &[]), 200);
+}
+
+#[test]
+fn a_request_from_another_origin_spends_nothing() {
+    let r = Remote::start(&[("AGENT_TALE_DOOR_PROXIES", "1")]);
+    let elsewhere = ["Origin: https://evil.example"];
+    a_crowd(&r, "POST", "/mcp", &elsewhere, 403);
+    assert_eq!(call(&r, "POST", "/mcp", "203.0.113.1", &[]), 401);
+}
+
+#[test]
+fn with_no_ranges_a_crowd_is_held_back_by_the_one_shared_count() {
+    let r = Remote::start(&[("AGENT_TALE_DOOR_PROXIES", "1")]);
+    a_crowd(&r, "POST", "/mcp", &[], 401);
+    assert_eq!(call(&r, "POST", "/mcp", "198.51.100.7", &[]), 429);
+}
+
+// ─── What it writes down ───
+
+#[test]
+fn it_writes_method_path_and_status_and_nothing_personal_unless_asked() {
+    let mut r = Remote::start(&[]);
+    let _ = r.ask(
+        "POST",
+        "/mcp?code=secret-query",
+        &[
+            "Authorization: Bearer secret-token-42",
+            "Cookie: secret-cookie",
+            "Content-Length: 0",
+        ],
+    );
+    let log = r.log();
+    assert!(log.contains("agent-tale-mcp: POST /mcp 401"), "{log}");
+    for secret in [
+        "secret-token-42",
+        "secret-cookie",
+        "secret-query",
+        "127.0.0.1 ",
+        "Bearer",
+    ] {
+        assert!(!log.contains(secret), "{secret} in the log:\n{log}");
+    }
+    let mut r = Remote::start(&[("AGENT_TALE_DOOR_LOG_ADDRESSES", "yes")]);
+    let _ = r.ask("GET", "/healthz", &[]);
+    let log = r.log();
+    assert!(
+        log.contains("agent-tale-mcp: GET /healthz 200 127.0.0.1"),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
+    let out = program()
+        .arg("--remote")
+        .env(
+            "AGENT_TALE_DOOR_URL",
+            "http://hunter2-password@door.example.com/mcp",
+        )
+        .env("AGENT_TALE_DOOR_LISTEN", "everywhere-please")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains("AGENT_TALE_DOOR_URL must start with https://"),
+        "{err}"
+    );
+    assert!(
+        err.contains("AGENT_TALE_DOOR_LISTEN must be localhost"),
+        "{err}"
+    );
+    assert!(
+        !err.contains("hunter2") && !err.contains("everywhere-please"),
+        "{err}"
+    );
+    let out = program()
+        .arg("--remote")
+        .env_remove("AGENT_TALE_DOOR_URL")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("AGENT_TALE_DOOR_URL is not set"));
+}
+
+// ─── Stopping ───
+
+#[test]
+fn it_stops_cleanly_when_the_host_asks() {
+    let r = Remote::start(&[]);
+    assert_eq!(r.status("GET", "/healthz", &[]), 200);
+    // A connection left open, idle, does not keep it from stopping.
+    let _idle = TcpStream::connect(&r.at).unwrap_or_else(|e| panic!("{e}"));
+    let started = std::time::Instant::now();
+    let (code, log) = r.stop();
+    assert_eq!(code, 0, "{log}");
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        log.contains("asked to stop") && log.contains("agent-tale-mcp: stopped."),
+        "{log}"
+    );
+}
+
+// ─── Condition 1: the local door works on every chip ───
+
+fn local_door_answers_initialize(env: &[(&str, &str)]) -> String {
+    let journal =
+        std::env::temp_dir().join(format!("agent-tale-remote-chip-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&journal);
+    std::fs::create_dir_all(journal.join("authors")).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(journal.join("agent-tale.yaml"), "title: T\n").unwrap_or_else(|e| panic!("{e}"));
+    let mut command = program();
+    command
+        .arg(&journal)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in env {
+        command.env(k, v);
+    }
+    let mut child = command.spawn().unwrap_or_else(|e| panic!("{e}"));
+    let mut stdin: ChildStdin = child.stdin.take().unwrap_or_else(|| panic!("no stdin"));
+    writeln!(
+        stdin,
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"protocolVersion":"2025-11-25","capabilities":{{}},"clientInfo":{{"name":"t","version":"1"}}}}}}"#
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    drop(stdin);
+    let out = child.wait_with_output().unwrap_or_else(|e| panic!("{e}"));
+    let _ = std::fs::remove_dir_all(&journal);
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .find(|l| l.contains("\"id\":1"))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// graviola, built for tests (with debug assertions), reads GRAVIOLA_CPU_DISABLE_<feature> to act
+/// as if the processor lacked one; a release build ignores it.
+#[test]
+fn on_a_chip_without_the_instructions_the_local_door_works_and_the_remote_door_says_so() {
+    let deny = [("GRAVIOLA_CPU_DISABLE_aes", "1")];
+    let answer = local_door_answers_initialize(&deny);
+    assert!(
+        answer.contains("\"serverInfo\"") && answer.contains("\"name\":\"agent-tale\""),
+        "the local door: {answer:?}"
+    );
+    for mode in ["--remote", "--remote-check"] {
+        let out = program()
+            .arg(mode)
+            .env("AGENT_TALE_DOOR_URL", URL)
+            .env("PORT", "0")
+            .env(deny[0].0, deny[0].1)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{mode}: {err}");
+        assert!(
+            err.contains("lacks instructions its secure connections need")
+                && err.contains("the remote door cannot run here (the local door can)"),
+            "{mode}: {err}"
+        );
+        assert!(
+            !err.contains("panicked") && !err.contains("listens"),
+            "{mode}: {err}"
+        );
+        assert!(!err.contains("GitHub answered"), "{mode}: GitHub was asked");
+    }
+}
