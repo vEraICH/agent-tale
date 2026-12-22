@@ -5,16 +5,14 @@
 //! This is the only part of the remote door that calls out: the running door never does.
 
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::time::Duration;
 
 use crate::accounts::{self, Named};
+use crate::github;
 use crate::remote::{PREFIX, Settings, environment, secure_connections_here};
 
 /// Where GitHub answers questions.
 const API: &str = "https://api.github.com";
-/// The most of one answer that is read. An account's is under 2 KiB.
-const MOST_ANSWER: u64 = 64 * 1024;
 /// How long one question may take.
 const WAIT: Duration = Duration::from_secs(20);
 
@@ -58,12 +56,7 @@ pub fn run() -> ExitCode {
             return ExitCode::from(1);
         }
     }
-    let tls = ureq::tls::TlsConfig::builder()
-        .provider(ureq::tls::TlsProvider::Rustls)
-        .root_certs(ureq::tls::RootCerts::WebPki)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls_graviola::default_provider()))
-        .build();
-    let agent: ureq::Agent = config().https_only(true).tls_config(tls).build().into();
+    let agent = github::secure_agent(WAIT);
     let zen = format!("{API}/zen");
     match ask(&agent, &zen) {
         Ok((200, _)) => say(
@@ -95,26 +88,13 @@ pub fn run() -> ExitCode {
     }
 }
 
-/// Every question's rules: no redirect is followed, so an answer only comes from where it was
-/// asked, and none may take for ever.
-fn config() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
-    ureq::Agent::config_builder()
-        .max_redirects(0)
-        .timeout_global(Some(WAIT))
-        .http_status_as_error(false)
-}
-
-/// Ask once: the status and, at most [`MOST_ANSWER`], the answer.
+/// Ask once: the status and the answer.
 fn ask(agent: &ureq::Agent, url: &str) -> Result<(u16, Vec<u8>), String> {
-    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
-    let status = response.status().as_u16();
-    let answer = response
-        .body_mut()
-        .with_config()
-        .limit(MOST_ANSWER)
-        .read_to_vec()
-        .map_err(|e| e.to_string())?;
-    Ok((status, answer))
+    agent
+        .get(url)
+        .call()
+        .and_then(github::read)
+        .map_err(|e| e.to_string())
 }
 
 /// What GitHub says of one account, as a line for the owner.
@@ -211,7 +191,11 @@ mod tests {
 
     fn line(answer: String, number: Option<u64>) -> (bool, String) {
         let (api, asked) = stand_in(answer);
-        let agent: ureq::Agent = config().proxy(None).build().into();
+        let agent: ureq::Agent = github::config()
+            .proxy(None)
+            .timeout_global(Some(Duration::from_secs(5)))
+            .build()
+            .into();
         let named = Named {
             login: "ann-gh".into(),
             number,

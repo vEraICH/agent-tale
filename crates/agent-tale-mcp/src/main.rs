@@ -1,6 +1,7 @@
 //! `agent-tale-mcp`: the door over MCP, on the writer's own machine (D25). An assistant starts it
 //! and talks to it through its standard input and output; it opens no port, and it ends when its
-//! standard input closes. With `--remote` it is the remote door instead (rust-07b, `remote.rs`).
+//! standard input closes. With `--remote` it is the remote door instead (rust-07b, rust-07c,
+//! `remote.rs`): it listens, and lets in only those the owner listed.
 //!
 //! Standard output carries the protocol and nothing else. Everything a person might read (help,
 //! the version, a problem, a panic) goes to standard error.
@@ -8,12 +9,16 @@
 #![forbid(unsafe_code)]
 
 mod accounts;
+mod apps;
 mod check;
+mod github;
 mod prompts;
 mod remote;
+mod seal;
 mod server;
 mod show;
 mod signin;
+mod wire;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -45,8 +50,9 @@ Options:
   --version       Show the version.
 
 The remote door (docs/door.md, The remote door), each alone, with no journal folder:
-  --remote        Listen over plain HTTP, behind a host that gives HTTPS. Sign-in is required,
-                  and nobody can sign in yet. Its settings come from the environment:
+  --remote        Listen over plain HTTP, behind a host that gives HTTPS. Sign-in is required:
+                  GitHub says who a person is, and only the listed accounts get in. Behind it
+                  there are no tools yet. Its settings come from the environment:
                   AGENT_TALE_DOOR_URL, AGENT_TALE_DOOR_GITHUB_CLIENT_ID,
                   AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET and AGENT_TALE_DOOR_ACCOUNTS
                   (required); PORT, AGENT_TALE_DOOR_LISTEN,
