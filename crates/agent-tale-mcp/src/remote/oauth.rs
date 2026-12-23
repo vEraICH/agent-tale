@@ -287,11 +287,11 @@ impl Door {
             return after(self.frame.stopped(status, Message::TooMany), seconds);
         }
         if path.starts_with(look::PREFIX) {
-            // The font has a count in all as well. A page without it uses the system's font, so a
-            // crowd that spends it stops nobody.
-            if self.frame.is_font(path)
+            // A big file has a count in all as well. A page does without it (the system's font, a
+            // picture missing), so a crowd that spends the count stops nobody.
+            if self.frame.is_big(path)
                 && method == Method::GET
-                && let Err(seconds) = self.fonts.take(())
+                && let Err(seconds) = self.big_files.take(())
             {
                 return too_many(seconds);
             }

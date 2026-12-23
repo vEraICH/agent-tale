@@ -5,22 +5,16 @@
 
 ## Current focus
 
-**rust-07c2: sign-in to the remote door.** In review: branch `feat/rust-07c2-signin`, from `develop` (with #99).
-Reviewed twice: Merlin, and a second reviewer. Next: rust-07d, the tools.
+**rust-07f: a door with its own look.** In review: `feat/rust-07f-look` here, and `door-look` in `vEraICH/vra-lab`
+(VRA Lab's folder, Merlin's files, unchanged). Next: the first real sign-in (Vashira with Merlin), then rust-07d.
 
-## This session (2026-12-22)
+## This session (2026-12-23)
 
-- rust-07b fixes (#98) and rust-07c1 (#99) merged.
-- rust-07c2: `seal.rs`, `wire.rs`, `apps.rs`, `github.rs`, `signin.rs` (codes, tokens), `remote/oauth.rs`,
-  `remote/pages.rs`, `remote/signin_tests.rs` (stand-in GitHub). D55. Tried in real Chrome, not with real GitHub.
-- The pages designed (same PR, #100): `remote/look.rs` and `look/sign-in.css`, design in `docs/design/sign-in/`.
-  A theme changes the look, never the words. rust-07f: themes for these pages; Merlin designs first.
-- Merlin's review of #100: 11 fixes and the font's limit, same PR. Counts by address take `Counted` (IPv6 by /64);
-  a cookie per sign-in, two at most; the refresh token just replaced gets the same pair for 30 s.
-
-## Next
-
-Merlin looks at the fixes and merges. Then the first real sign-in (Vashira with Merlin), then the rust-07d brief.
+- rust-07c2 merged (#100). The door is `crates/agent-tale-mcp/src/remote/`: `look.rs` (built-in look, an owner's
+  folder), `pages.rs` (the words), `oauth.rs`, `signin_tests.rs` (stand-in GitHub). D53 to D56.
+- A look changes how a page appears; a stylesheet can still hide or add words, so it is trusted like the door.
+- Open, for Merlin: fonts and `mask` pictures get 403 at `127.0.0.1` (their `Origin`); `img-src 'self'` makes a
+  browser ask for `/favicon.ico`.
 
 ## Good to know
 
@@ -52,4 +46,6 @@ Merlin looks at the fixes and merges. Then the first real sign-in (Vashira with 
   mapping `door.example.com`, `github.test` and `claude.ai` to itself and all else to nothing (so no made-up code
   reaches the real claude.ai). It hears policy violations; the browser extension does not. Hold `github.test`'s
   replies to order two tabs' returns; a background tab draws no frames.
+- To compare two builds of the door: `git archive <branch>` into the scratchpad, build with its own target folder,
+  run both on two ports and diff their answers.
 - To sabotage safely: rsync the repo to the scratchpad, `cargo build -p agent-tale` there first, mutate the copy.

@@ -56,7 +56,8 @@ The remote door (docs/door.md, The remote door), each alone, with no journal fol
                   AGENT_TALE_DOOR_URL, AGENT_TALE_DOOR_GITHUB_CLIENT_ID,
                   AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET and AGENT_TALE_DOOR_ACCOUNTS
                   (required); PORT, AGENT_TALE_DOOR_LISTEN,
-                  AGENT_TALE_DOOR_PROXIES, AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES.
+                  AGENT_TALE_DOOR_PROXIES, AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES,
+                  AGENT_TALE_DOOR_LOOK (a folder with a look of your own for the sign-in pages).
   --remote-check  Read those settings, check this processor, and ask https://api.github.com/zen
                   once, with no token. Listens on nothing.
 
