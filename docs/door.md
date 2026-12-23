@@ -116,15 +116,15 @@ On your own machine, nothing verifies who is calling. Without `--as`, the door b
 
 ## The remote door (so far)
 
-`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D55). **You can sign in to it with your GitHub account. Behind sign-in there are no tools yet:** those come with rust-07d.
+`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D57). **You sign in with your GitHub account, and your assistant can then read the journal:** list, read and search its tales. **Nothing is written yet:** that comes with rust-07d2.
 
 - **Only Claude's apps can ask** (the Claude apps, and Claude Code). That is built into the door (D54): no other app can ask to sign in, and the door never fetches an address a stranger gives it.
 - **Only the accounts you list get in** (see [Who may sign in](#who-may-sign-in)). GitHub says who a person is; the door compares the account's number with your list.
 - **A restart signs everyone out.** Sign-ins are kept in memory only, so no token is ever stored and there is no key to guard. After each restart, you sign in again.
 
-It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it (Railway, for VRA Lab) gives HTTPS. It takes no journal folder, `--as` or `--read-only`: its journal will be a repo on GitHub, and its settings come from the environment, where a container host sets them.
+It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it (Railway, for VRA Lab) gives HTTPS. It takes no journal folder, `--as` or `--read-only`: its journal is a repo on GitHub, and its settings come from the environment, where a container host sets them.
 
-`agent-tale-mcp --remote-check` reads the same settings, checks this processor, and asks `https://api.github.com/zen` once, with no token. It then asks GitHub about each account in `AGENT_TALE_DOOR_ACCOUNTS` (see below). It prints one line for each thing that is right or wrong, and exits 0 or 1. It listens on nothing, and apart from signing people in, it is the only part of the remote door that calls out. The door calls GitHub and nothing else.
+`agent-tale-mcp --remote-check` reads the same settings, checks that the folder for the journal's copy can be written in, checks this processor, and asks `https://api.github.com/zen` once, with no token. It then asks GitHub about each account in `AGENT_TALE_DOOR_ACCOUNTS` (see below). It has no person's token, so **it cannot check the repo**, and says so. It prints one line for each thing that is right or wrong, and exits 0 or 1. It listens on nothing. The door calls GitHub and nothing else.
 
 ### Its settings
 
@@ -140,6 +140,9 @@ It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it 
 | `AGENT_TALE_DOOR_ALLOW` | Address ranges allowed to reach `/mcp`, separated by commas. Others get 403. It covers `/token` too. It does not apply to `/healthz`, the metadata, or the pages a person's browser opens to sign in | Every address may try | The door does not start, naming which entry |
 | `AGENT_TALE_DOOR_LOG_ADDRESSES` | `yes` adds the caller's address to each log line | `no` | The door does not start |
 | `AGENT_TALE_DOOR_LOOK` | The full path of a folder with your own look for the sign-in pages: see [Your own look](#your-own-look) | The built-in look (empty counts as missing) | The door does not start, naming the file. It never uses the built-in look in its place |
+| `AGENT_TALE_DOOR_REPO` | The journal's repo on GitHub, `owner/name`. The journal sits at the top of the repo | The door does not start | The door does not start: not a name GitHub would take, or an address in place of a name. A repo that is not there, or not yours to read, shows only when someone reads |
+| `AGENT_TALE_DOOR_BRANCH` | The branch the tales are read from | `main` | The door does not start: not a name a branch can have |
+| `AGENT_TALE_DOOR_COPY` | The full path of a folder the door may write in, for its copy of the journal: see [On the door's disk](#on-the-doors-disk). A container needs it: our image has no `/tmp` | The system's temporary folder | The door does not start: not a full path, not there, or it cannot write there |
 
 A wrong setting stops the door with one sentence for each, naming the setting and never repeating its value. A name that starts with `AGENT_TALE_DOOR_` but is none of these is refused too, so a misspelt setting is never silently ignored, and nothing like `AGENT_TALE_DOOR_SIGN_IN=off` exists.
 
@@ -154,6 +157,33 @@ A wrong setting stops the door with one sentence for each, naming the setting an
 - **A range you share with others does not keep them out.** Anthropic's ranges carry the calls of everyone who uses Claude, so someone who adds your door's address to their own Claude is inside them. Signing in is what tells them apart.
 - **It does not protect the places for connections.** There are 64 for everyone. With no proxy in front, strangers at eight addresses can hold them all, and then your connection is closed unread.
 
+### What your assistant can do
+
+The six reading tools and the prompts, exactly as [`--read-only`](#connecting-it) gives them on your own machine: `list_tales`, `read_tale`, `search_tales`, `get_links`, `suggest_links` and `list_authors`. There is no `write_tale` and no `revise_tale`, and every call the door makes about your repo is a `GET`. What a tool returns from a tale is still labelled as somebody's words, to be read as data.
+
+**Who may read is asked every time.** Being on the list lets a person sign in. Before any tool or prompt answers, GitHub also has to say that this person may read the repo *today*: the door asks for the branch's head commit **with that person's own token**. One answer is used again for that account for 10 seconds, so a burst of calls asks once. The copy the door keeps is shared; the right to read it is not.
+
+| GitHub says | What happens |
+|---|---|
+| Yes, and names the commit | The call is answered from the copy of that commit |
+| 401: the person took the app's permission away | That sign-in ends, with 401 and `error="invalid_token"`, so Claude asks them to sign in |
+| 403 or 404 | A tool error: this account cannot open the journal's repository, or the app is not installed on it |
+| A rate limit (403 or 429) | A tool error: GitHub asks the door to wait, for as long as `retry-after` or `x-ratelimit-reset` says, else a minute. The door does not ask again for that account before then |
+| Nothing in 8 seconds, or a 5xx | A tool error: GitHub did not answer. **The copy is not read** |
+| The repo has moved (301), or there is no such branch (409 or 422) | A tool error: the owner has to look at the settings |
+
+**The copy.** When GitHub names a commit the door does not have, the door fetches it: the list of its files, then `agent-tale.yaml`, then the tales (`.md` and `.mdx`), the authors and each `series/<name>/series.md`, in the folders the settings name. A file that has not changed is not asked for again. **Pictures are never downloaded:** each file of `public/` is written empty, so that a cover can be checked for being there. Links and submodules are left out, and so is a file whose path is not a plain name (the local door follows a link that stays inside the journal; this one follows none).
+
+The new copy is made beside the old one and then swapped in; a call that is reading the old one finishes on it. There is one fetch at a time, and the other callers wait for it. A fetch that takes longer than 20 seconds goes on by itself, and the caller is told to try again in a moment. If it fails, the caller is told, and **the old copy is never given in place of the new one.** A commit that does not read as a journal (bad settings, over a limit) is not fetched again; the next commit is.
+
+For VRA Lab's journal (17 text files), with 150 ms before each of GitHub's answers, the first call takes about 0.8 seconds; after that, about 0.17 seconds when the door has to ask GitHub, and about 0.01 when it asked within 10 seconds.
+
+### On the door's disk
+
+The door makes one folder of its own in `AGENT_TALE_DOOR_COPY`, named `agent-tale-door-copy-<port>`, that only its user can open. It clears that folder when it starts, touches nothing else there, and does not start if it cannot write there, or if something of that name is a link or a file.
+
+**The tales, drafts and withdrawn ones too, sit unencrypted on the door's disk until it restarts.** A restart is when they are cleared: a door that is stopped and not started again leaves them there (in a container, until the container goes). Only the copy in use is kept, and an older one while a call is still reading it. The history of the repo is never fetched.
+
 ### Who may sign in
 
 `AGENT_TALE_DOOR_ACCOUNTS` lists up to 32 accounts, apart from each other by `;`. Each is a GitHub login, that account's number, then the authors it may write as:
@@ -163,7 +193,7 @@ ann-gh:12345=ann,assistant;bo-gh:678=bo
 ```
 
 - **The number is who the person is; the login is only a label.** A login can be renamed, and then someone else can take the old name. The door goes by the number.
-- **An author** is the name of its file in `authors/`, without `.md`, in any script (`สมชาย-ใจดี`): lowercase letters, digits, `-` and `_`, with no spaces or dots. The first one listed is the default, and a tale may carry any of them and no other. Whether the file exists is not checked yet (rust-07d, where the journal is).
+- **An author** is the name of its file in `authors/`, without `.md`, in any script (`สมชาย-ใจดี`): lowercase letters, digits, `-` and `_`, with no spaces or dots. The first one listed is the default, and a tale may carry any of them and no other. Authors matter when a tale is written (rust-07d2), and whether the file exists is not checked yet. Reading is the same for everyone on the list who GitHub lets read the repo.
 - Refused: an account with no number or no author, the same number or login twice (logins compare without case), the same author twice in one account, and an empty entry, such as a `;` at the end. The same author may be in two accounts.
 
 **To find an account's number,** write the account without it and run `--remote-check`, which asks GitHub and tells you what to write:
@@ -247,6 +277,7 @@ AGENT_TALE_DOOR_URL=https://door.example.com/mcp \
 AGENT_TALE_DOOR_GITHUB_CLIENT_ID=made-up \
 AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET=made-up \
 AGENT_TALE_DOOR_ACCOUNTS=me:1=me \
+AGENT_TALE_DOOR_REPO=me/journal \
 agent-tale-mcp --remote
 ```
 
@@ -256,7 +287,7 @@ A broken folder says why here. Then open these; the buttons lead nowhere with ma
 - The consent page for Claude: `http://127.0.0.1:8787/authorize?response_type=code&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=try&client_id=https://claude.ai/oauth/mcp-oauth-client-metadata&redirect_uri=https://claude.ai/api/mcp/auth_callback`
 - The consent page for Claude Code: the same, with `client_id=https://claude.ai/oauth/claude-code-client-metadata` and `redirect_uri=http://localhost:5000/callback`
 
-**At `127.0.0.1` you do not see all of it.** A browser names where it is (`Origin`) when it asks for a font or a `mask` picture, and the door refuses any origin but its public one, so those get 403: the page uses your system's font and the masks are missing. Pictures set with `background` show. At the door's public address everything loads.
+At `127.0.0.1` the look loads whole, fonts and `mask` pictures too: the door gives its look's files whatever origin asks.
 
 ### Signing everyone out, and taking one person away
 
@@ -269,7 +300,7 @@ A broken folder says why here. Then open these; the buttons lead nowhere with ma
 | Path | Who calls it | Answer |
 |---|---|---|
 | `GET /healthz` | your host | 200, `ok`. Nothing about the version, the journal or the machine |
-| `/mcp` | Claude, signed in | rmcp's Streamable HTTP service, **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`, and `error="invalid_token"` after it when a token was sent. Each request is answered on its own: there are no MCP sessions, and GET and DELETE get 405 |
+| `/mcp` | Claude, signed in | rmcp's Streamable HTTP service with the [reading tools and prompts](#what-your-assistant-can-do), **behind the sign-in check, which runs before any MCP code**. With no valid token: 401, with `WWW-Authenticate: Bearer resource_metadata="https://<host>/.well-known/oauth-protected-resource/mcp"`, and `error="invalid_token"` after it when a token was sent. Each request is answered on its own: there are no MCP sessions, and GET and DELETE get 405 |
 | `GET /.well-known/oauth-protected-resource`, and the same with `/mcp` added | Claude | The protected resource metadata (RFC 9728): its `resource` is the door's address (`AGENT_TALE_DOOR_URL` in its one spelling), and its `authorization_servers` holds the door's own origin |
 | `GET /.well-known/oauth-authorization-server` | Claude | The door as an authorization server (RFC 8414). Its `issuer` is the door's origin |
 | `GET /authorize` | the person's browser | The consent page. It stores nothing |
@@ -278,7 +309,7 @@ A broken folder says why here. Then open these; the buttons lead nowhere with ma
 | `POST /token` | the app | Swaps the code, or a refresh token, for tokens. A `resource` that is not this door is refused (`invalid_target`) |
 | `GET /look/<hash>/…` | the person's browser | The sign-in pages' stylesheet and its files. A browser may keep them for a year. Each comes with `Content-Security-Policy: default-src 'none'; sandbox`, so that an SVG opened on its own, at the address where the sign-in cookies live, can run nothing |
 
-Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. Every refusal closes its connection.
+Every other path is 404; another method on these paths is 405. `/favicon.ico`, which a browser asks for by itself, is 404 and counted with the sign-in pages, not with `/mcp`. A request with an `Origin` that is not the door's own is refused with 403 and is not counted in the rate, on every path but one: `GET /look/…` is answered whatever the origin, since those files are public and read no cookie. No CORS header is sent, so another site's page still cannot read them. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. Every refusal closes its connection.
 
 ### Signing in: its rules
 
@@ -318,7 +349,14 @@ Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 
 | `/token` | 60 a minute from one address, none in all | Claude asks once an hour |
 | Returns from GitHub that make the door call GitHub | 10 a minute from one address, 120 in all | Each costs a call with your app's secret |
 | Refreshes of one sign-in | 10 a minute | Claude needs one an hour |
-| Calls to GitHub | 4 at once (one more waits 1 second, then 503), 8 seconds for a whole sign-in or refresh, 64 KiB read, no redirect followed | Claude gives up on `/token` after 10 seconds. While GitHub hangs, the rest of the door answers as ever |
+| Calls to GitHub to sign in | 4 at once (one more waits 1 second, then 503), 8 seconds for a whole sign-in or refresh, 64 KiB read, no redirect followed | Claude gives up on `/token` after 10 seconds. While GitHub hangs, the rest of the door answers as ever |
+| Questions about who may read | 4 at once, apart from those; 8 seconds each; an answer is used for 10 seconds | A slow fetch does not stop them, and they do not stop a sign-in |
+| Calls to GitHub to fetch the journal | 8 at once, apart from the rest; 8 seconds each; one fetch at a time | |
+| A call's wait for a fetch | 20 seconds from its start, the question to GitHub included | Then "try again in a moment"; the fetch goes on |
+| A journal's text files | 800 | GitHub allows 900 reads a minute |
+| One text file | 1 MB | |
+| All its text | 32 MB | |
+| Entries in the repo's tree, folders and all | 20,000 | |
 | Its counters | At most 4,096 addresses at once in each count | They live in memory only. Beyond 4,096, new addresses share one count on `/mcp` and `/healthz`, and are not counted on the sign-in pages and `/token` |
 | Stopping | 5 seconds | On SIGTERM it stops taking requests, finishes those in hand, and exits 0, all within 5 seconds. A request still waiting on GitHub then is cut off |
 
@@ -332,7 +370,7 @@ What a crowd cannot do: push your sign-in out (nothing is kept for a sign-in unt
 
 ### What it keeps in memory about a person
 
-Nothing is written to disk. A restart forgets all of it.
+Nothing about a person is written to disk (the journal is: see [On the door's disk](#on-the-doors-disk)). A restart forgets all of it.
 
 | What | For how long |
 |---|---|
@@ -340,13 +378,14 @@ Nothing is written to disk. A restart forgets all of it.
 | The same, for a code not yet swapped | 60 seconds |
 | After a refresh, the new access token itself, to give again if the answer was lost | 30 seconds |
 | A random number that says a sign-in cookie has been used | 10 minutes |
+| GitHub's last answer on whether an account may read, by its number | Used for 10 seconds, or until GitHub's wait is over |
 | The caller's network address, with a count of requests | 1 minute |
 
 In the person's own browser there are cookies, each for 10 minutes: one ties the consent page to that browser, and one carries each sign-in on the way to GitHub and back (at most two). A sign-in's cookie is cleared when GitHub sends the browser back with its `state`; nothing else touches it. All are only for the door, and only over HTTPS.
 
 ### What it writes down
 
-On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
+On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. Reading adds one line for each copy fetched, such as `agent-tale-mcp: fetched the journal: 17 files, 45218 bytes, 17 asked of GitHub, 635 ms`, one for a fetch that failed, and, when GitHub refuses, its status alone (`GitHub refused the journal: 404`). **Never a tale's name, a path or the repo's name.** **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
 
 ### Its chip
 

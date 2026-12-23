@@ -7,7 +7,7 @@ of the built pages in Chrome.
 - **The words** are in `crates/agent-tale-mcp/src/remote/pages.rs`.
 - **The look** is in one place: `crates/agent-tale-mcp/src/remote/look.rs` and `look/sign-in.css`. Every value a look
   may change is in the stylesheet's `:root`. The font and its licence are the default theme's own files.
-- **A theme changes the look, never the words.** What a consent page says is a safety matter and stays the engine's.
+- **A theme changes the look, never the page's HTML.** What a consent page says is a safety matter and stays the engine's. A stylesheet can still hide, move, cover or add words, so a look is trusted as far as the door itself ([Your own look](../../door.md#your-own-look)).
 - **Nothing comes from another site**, nothing is inline and there is no script. The door serves the files itself,
   from a folder named by a hash of them, and a browser may keep them for a year.
 

@@ -1,6 +1,6 @@
-//! The remote door (rust-07b, rust-07c): `agent-tale-mcp --remote`. It listens, it limits, and it
-//! lets in only those the owner listed, once GitHub has said who they are. Behind sign-in there
-//! are no tools yet (rust-07d).
+//! The remote door (rust-07b, rust-07c, rust-07d1): `agent-tale-mcp --remote`. It listens, it
+//! limits, it lets in only those the owner listed, once GitHub has said who they are, and behind
+//! sign-in it lets them read the journal (`remote/reading.rs`). Nothing is written yet.
 //!
 //! - Plain HTTP/1.1 only, on 127.0.0.1 unless all addresses are asked for in words. The host in
 //!   front gives HTTPS: the program never holds a certificate (D49).
@@ -16,20 +16,28 @@
 //! - It writes one line per request to standard error: method, path, status. No address, header,
 //!   token or body, unless an address is asked for.
 //!
-//! It calls out only to GitHub (`github.rs`): to sign someone in, and for `--remote-check`.
+//! It calls out only to GitHub (`github.rs`): to sign someone in, to read the journal's repo, and
+//! for `--remote-check`.
 
+mod fetch;
 mod look;
 mod oauth;
 mod pages;
+mod reading;
+#[cfg(test)]
+mod reading_tests;
 #[cfg(test)]
 mod signin_tests;
+
+pub use reading::can_write;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::hash::Hash;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -46,7 +54,7 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 
 use crate::accounts::{self, Account};
-use crate::github::GitHub;
+use crate::github::{self, GitHub};
 use crate::seal::{Sealer, Secret};
 use crate::signin::{Caller, SignIns};
 
@@ -84,9 +92,16 @@ pub struct Settings {
     pub accounts: Vec<Account>,
     /// How the sign-in pages look: the door's own, or the owner's folder, read with the rest.
     pub look: look::Look,
+    /// The journal's repo on GitHub, `owner/name`. Not a secret, but never printed: it may be
+    /// private, and it holds a login.
+    pub repo: Secret,
+    /// The branch the tales are read from.
+    pub branch: String,
+    /// The folder the door may write its copy of the journal in.
+    pub copy: PathBuf,
 }
 
-const KNOWN: [&str; 9] = [
+const KNOWN: [&str; 12] = [
     "URL",
     "GITHUB_CLIENT_ID",
     "GITHUB_CLIENT_SECRET",
@@ -96,6 +111,9 @@ const KNOWN: [&str; 9] = [
     "ALLOW",
     "LOG_ADDRESSES",
     "LOOK",
+    "REPO",
+    "BRANCH",
+    "COPY",
 ];
 
 /// The environment as text. A value that is not text is read with marks where it is broken, which
@@ -251,6 +269,51 @@ impl Settings {
                 look::Look::built_in()
             }),
         };
+        let repo = get(&format!("{PREFIX}REPO")).filter(|v| !v.is_empty());
+        let repo = match repo {
+            None => {
+                wrong.push(format!(
+                    "{PREFIX}REPO is not set: give the journal's repo on GitHub, as owner/name"
+                ));
+                String::new()
+            }
+            Some(repo) => {
+                if !github::is_repo_name(&repo) {
+                    wrong.push(format!(
+                        "{PREFIX}REPO must be owner/name, as GitHub writes a repo's name, with no \
+                         address around it"
+                    ));
+                }
+                repo
+            }
+        };
+        let branch = get(&format!("{PREFIX}BRANCH"))
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "main".to_owned());
+        if !github::is_branch_name(&branch) {
+            wrong.push(format!("{PREFIX}BRANCH is not a name a branch can have"));
+        }
+        let copy = match get(&format!("{PREFIX}COPY")).filter(|v| !v.is_empty()) {
+            Some(folder) => {
+                let folder = PathBuf::from(folder);
+                if !folder.is_absolute() || !folder.is_dir() {
+                    wrong.push(format!(
+                        "{PREFIX}COPY must be the full path of a folder that is there"
+                    ));
+                }
+                folder
+            }
+            None => {
+                let folder = std::env::temp_dir();
+                if !folder.is_absolute() || !folder.is_dir() {
+                    wrong.push(format!(
+                        "{PREFIX}COPY is not set, and the system's temporary folder is not there: \
+                         name a folder the door may write in"
+                    ));
+                }
+                folder
+            }
+        };
         if wrong.is_empty() {
             Ok(Self {
                 url,
@@ -264,6 +327,9 @@ impl Settings {
                 client_secret: Secret::new(client_secret),
                 accounts,
                 look,
+                repo: Secret::new(repo),
+                branch,
+                copy,
             })
         } else {
             Err(wrong)
@@ -464,6 +530,17 @@ pub struct Limits {
     pub github_wait: Duration,
     /// All the time a sign-in or a refresh has to hear from GitHub, waiting included.
     pub github_time: Duration,
+    /// How long GitHub's answer to "may this account read?" is used again.
+    pub fresh: Duration,
+    /// Those questions to GitHub at once, apart from the sign-ins' calls.
+    pub checks_at_once: usize,
+    /// Calls to GitHub at once for fetching the journal, apart from the sign-ins' calls.
+    pub fetches_at_once: usize,
+    /// How long a call waits for a fetch, from its start, before it is told to try again. The
+    /// fetch goes on.
+    pub fetch_wait: Duration,
+    /// The most a journal may be.
+    pub bounds: fetch::Bounds,
 }
 
 impl Limits {
@@ -491,6 +568,12 @@ impl Limits {
         github_at_once: 4,
         github_wait: Duration::from_secs(1),
         github_time: Duration::from_secs(8),
+        fresh: Duration::from_secs(10),
+        checks_at_once: 4,
+        fetches_at_once: 8,
+        // Within the request time.
+        fetch_wait: Duration::from_secs(20),
+        bounds: fetch::Bounds::DEFAULT,
     };
 }
 
@@ -640,12 +723,6 @@ fn bearer(request: &Request<Incoming>) -> Option<&str> {
 
 type Body = BoxBody<Bytes, Infallible>;
 
-/// The MCP server behind sign-in: it offers nothing (no tool, no prompt) until rust-07d.
-#[derive(Clone)]
-struct Nothing;
-
-impl rmcp::ServerHandler for Nothing {}
-
 struct Door {
     settings: Settings,
     limits: Limits,
@@ -678,7 +755,22 @@ struct Door {
     #[cfg(test)]
     skew: std::sync::atomic::AtomicU64,
     log: Log,
-    mcp: StreamableHttpService<Nothing, NeverSessionManager>,
+    /// The journal, as the signed-in read it. The service holds it too; the tests move its
+    /// clock.
+    #[cfg(test)]
+    library: Arc<reading::Library>,
+    mcp: StreamableHttpService<reading::Reading, NeverSessionManager>,
+}
+
+/// A test's door takes its folder with it.
+#[cfg(test)]
+impl Drop for Door {
+    fn drop(&mut self) {
+        let name = self.settings.copy.file_name().and_then(|n| n.to_str());
+        if name.is_some_and(|n| n.starts_with(tests::TEST_FOLDERS)) {
+            let _ = std::fs::remove_dir_all(&self.settings.copy);
+        }
+    }
 }
 
 /// Where the door's lines go: standard error. Tests keep them, to look for what must never be
@@ -737,8 +829,8 @@ fn not_allowed(allow: &'static str) -> Response<Body> {
 }
 
 impl Door {
-    /// `None` when there is no randomness for the sealing key.
-    fn new(settings: Settings, limits: Limits, github: GitHub, log: Log) -> Option<Self> {
+    /// The error is why the door cannot start.
+    fn new(settings: Settings, limits: Limits, github: GitHub, log: Log) -> Result<Self, String> {
         let host = settings.origin.trim_start_matches("https://").to_owned();
         let config = StreamableHttpServerConfig::default()
             .with_allowed_hosts([host])
@@ -746,8 +838,25 @@ impl Door {
             .with_max_request_body_bytes(limits.body_bytes)
             .with_json_response(true)
             .with_legacy_session_mode(false);
+        let folder = reading::own_folder(&settings.copy, settings.port)
+            .map_err(|why| format!("{PREFIX}COPY: {why}"))?;
+        let sealer = Sealer::new().ok_or("the system gives no random numbers")?;
+        let github = Arc::new(github);
+        let sign_ins: Arc<Mutex<SignIns>> = Arc::default();
+        let library = Arc::new(reading::Library::new(
+            Arc::clone(&github),
+            Arc::clone(&sign_ins),
+            settings.repo.expose().to_owned(),
+            settings.branch.clone(),
+            folder,
+            limits,
+            log.clone(),
+        ));
+        #[cfg(test)]
+        let kept = Arc::clone(&library);
+        let reading = reading::Reading::new(library);
         let mcp = StreamableHttpService::new(
-            || Ok(Nothing),
+            move || Ok(reading.clone()),
             Arc::new(NeverSessionManager::default()),
             config,
         );
@@ -759,7 +868,7 @@ impl Door {
             )
         };
         let free = |per_key| Rate::by_key_only(per_key, limits.addresses_counted);
-        Some(Self {
+        Ok(Self {
             rate: by_address(),
             outside: by_address(),
             pages: free(limits.pages_per_minute),
@@ -773,9 +882,9 @@ impl Door {
             begun: std::sync::atomic::AtomicU64::new(0),
             // Only listed accounts sign in, so there are never more keys than these.
             signed_in: Rate::new(limits.per_account_per_minute, u32::MAX, accounts::MOST),
-            sign_ins: Arc::default(),
-            github: Arc::new(github),
-            sealer: Sealer::new()?,
+            sign_ins,
+            github,
+            sealer,
             frame: pages::Frame::new(&settings.origin, settings.look.clone()),
             started: Instant::now(),
             #[cfg(test)]
@@ -783,6 +892,8 @@ impl Door {
             log,
             settings,
             limits,
+            #[cfg(test)]
+            library: kept,
             mcp,
         })
     }
@@ -812,13 +923,37 @@ impl Door {
         all.get(at)?.parse().ok().map(plain)
     }
 
+    /// 401, and where to sign in; `bad_token` when a token was sent and is no good.
+    fn unauthorized(&self, bad_token: bool) -> Response<Body> {
+        let mut r = text(StatusCode::UNAUTHORIZED, "");
+        let error = if bad_token {
+            ", error=\"invalid_token\""
+        } else {
+            ""
+        };
+        let challenge = format!(
+            "Bearer resource_metadata=\"{}\"{error}",
+            self.settings.metadata_url()
+        );
+        if let Ok(v) = HeaderValue::from_str(&challenge) {
+            r.headers_mut().insert(header::WWW_AUTHENTICATE, v);
+        }
+        r
+    }
+
     async fn answer(&self, peer: IpAddr, request: Request<Incoming>) -> Response<Body> {
         let Some(ip) = self.caller_address(peer, &request) else {
             return text(StatusCode::BAD_REQUEST, "");
         };
         // First, what is refused for where it comes from. It is refused before any count, so it
         // spends nothing of the allowance of those who may call.
-        if let Some(origin) = request.headers().get(header::ORIGIN)
+        // Not the look's files: they are public and read no cookie, and a page reached as
+        // `127.0.0.1` asks for its fonts with that origin. No CORS header is added, so another
+        // site's page still cannot read them.
+        let a_look_file =
+            request.method() == Method::GET && request.uri().path().starts_with(look::PREFIX);
+        if !a_look_file
+            && let Some(origin) = request.headers().get(header::ORIGIN)
             && !origin
                 .to_str()
                 .is_ok_and(|o| o.eq_ignore_ascii_case(&self.settings.origin))
@@ -883,22 +1018,27 @@ impl Door {
             return text(StatusCode::PAYLOAD_TOO_LARGE, "");
         }
         if caller.is_none() {
-            let mut r = text(StatusCode::UNAUTHORIZED, "");
             // RFC 6750: a token that was sent and is no good is named so.
-            let error = bearer(&request).map_or("", |_| ", error=\"invalid_token\"");
-            let challenge = format!(
-                "Bearer resource_metadata=\"{}\"{error}",
-                self.settings.metadata_url()
-            );
-            if let Ok(v) = HeaderValue::from_str(&challenge) {
-                r.headers_mut().insert(header::WWW_AUTHENTICATE, v);
-            }
-            return r;
+            return self.unauthorized(bearer(&request).is_some());
         }
         // Signed in: the request goes on to rmcp, its body read to its limit only.
-        let (parts, body) = request.into_parts();
+        let (mut parts, body) = request.into_parts();
+        let Some(caller) = caller else {
+            return text(StatusCode::UNAUTHORIZED, "");
+        };
+        let signed_out = Arc::new(AtomicBool::new(false));
+        parts.extensions.insert(reading::Asking {
+            account: caller.account,
+            sign_in: caller.sign_in,
+            signed_out: Arc::clone(&signed_out),
+        });
         let limited = Request::from_parts(parts, Limited::new(body, self.limits.body_bytes));
-        self.mcp.handle(limited).await
+        let answer = self.mcp.handle(limited).await;
+        // GitHub said, under this very call, that the sign-in is over.
+        if signed_out.load(Ordering::Relaxed) {
+            return self.unauthorized(true);
+        }
+        answer
     }
 }
 
@@ -1079,9 +1219,12 @@ fn serve(settings: Settings, github: GitHub, log: Log) -> u8 {
                 return 1;
             }
         };
-        let Some(door) = Door::new(settings, Limits::DEFAULT, github, log) else {
-            eprintln!("agent-tale-mcp: cannot start: the system gives no random numbers.");
-            return 1;
+        let door = match Door::new(settings, Limits::DEFAULT, github, log) {
+            Ok(door) => door,
+            Err(why) => {
+                eprintln!("agent-tale-mcp: cannot start: {why}.");
+                return 1;
+            }
         };
         let settings = &door.settings;
         let bound = listener.local_addr().unwrap_or(at);
@@ -1141,7 +1284,8 @@ mod tests {
     }
 
     /// Every setting the door cannot start without, with made-up values.
-    const NEEDED: [(&str, &str); 4] = [
+    const NEEDED: [(&str, &str); 5] = [
+        ("AGENT_TALE_DOOR_REPO", "ann-gh/private-journal"),
         ("AGENT_TALE_DOOR_URL", "https://door.example.com/mcp"),
         ("AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "Iv1.made-up"),
         ("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", "made-up-secret-77"),
@@ -1151,12 +1295,27 @@ mod tests {
     /// `list`, with every needed setting it does not give itself.
     pub(super) fn with_needed(list: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut all = vars(list);
+        if !list.iter().any(|(k, _)| *k == "AGENT_TALE_DOOR_COPY") {
+            // A folder of its own for each, so that no door clears another's copy.
+            all.push(("AGENT_TALE_DOOR_COPY".to_owned(), a_folder()));
+        }
         for (k, v) in NEEDED {
             if !list.iter().any(|(given, _)| *given == k) {
                 all.push((k.to_owned(), v.to_owned()));
             }
         }
         all
+    }
+
+    /// The start of every folder a test's door writes in.
+    pub(super) const TEST_FOLDERS: &str = "agent-tale-mcp-test-";
+
+    fn a_folder() -> String {
+        static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = MADE.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("{TEST_FOLDERS}{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap_or_else(|e| panic!("{e}"));
+        folder.to_string_lossy().into_owned()
     }
 
     pub(super) fn settings(list: &[(&str, &str)]) -> Settings {
@@ -1409,7 +1568,7 @@ mod tests {
     fn quiet_door(settings: Settings, limits: Limits) -> Door {
         let github = GitHub::real(limits.github_at_once, limits.github_time);
         Door::new(settings, limits, github, Log(Arc::new(|_| {})))
-            .unwrap_or_else(|| panic!("no door"))
+            .unwrap_or_else(|why| panic!("no door: {why}"))
     }
 
     #[test]
@@ -1777,7 +1936,9 @@ mod tests {
             &version,
             r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
         );
-        assert!(tools.contains(r#""code":-32601"#), "no tools: {tools}");
+        // The six that read, and nothing that writes: listing them asks GitHub nothing.
+        assert!(tools.contains(r#""name":"search_tales""#), "{tools}");
+        assert!(!tools.contains("write_tale\""), "{tools}");
         // A session id one makes up changes nothing: there are no sessions to take over.
         let made_up = [
             "MCP-Protocol-Version: 2025-11-25",
@@ -1787,12 +1948,12 @@ mod tests {
             &made_up,
             r#"{"jsonrpc":"2.0","id":3,"method":"tools/list"}"#,
         );
-        assert!(tools.contains(r#""code":-32601"#), "{tools}");
+        assert!(tools.contains(r#""name":"search_tales""#), "{tools}");
         // 2026-07-28.
         let meta = r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"t","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}"#;
         for (method, wanted) in [
             ("server/discover", r#""supportedVersions""#),
-            ("tools/list", r#""code":-32601"#),
+            ("tools/list", r#""name":"search_tales""#),
         ] {
             let named = format!("Mcp-Method: {method}");
             let answer = ask(

@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::look::Look;
 use super::look::for_tests::Folder;
 use super::oauth::{FORM_COOKIE, SIGN_IN_COOKIE};
+use super::reading_tests::{Repo, answer_about_the_repo};
 use super::tests::{INITIALIZE, Live, post, send, send_bytes, settings};
 use super::{Door, Limits, Log};
 use crate::github::GitHub;
@@ -45,11 +46,11 @@ enum Mood {
 }
 
 #[derive(Default)]
-struct GitHubState {
+pub(super) struct GitHubState {
     mood: Mood,
     /// Who `/user` says the next person is.
-    number: u64,
-    login: String,
+    pub(super) number: u64,
+    pub(super) login: String,
     /// How long its access tokens say they last.
     lasts: u64,
     /// Its codes, each with the challenge and redirect address it was made for.
@@ -57,11 +58,14 @@ struct GitHubState {
     /// Refresh tokens it would still take.
     refresh: Vec<String>,
     /// Every request line with its body, in order.
-    asked: Vec<String>,
+    pub(super) asked: Vec<String>,
     made: u64,
+    /// The journal's repo (rust-07d1), and which account each access token is.
+    pub(super) repo: Repo,
+    tokens: HashMap<String, u64>,
 }
 
-struct StandIn {
+pub(super) struct StandIn {
     at: SocketAddr,
     state: Arc<Mutex<GitHubState>>,
 }
@@ -86,12 +90,17 @@ impl StandIn {
         Self { at, state }
     }
 
-    fn set(&self, change: impl FnOnce(&mut GitHubState)) {
+    pub(super) fn set(&self, change: impl FnOnce(&mut GitHubState)) {
         change(&mut lock(&self.state));
     }
 
+    /// Every request so far.
+    pub(super) fn all_asked(&self) -> Vec<String> {
+        lock(&self.state).asked.clone()
+    }
+
     /// How many requests to a path have come.
-    fn asked(&self, path: &str) -> usize {
+    pub(super) fn asked(&self, path: &str) -> usize {
         lock(&self.state)
             .asked
             .iter()
@@ -193,6 +202,8 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
             s.made += 1;
             let (access, refresh) = (format!("ghu_{}", s.made), format!("ghr_{}", s.made));
             s.refresh.push(refresh.clone());
+            let number = s.number;
+            s.tokens.insert(access.clone(), number);
             let answer = if matches!(s.mood, Mood::NoExpiry) {
                 format!(r#"{{"access_token":"{access}","token_type":"bearer"}}"#)
             } else {
@@ -212,13 +223,22 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
                 reply("401 Unauthorized", "", "{}");
             }
         }
+        ("GET", path) if path.starts_with("/repos/") => {
+            let account = {
+                let s = lock(state);
+                let token = between(&headers, "authorization: bearer ", "\n");
+                s.tokens.get(token.trim()).copied()
+            };
+            let accept = between(&headers, "accept: ", "\n");
+            answer_about_the_repo(&mut stream, state, account, path, accept.trim());
+        }
         _ => reply("404 Not Found", "", ""),
     }
 }
 
 // ─── The door and a browser ───
 
-struct Page {
+pub(super) struct Page {
     status: u16,
     head: String,
     body: String,
@@ -301,7 +321,7 @@ fn param(address: &str, name: &str) -> String {
 }
 
 const DOOR: &str = "https://door.example.com";
-const WEB: (&str, &str) = (
+pub(super) const WEB: (&str, &str) = (
     "https://claude.ai/oauth/mcp-oauth-client-metadata",
     "https://claude.ai/api/mcp/auth_callback",
 );
@@ -335,10 +355,10 @@ fn authorize_path(app: (&str, &str), changes: &[(&str, Option<&str>)]) -> String
     wire::with_query("/authorize", &params)
 }
 
-struct Harness {
-    door: Arc<Door>,
-    live: Live,
-    github: StandIn,
+pub(super) struct Harness {
+    pub(super) door: Arc<Door>,
+    pub(super) live: Live,
+    pub(super) github: StandIn,
     log: Arc<Mutex<Vec<String>>>,
 }
 
@@ -348,17 +368,17 @@ struct Going {
     cookie: String,
 }
 
-struct SignedIn {
-    access: String,
-    refresh: String,
+pub(super) struct SignedIn {
+    pub(super) access: String,
+    pub(super) refresh: String,
 }
 
 impl Harness {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with(&[], Limits::DEFAULT)
     }
 
-    fn with(vars: &[(&str, &str)], limits: Limits) -> Self {
+    pub(super) fn with(vars: &[(&str, &str)], limits: Limits) -> Self {
         let github = StandIn::start();
         let log = Arc::new(Mutex::new(Vec::new()));
         let lines = Arc::clone(&log);
@@ -369,7 +389,7 @@ impl Harness {
             client,
             Log(Arc::new(move |line| lock(&lines).push(line.to_owned()))),
         )
-        .unwrap_or_else(|| panic!("no door"));
+        .unwrap_or_else(|why| panic!("no door: {why}"));
         let door = Arc::new(door);
         let live = Live::serving(Arc::clone(&door));
         Self {
@@ -460,7 +480,7 @@ impl Harness {
         ])
     }
 
-    fn refresh(&self, app: (&str, &str), token: &str) -> Page {
+    pub(super) fn refresh(&self, app: (&str, &str), token: &str) -> Page {
         self.token(&[
             ("grant_type", "refresh_token"),
             ("client_id", app.0),
@@ -468,7 +488,7 @@ impl Harness {
         ])
     }
 
-    fn sign_in(&self, app: (&str, &str)) -> SignedIn {
+    pub(super) fn sign_in(&self, app: (&str, &str)) -> SignedIn {
         signed_in(&self.swap(app, &self.code(app)))
     }
 
@@ -477,7 +497,7 @@ impl Harness {
         Page::read(&post(self.live.at, token, &[], INITIALIZE)).status
     }
 
-    fn printed(&self) -> String {
+    pub(super) fn printed(&self) -> String {
         lock(&self.log).join("\n")
     }
 }
@@ -576,7 +596,23 @@ fn the_pages_files_come_from_the_door_and_may_be_kept() {
         // A browser asks for a font as a page of this origin would.
         let own = h.get(&path, &[&format!("Origin: {DOOR}")]);
         assert_eq!(own.status, 200, "{path}");
-        assert_eq!(h.get(&path, &["Origin: https://evil.example"]).status, 403);
+        // The look is public and reads no cookie, so it is given whatever the origin: a door
+        // reached as 127.0.0.1 shows its own fonts. No CORS header lets another site read it.
+        for origin in [
+            "Origin: http://127.0.0.1:8787",
+            "Origin: https://evil.example",
+        ] {
+            let other = h.get(&path, &[origin]);
+            assert_eq!(other.status, 200, "{path}: {origin}");
+            assert_eq!(
+                other.header("access-control-allow-origin"),
+                "",
+                "{}",
+                other.head
+            );
+        }
+        let elsewhere = ["Origin: https://evil.example"];
+        assert_eq!(h.submit(&path, &elsewhere, &[]).status, 403, "{path}");
         assert_eq!(h.submit(&path, &[], &[]).status, 405, "{path}");
     }
     let folder = css.replace("sign-in.css", "");

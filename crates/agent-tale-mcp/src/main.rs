@@ -51,15 +51,18 @@ Options:
 
 The remote door (docs/door.md, The remote door), each alone, with no journal folder:
   --remote        Listen over plain HTTP, behind a host that gives HTTPS. Sign-in is required:
-                  GitHub says who a person is, and only the listed accounts get in. Behind it
-                  there are no tools yet. Its settings come from the environment:
+                  GitHub says who a person is, and only the listed accounts get in. They can
+                  read the journal in a repo on GitHub, with the tools and prompts of
+                  --read-only. Its settings come from the environment:
                   AGENT_TALE_DOOR_URL, AGENT_TALE_DOOR_GITHUB_CLIENT_ID,
-                  AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET and AGENT_TALE_DOOR_ACCOUNTS
-                  (required); PORT, AGENT_TALE_DOOR_LISTEN,
-                  AGENT_TALE_DOOR_PROXIES, AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES,
+                  AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET, AGENT_TALE_DOOR_ACCOUNTS and
+                  AGENT_TALE_DOOR_REPO (required); PORT, AGENT_TALE_DOOR_BRANCH (main),
+                  AGENT_TALE_DOOR_COPY (a folder for the copy of the journal; the system's
+                  temporary folder), AGENT_TALE_DOOR_LISTEN, AGENT_TALE_DOOR_PROXIES,
+                  AGENT_TALE_DOOR_ALLOW, AGENT_TALE_DOOR_LOG_ADDRESSES,
                   AGENT_TALE_DOOR_LOOK (a folder with a look of your own for the sign-in pages).
-  --remote-check  Read those settings, check this processor, and ask https://api.github.com/zen
-                  once, with no token. Listens on nothing.
+  --remote-check  Read those settings, try the copy's folder, check this processor, and ask
+                  https://api.github.com/zen once, with no token. Listens on nothing.
 
 The journal folder is the current folder unless one is given; it must hold agent-tale.yaml.
 Standard output carries the protocol only: this help, the version and every message go to

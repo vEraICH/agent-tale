@@ -40,12 +40,13 @@ const TOKEN_TEXT: usize = 43;
 pub struct Caller {
     /// Their GitHub account's number.
     pub account: u64,
+    /// Which of the door's sign-ins the token is of.
+    pub sign_in: u64,
 }
 
-/// GitHub's tokens for one person, kept for the tools (rust-07d). Never sent to an app.
+/// GitHub's tokens for one person, kept to read the journal as them. Never sent to an app.
 #[derive(Debug, Clone)]
 pub struct GitHubTokens {
-    #[expect(dead_code, reason = "rust-07d calls GitHub with it")]
     pub access: Secret,
     pub access_ends: Instant,
     /// GitHub takes it once.
@@ -103,11 +104,11 @@ pub enum Refresh {
 
 struct Person {
     account: u64,
-    #[cfg_attr(not(test), expect(dead_code, reason = "rust-07d names the person"))]
+    #[cfg_attr(not(test), expect(dead_code, reason = "rust-07d2 names the person"))]
     login: String,
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "rust-07d signs tales with them")
+        expect(dead_code, reason = "rust-07d2 signs tales with them")
     )]
     authors: Vec<String>,
 }
@@ -176,10 +177,18 @@ impl SignIns {
         if token.len() != TOKEN_TEXT {
             return None;
         }
-        let held = self.held.get(self.by_access.get(&seal::hash(token))?)?;
+        let id = *self.by_access.get(&seal::hash(token))?;
+        let held = self.held.get(&id)?;
         (now < held.access_ends).then_some(Caller {
             account: held.person.account,
+            sign_in: id,
         })
+    }
+
+    /// GitHub's access token for a sign-in that is held, and whether it is being renewed now.
+    pub fn github_access(&self, id: u64) -> Option<(Secret, bool)> {
+        let held = self.held.get(&id)?;
+        Some((held.github.access.clone(), held.asking))
     }
 
     /// Has this cookie signed someone in already?
@@ -527,7 +536,10 @@ mod tests {
         assert_eq!((issued.expires_in, issued.turn), (3600, 0));
         assert_eq!(
             store.whose(&issued.access, now),
-            Some(Caller { account: 5 })
+            Some(Caller {
+                account: 5,
+                sign_in: issued.id
+            })
         );
         let printed = format!("{store:?} {:?}", account(5));
         for secret in [&code, &issued.access, "ghu_made-up", "ghr_made-up", "u5"] {
