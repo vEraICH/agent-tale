@@ -11,7 +11,8 @@ of the built pages in Chrome.
 - **Nothing comes from another site**, nothing is inline and there is no script. The door serves the files itself,
   from a folder named by a hash of them, and a browser may keep them for a year.
 
-Themes for these pages are rust-07f.
+An owner can give the door a look of their own, in a folder ([Your own look](../../door.md#your-own-look), D56). The
+pictures here are of the built-in one.
 
 | Page | Phone, light | Phone, dark | Desktop, light |
 |---|---|---|---|

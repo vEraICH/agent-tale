@@ -28,6 +28,7 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::hash::Hash;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -81,9 +82,11 @@ pub struct Settings {
     pub client_secret: Secret,
     /// Who may sign in, and as which authors.
     pub accounts: Vec<Account>,
+    /// How the sign-in pages look: the door's own, or the owner's folder, read with the rest.
+    pub look: look::Look,
 }
 
-const KNOWN: [&str; 8] = [
+const KNOWN: [&str; 9] = [
     "URL",
     "GITHUB_CLIENT_ID",
     "GITHUB_CLIENT_SECRET",
@@ -92,6 +95,7 @@ const KNOWN: [&str; 8] = [
     "PROXIES",
     "ALLOW",
     "LOG_ADDRESSES",
+    "LOOK",
 ];
 
 /// The environment as text. A value that is not text is read with marks where it is broken, which
@@ -240,6 +244,13 @@ impl Settings {
             );
             listed.accounts
         });
+        let look = match get(&format!("{PREFIX}LOOK")).filter(|v| !v.is_empty()) {
+            None => look::Look::built_in(),
+            Some(folder) => look::Look::read(Path::new(&folder)).unwrap_or_else(|why| {
+                wrong.push(format!("{PREFIX}LOOK: {why}"));
+                look::Look::built_in()
+            }),
+        };
         if wrong.is_empty() {
             Ok(Self {
                 url,
@@ -252,6 +263,7 @@ impl Settings {
                 client_id,
                 client_secret: Secret::new(client_secret),
                 accounts,
+                look,
             })
         } else {
             Err(wrong)
@@ -441,8 +453,9 @@ pub struct Limits {
     pub callbacks_per_address: u32,
     /// And in all.
     pub callbacks_in_all: u32,
-    /// The pages' font, per minute in all. When it is spent a page uses the system's font.
-    pub fonts_per_minute: u32,
+    /// A look's big files (all over 8 KB but the stylesheet), together, per minute in all. When
+    /// it is spent a page does without: the system's font, a picture missing.
+    pub big_files_per_minute: u32,
     /// Refreshes of one sign-in per minute.
     pub refreshes_per_minute: u32,
     /// Calls to GitHub at once: each takes a thread that waits.
@@ -473,7 +486,7 @@ impl Limits {
         tokens_per_minute: 60,
         callbacks_per_address: 10,
         callbacks_in_all: 120,
-        fonts_per_minute: 60,
+        big_files_per_minute: 60,
         refreshes_per_minute: 10,
         github_at_once: 4,
         github_wait: Duration::from_secs(1),
@@ -648,8 +661,8 @@ struct Door {
     tokens: Rate<Counted>,
     /// The returns from GitHub that cost a call, by address and in all.
     callbacks: Rate<Counted>,
-    /// The font, the one file big enough to matter: a count in all, for everyone together.
-    fonts: Rate<()>,
+    /// The look's files big enough to matter: a count in all, for everyone together.
+    big_files: Rate<()>,
     /// How many sign-ins have gone on to GitHub: it orders a browser's sign-in cookies.
     begun: std::sync::atomic::AtomicU64,
     /// Shared with the task that refreshes GitHub's token.
@@ -756,14 +769,14 @@ impl Door {
                 limits.callbacks_in_all,
                 limits.addresses_counted,
             ),
-            fonts: Rate::new(limits.fonts_per_minute, limits.fonts_per_minute, 1),
+            big_files: Rate::new(limits.big_files_per_minute, limits.big_files_per_minute, 1),
             begun: std::sync::atomic::AtomicU64::new(0),
             // Only listed accounts sign in, so there are never more keys than these.
             signed_in: Rate::new(limits.per_account_per_minute, u32::MAX, accounts::MOST),
             sign_ins: Arc::default(),
             github: Arc::new(github),
             sealer: Sealer::new()?,
-            frame: pages::Frame::new(&settings.origin),
+            frame: pages::Frame::new(&settings.origin, settings.look.clone()),
             started: Instant::now(),
             #[cfg(test)]
             skew: std::sync::atomic::AtomicU64::new(0),
@@ -1136,7 +1149,7 @@ mod tests {
     ];
 
     /// `list`, with every needed setting it does not give itself.
-    fn with_needed(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    pub(super) fn with_needed(list: &[(&str, &str)]) -> Vec<(String, String)> {
         let mut all = vars(list);
         for (k, v) in NEEDED {
             if !list.iter().any(|(given, _)| *given == k) {
@@ -1593,6 +1606,17 @@ mod tests {
         headers: &[&str],
         body: &str,
     ) -> String {
+        String::from_utf8_lossy(&send_bytes(at, method, path, headers, body)).into_owned()
+    }
+
+    /// The same, for an answer that is not text.
+    pub(super) fn send_bytes(
+        at: SocketAddr,
+        method: &str,
+        path: &str,
+        headers: &[&str],
+        body: &str,
+    ) -> Vec<u8> {
         use std::io::{Read, Write};
         let mut request = format!(
             "{method} {path} HTTP/1.1\r\nHost: door.example.com\r\nConnection: close\r\n\
@@ -1614,7 +1638,7 @@ mod tests {
             .unwrap_or_else(|e| panic!("{e}"));
         let mut answer = Vec::new();
         let _ = stream.read_to_end(&mut answer);
-        String::from_utf8_lossy(&answer).into_owned()
+        answer
     }
 
     fn status(answer: &str) -> u16 {

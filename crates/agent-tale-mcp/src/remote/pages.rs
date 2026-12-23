@@ -1,7 +1,7 @@
 //! What a person's browser is given while signing in (rust-07c2): the pages' words and their HTML,
 //! and the redirects between the steps. There is no script and no inline style, and nothing comes
-//! from anywhere else: the stylesheet and its font are the door's own (`look.rs`, which holds
-//! every colour and measure). Every value put in a page is escaped.
+//! from anywhere else: the stylesheet and its files are served by the door itself (`look.rs`,
+//! which holds every colour and measure). Every value put in a page is escaped.
 //!
 //! The words are the engine's and no theme's: what a page tells a person is a safety matter.
 
@@ -11,7 +11,7 @@ use hyper::header::{self, HeaderValue};
 use hyper::{Response, StatusCode};
 
 use super::Body;
-use super::look::Look;
+use super::look::{self, Look};
 use crate::wire;
 
 /// Why there is nothing to allow: one page each.
@@ -162,11 +162,11 @@ pub struct Frame {
 
 impl Frame {
     /// `origin` is the door's own, `https://<host>`.
-    pub fn new(origin: &str) -> Self {
+    pub fn new(origin: &str, look: Look) -> Self {
         let host = origin.split_once("://").map_or(origin, |(_, host)| host);
         Self {
             host: host.to_owned(),
-            look: Look::built_in(),
+            look,
         }
     }
 
@@ -199,8 +199,8 @@ impl Frame {
             headers.insert(name, HeaderValue::from_static(value));
         }
         let policy = format!(
-            "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; \
-             frame-ancestors 'none'; form-action {form_action}"
+            "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; \
+             base-uri 'none'; frame-ancestors 'none'; form-action {form_action}"
         );
         if let Ok(policy) = HeaderValue::from_str(&policy) {
             headers.insert(header::CONTENT_SECURITY_POLICY, policy);
@@ -280,21 +280,26 @@ impl Frame {
         )
     }
 
-    /// Is this the address of a font?
-    pub fn is_font(&self, path: &str) -> bool {
-        let file = self.look.file(path);
-        file.is_some_and(|file| file.content_type.starts_with("font/"))
+    /// Is this the address of a file big enough to have a count in all?
+    pub fn is_big(&self, path: &str) -> bool {
+        self.look.file(path).is_some_and(look::File::is_big)
     }
 
     /// A file of the look. It is named by a hash of its content, so it may be kept for a year.
     pub fn file(&self, path: &str) -> Option<Response<Body>> {
         let file = self.look.file(path)?;
-        let mut response = Response::new(Full::new(Bytes::from_static(file.body)).boxed());
+        let mut response = Response::new(Full::new(file.body.clone()).boxed());
         let headers = response.headers_mut();
         for (name, value) in [
             (header::CONTENT_TYPE, file.content_type),
             (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            // An SVG opened on its own is a page, at the address where the sign-in cookies
+            // live: it may load nothing and run nothing.
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox",
+            ),
         ] {
             headers.insert(name, HeaderValue::from_static(value));
         }
@@ -373,7 +378,7 @@ mod tests {
 
     #[test]
     fn every_page_has_the_policy_no_inline_style_and_nothing_from_elsewhere() {
-        let frame = Frame::new("https://door.example.com");
+        let frame = Frame::new("https://door.example.com", Look::built_in());
         for (policy, body) in every_page(&frame) {
             let form_action = if body.contains("<form") {
                 "'self'"
@@ -383,8 +388,8 @@ mod tests {
             assert_eq!(
                 policy,
                 format!(
-                    "default-src 'none'; style-src 'self'; font-src 'self'; base-uri 'none'; \
-                     frame-ancestors 'none'; form-action {form_action}"
+                    "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; \
+                     base-uri 'none'; frame-ancestors 'none'; form-action {form_action}"
                 )
             );
             for never in [
@@ -410,7 +415,7 @@ mod tests {
 
     #[test]
     fn each_message_says_that_nothing_was_allowed_and_what_to_do() {
-        let frame = Frame::new("https://door.example.com");
+        let frame = Frame::new("https://door.example.com", Look::built_in());
         for why in ALL {
             let (_, body) = text(frame.stopped(StatusCode::OK, why));
             let label = if why == Message::Expired {

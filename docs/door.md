@@ -139,6 +139,7 @@ It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it 
 | `AGENT_TALE_DOOR_PROXIES` | How many proxies stand in front of the door, 0 to 9 (Railway: 1). Only then is `X-Forwarded-For` read, and only its trusted end | 0: the header is never read, as anyone can forge it | The door does not start |
 | `AGENT_TALE_DOOR_ALLOW` | Address ranges allowed to reach `/mcp`, separated by commas. Others get 403. It covers `/token` too. It does not apply to `/healthz`, the metadata, or the pages a person's browser opens to sign in | Every address may try | The door does not start, naming which entry |
 | `AGENT_TALE_DOOR_LOG_ADDRESSES` | `yes` adds the caller's address to each log line | `no` | The door does not start |
+| `AGENT_TALE_DOOR_LOOK` | The full path of a folder with your own look for the sign-in pages: see [Your own look](#your-own-look) | The built-in look (empty counts as missing) | The door does not start, naming the file. It never uses the built-in look in its place |
 
 A wrong setting stops the door with one sentence for each, naming the setting and never repeating its value. A name that starts with `AGENT_TALE_DOOR_` but is none of these is refused too, so a misspelt setting is never silently ignored, and nothing like `AGENT_TALE_DOOR_SIGN_IN=off` exists.
 
@@ -208,9 +209,54 @@ The door signs people in through a GitHub App that you own. You make it once. It
 
 Other pages the door can show say that nothing was allowed, why, and what to do: **"This account is not on the list."** (the account you chose on GitHub is not in `AGENT_TALE_DOOR_ACCOUNTS`; give the owner your GitHub username), "This sign-in has expired.", "GitHub did not answer." and so on. In each case go back to Claude and connect again.
 
-The pages follow your browser's light or dark setting. Their stylesheet and font come from the door itself, and nothing from anywhere else ([the design](design/sign-in/README.md)).
+The pages follow your browser's light or dark setting. Their stylesheet, font and pictures come from the door itself, and nothing from anywhere else ([the design](design/sign-in/README.md), of the built-in look).
 
 **Press Allow only for a sign-in you started yourself.** Anyone can send you a link to the door's first page with their own sign-in inside it. If you then allow and sign in, the answer goes to claude.ai carrying their mark, and it is claude.ai that must refuse it, as it was not your session that asked. The door cannot check that.
+
+### Your own look
+
+The sign-in pages have a look built in. To give your door yours, put a stylesheet and its files in a folder, and set `AGENT_TALE_DOOR_LOOK` to the folder's full path. The door reads the folder **once, when it starts**, so restart it after a change.
+
+| In the folder | The rule |
+|---|---|
+| `sign-in.css` | Required. UTF-8, 64 KB at most |
+| Other files | `.woff2`, `.svg`, `.png` and `.txt` only, the ending in small letters |
+| How many, how big | 16 files, the stylesheet among them; 256 KB each; 1 MB in all |
+| Names | `A-Z a-z 0-9 . - _`, up to 64 characters, starting with a letter or a digit |
+| Names that start with a dot | Ignored (`.DS_Store`, `.gitattributes`) |
+| Sub-folders, links, anything that is not a plain file | Refused. The folder the setting names may itself be a link |
+| In the stylesheet | No `@import`. Every `url(…)` names a file of the folder by its name alone: no path, no `#part`, no `data:`. The door only searches the text for these, so the rule holds in comments too |
+
+A folder that breaks a rule stops the door with a sentence that names the setting and the file. These checks find a typo at start; what fences a page in is its security header, which allows styles, fonts and pictures from the door itself and nothing else. The files are served at `/look/<hash>/<name>`, where the hash covers every name and every byte: a browser keeps them for a year, and any change gives new addresses.
+
+**Keep every word on the page visible.** A look cannot change a page's HTML, but a stylesheet can hide words, move them, cover them or add its own, and a font can draw one letter as another. On the consent page, who is asking, which door, where the answer goes, the warning and the two buttons are how a person knows what they are allowing. So the door trusts a look as far as it trusts itself: use only one you have read.
+
+**The classes a stylesheet can use.**
+
+- Every page: `bar` and `foot` (the header and the footer), `in` (the column inside each), `page` (the main part), `label` (the line above the title), `lead` (the sentence under it).
+- A message page: `steps side` (the numbered list), `quiet` (the closing line).
+- The consent page: `path side` (the three facts, a `dl`), `door` (the middle one), `care` (the warning) or `alert` (the warning for a program on your computer), `quiet` (the warning's second sentence), `choose` (the form with its buttons), `go` (Allow), `small` (the line under the buttons).
+
+The built-in [sign-in.css](../crates/agent-tale-mcp/src/remote/look/sign-in.css) is a place to start.
+
+**Trying it on your own computer.** Start a door with made-up values, from the folder that holds `look/`:
+
+```bash
+AGENT_TALE_DOOR_LOOK="$PWD/look" \
+AGENT_TALE_DOOR_URL=https://door.example.com/mcp \
+AGENT_TALE_DOOR_GITHUB_CLIENT_ID=made-up \
+AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET=made-up \
+AGENT_TALE_DOOR_ACCOUNTS=me:1=me \
+agent-tale-mcp --remote
+```
+
+A broken folder says why here. Then open these; the buttons lead nowhere with made-up values.
+
+- A message page: `http://127.0.0.1:8787/callback`
+- The consent page for Claude: `http://127.0.0.1:8787/authorize?response_type=code&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=try&client_id=https://claude.ai/oauth/mcp-oauth-client-metadata&redirect_uri=https://claude.ai/api/mcp/auth_callback`
+- The consent page for Claude Code: the same, with `client_id=https://claude.ai/oauth/claude-code-client-metadata` and `redirect_uri=http://localhost:5000/callback`
+
+**At `127.0.0.1` you do not see all of it.** A browser names where it is (`Origin`) when it asks for a font or a `mask` picture, and the door refuses any origin but its public one, so those get 403: the page uses your system's font and the masks are missing. Pictures set with `background` show. At the door's public address everything loads.
 
 ### Signing everyone out, and taking one person away
 
@@ -230,7 +276,7 @@ The pages follow your browser's light or dark setting. Their stylesheet and font
 | `POST /authorize` | the consent page | Allow: on to GitHub. Cancel: back to the app with `access_denied` |
 | `GET /callback` | GitHub, through the browser | Asks GitHub who this is. A listed account goes back to the app with a code |
 | `POST /token` | the app | Swaps the code, or a refresh token, for tokens. A `resource` that is not this door is refused (`invalid_target`) |
-| `GET /look/<hash>/…` | the person's browser | The sign-in pages' stylesheet, font and the font's licence. A browser may keep them for a year |
+| `GET /look/<hash>/…` | the person's browser | The sign-in pages' stylesheet and its files. A browser may keep them for a year. Each comes with `Content-Security-Policy: default-src 'none'; sandbox`, so that an SVG opened on its own, at the address where the sign-in cookies live, can run nothing |
 
 Every other path is 404; another method on these paths is 405. A request with an `Origin` that is not the door's own is refused with 403, on every path, and is not counted in the rate. A token is read only from the `Authorization: Bearer` header: never from a query, a cookie or any other header, and not when there are two such headers. Every refusal closes its connection.
 
@@ -268,7 +314,7 @@ Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 
 | Requests to `/mcp` and `/healthz` | 60 a minute from one address, 600 in all. With allowed ranges, 600 for the addresses inside them and 600 for all the others | 429 with `Retry-After` beyond them. A request refused for where it comes from (an address outside the ranges on `/mcp`, another `Origin`) is not counted |
 | Requests of a signed-in account, to `/mcp` | 120 a minute, over all its tokens | An allowance of its own: these are not counted against any address, and a crowd of strangers cannot use it up. A request with no token or a wrong one is counted by address, as above |
 | The sign-in pages, their files and both metadata | 60 a minute from one address, none in all | They cost nothing to answer, so a crowd does not stop them for you |
-| The pages' font | 60 a minute in all | It is the one large file (89 KB), so a crowd cannot make the door send it without end. When the count is spent a page uses your system's font, so nobody is stopped |
+| A look's big files: each over 8 KB, the stylesheet apart | 60 a minute in all, for all of them together | So a crowd cannot make the door send them without end. When the count is spent a page does without (the system's font, a picture missing), so nobody is stopped. The built-in look has one, its font (89 KB) |
 | `/token` | 60 a minute from one address, none in all | Claude asks once an hour |
 | Returns from GitHub that make the door call GitHub | 10 a minute from one address, 120 in all | Each costs a call with your app's secret |
 | Refreshes of one sign-in | 10 a minute | Claude needs one an hour |

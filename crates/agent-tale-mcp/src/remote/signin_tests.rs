@@ -9,8 +9,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::look::Look;
+use super::look::for_tests::Folder;
 use super::oauth::{FORM_COOKIE, SIGN_IN_COOKIE};
-use super::tests::{INITIALIZE, Live, post, send, settings};
+use super::tests::{INITIALIZE, Live, post, send, send_bytes, settings};
 use super::{Door, Limits, Log};
 use crate::github::GitHub;
 use crate::seal;
@@ -514,6 +516,7 @@ fn assert_page_headers(page: &Page) {
         "default-src 'none'",
         "style-src 'self'",
         "font-src 'self'",
+        "img-src 'self'",
         "frame-ancestors 'none'",
         "base-uri 'none'",
         "form-action ",
@@ -610,7 +613,7 @@ fn the_pages_files_are_counted_with_the_pages() {
 #[test]
 fn the_font_has_a_count_in_all_and_nothing_else_does() {
     let limits = Limits {
-        fonts_per_minute: 3,
+        big_files_per_minute: 3,
         ..Limits::DEFAULT
     };
     let h = Harness::with(&[("AGENT_TALE_DOOR_PROXIES", "1")], limits);
@@ -628,6 +631,191 @@ fn the_font_has_a_count_in_all_and_nothing_else_does() {
     assert_eq!(spent.header("cache-control"), "");
     assert_eq!(get(&css, 4).status, 200);
     assert_eq!(get(&authorize_path(WEB, &[]), 4).status, 200);
+}
+
+// ─── A look of the owner's own ───
+
+const LOOK_CSS: &[u8] = b"body { background: url(\"sky.svg\"); cursor: url(dot.png), auto; }\n\
+    @font-face { font-family: F; src: url('face.woff2'); }\n";
+const LOOK_SVG: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><script>1</script></svg>";
+/// Bytes that are not text, as a font's and a picture's are.
+const LOOK_FONT: &[u8] = b"wOF2\x00\x01\xff\xfe";
+const LOOK_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00";
+
+fn own_look() -> Folder {
+    Folder::with(&[
+        ("sign-in.css", LOOK_CSS),
+        ("face.woff2", LOOK_FONT),
+        ("sky.svg", LOOK_SVG),
+        ("dot.png", LOOK_PNG),
+        ("OFL.txt", b"a licence"),
+    ])
+}
+
+fn with_look(folder: &Folder, more: &[(&str, &str)], limits: Limits) -> Harness {
+    let setting = folder.setting();
+    let mut vars = vec![("AGENT_TALE_DOOR_LOOK", setting.as_str())];
+    vars.extend_from_slice(more);
+    Harness::with(&vars, limits)
+}
+
+/// A file as the door gives it: the head as text, the body as bytes.
+fn fetch(h: &Harness, path: &str) -> (Page, Vec<u8>) {
+    let answer = send_bytes(h.live.at, "GET", path, &[], "");
+    let head = answer
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .unwrap_or_else(|| panic!("no answer to {path}"));
+    let page = Page::read(&String::from_utf8_lossy(&answer[..head]));
+    (page, answer[head + 4..].to_vec())
+}
+
+#[test]
+fn an_owner_s_look_is_linked_and_served_with_its_types_and_headers() {
+    let folder = own_look();
+    let h = with_look(&folder, &[], Limits::DEFAULT);
+    let page = h.get(&authorize_path(WEB, &[]), &[]);
+    assert_eq!(page.status, 200);
+    assert_page_headers(&page);
+    let css = stylesheet(&h);
+    assert_ne!(css, Look::built_in().stylesheet());
+    for (name, kind, content) in [
+        ("sign-in.css", "text/css; charset=utf-8", LOOK_CSS),
+        ("face.woff2", "font/woff2", LOOK_FONT),
+        ("sky.svg", "image/svg+xml", LOOK_SVG),
+        ("dot.png", "image/png", LOOK_PNG),
+        ("OFL.txt", "text/plain; charset=utf-8", b"a licence"),
+    ] {
+        let (file, body) = fetch(&h, &css.replace("sign-in.css", name));
+        assert_eq!((file.status, body.as_slice()), (200, content), "{name}");
+        for (header, value) in [
+            ("content-type", kind),
+            ("cache-control", "public, max-age=31536000, immutable"),
+            ("x-content-type-options", "nosniff"),
+            ("content-security-policy", "default-src 'none'; sandbox"),
+        ] {
+            assert_eq!(file.header(header), value, "{name} {header}");
+        }
+    }
+    // Nothing of the built-in look is there besides.
+    let built_in = css.replace("sign-in.css", "instrument-sans.woff2");
+    assert_eq!(h.get(&built_in, &[]).status, 404);
+    // The built-in look's files have the same headers.
+    let h = Harness::new();
+    let (file, _) = fetch(&h, &stylesheet(&h));
+    assert_eq!(
+        file.header("content-security-policy"),
+        "default-src 'none'; sandbox"
+    );
+}
+
+#[test]
+fn the_folder_is_read_once_and_never_again() {
+    let folder = own_look();
+    let h = with_look(&folder, &[], Limits::DEFAULT);
+    let css = stylesheet(&h);
+    folder.write("sign-in.css", b"body { display: none }");
+    folder.write("sky.svg", b"<svg/>");
+    std::fs::remove_file(folder.path().join("dot.png")).unwrap_or_else(|e| panic!("{e}"));
+    folder.write("new.svg", b"<svg/>");
+    assert_eq!(stylesheet(&h), css);
+    for (name, content) in [
+        ("sign-in.css", LOOK_CSS),
+        ("sky.svg", LOOK_SVG),
+        ("dot.png", LOOK_PNG),
+    ] {
+        let (file, body) = fetch(&h, &css.replace("sign-in.css", name));
+        assert_eq!((file.status, body.as_slice()), (200, content), "{name}");
+    }
+    assert_eq!(
+        h.get(&css.replace("sign-in.css", "new.svg"), &[]).status,
+        404
+    );
+}
+
+#[test]
+fn a_folder_that_breaks_a_rule_gives_no_settings_and_names_the_file() {
+    let folder = own_look();
+    folder.write("site.js", b"x");
+    let read = |setting: &str| {
+        let vars = super::tests::with_needed(&[("AGENT_TALE_DOOR_LOOK", setting)]);
+        super::Settings::read(&vars)
+    };
+    let wrong = read(&folder.setting()).err().unwrap_or_default();
+    assert_eq!(wrong.len(), 1, "{wrong:?}");
+    assert!(
+        wrong[0].starts_with("AGENT_TALE_DOOR_LOOK: site.js is not a kind of file"),
+        "{wrong:?}"
+    );
+    assert!(!wrong[0].contains(&folder.setting()), "{wrong:?}");
+    // Empty is not set.
+    let none = read("").unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(none.look, Look::built_in());
+}
+
+#[test]
+fn a_look_s_big_files_have_a_count_in_all_and_its_others_do_not() {
+    let limits = Limits {
+        big_files_per_minute: 3,
+        ..Limits::DEFAULT
+    };
+    let folder = Folder::with(&[
+        // Over 8 KB, and never counted: without it a page is bare.
+        ("sign-in.css", &[b' '; 9 * 1024]),
+        ("big.png", &[0; 8 * 1024 + 1]),
+        ("face.woff2", &[0; 9 * 1024]),
+        ("edge.png", &[0; 8 * 1024]),
+        ("small.woff2", &[0; 100]),
+    ]);
+    let h = with_look(&folder, &[("AGENT_TALE_DOOR_PROXIES", "1")], limits);
+    let css = {
+        let page = h.get(&authorize_path(WEB, &[]), &["X-Forwarded-For: 192.0.2.1"]);
+        between(&page.body, "<link rel=\"stylesheet\" href=\"", "\"")
+    };
+    let get = |name: &str, n: u8| {
+        let path = css.replace("sign-in.css", name);
+        h.get(&path, &[&format!("X-Forwarded-For: 198.51.100.{n}")])
+            .status
+    };
+    // One count for all the big files, whoever asks.
+    assert_eq!(
+        [get("big.png", 1), get("face.woff2", 2), get("big.png", 3)],
+        [200; 3]
+    );
+    assert_eq!([get("big.png", 4), get("face.woff2", 4)], [429; 2]);
+    for name in ["sign-in.css", "edge.png", "small.woff2"] {
+        assert_eq!(get(name, 4), 200, "{name}");
+    }
+}
+
+/// With no setting a page is what it was before there was one.
+#[test]
+fn with_no_folder_the_pages_are_the_built_in_ones() {
+    let h = Harness::new();
+    let page = h.get("/authorize", &[]);
+    assert_eq!(page.status, 400);
+    let css = Look::built_in().stylesheet();
+    assert_eq!(
+        page.body,
+        format!(
+            "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+             <title>Link cannot be used</title>\n<link rel=\"stylesheet\" href=\"{css}\">\n\
+             </head>\n<body>\n<header class=\"bar\"><div class=\"in\">door.example.com</div></header>\n\
+             <main class=\"page\">\n<div>\n<p class=\"label\">Nothing was allowed</p>\n\
+             <h1>This link cannot be used.</h1>\n<p class=\"lead\">It does not name an app and \
+             an address this door knows. Nothing was sent anywhere.</p>\n</div>\n\
+             <ol class=\"steps side\">\n<li>Close this page.</li>\n<li>Connect from Claude \
+             itself, not from a link someone sent you.</li>\n</ol>\n</main>\n\
+             <footer class=\"foot\"><div class=\"in\">Made with Agent-Tale</div></footer>\n\
+             </body>\n</html>\n"
+        )
+    );
+    assert_eq!(
+        page.header("content-security-policy"),
+        "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; \
+         frame-ancestors 'none'; form-action 'none'"
+    );
 }
 
 // ─── The whole way through ───

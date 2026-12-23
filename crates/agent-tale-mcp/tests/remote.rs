@@ -813,6 +813,48 @@ fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("AGENT_TALE_DOOR_URL is not set"));
 }
 
+/// A look's folder is read with the other settings: a broken one stops the program and its
+/// check, in a sentence that names the file and not the folder. A good one is taken.
+#[test]
+fn a_look_that_breaks_a_rule_stops_it_naming_the_file_and_not_the_folder() {
+    let folder =
+        std::env::temp_dir().join(format!("agent-tale-remote-look-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir(&folder).unwrap_or_else(|e| panic!("{e}"));
+    let put = |name: &str, text: &str| {
+        std::fs::write(folder.join(name), text).unwrap_or_else(|e| panic!("{e}"));
+    };
+    put("sign-in.css", "body { background: url(sky.svg) }");
+    let setting = folder.to_string_lossy().into_owned();
+    let sentence = "AGENT_TALE_DOOR_LOOK: sign-in.css asks for a file that is not in the folder: \
+                    url(sky.svg)";
+    // The check reports every setting and goes on to GitHub; here to a port nothing listens on,
+    // so that no test needs the network.
+    for (mode, code, said) in [
+        ("--remote", 2, format!("agent-tale-mcp: {sentence}.\n")),
+        ("--remote-check", 1, format!("WRONG  {sentence}\n")),
+    ] {
+        let out = configured()
+            .arg(mode)
+            .env("PORT", "0")
+            .env("AGENT_TALE_DOOR_LOOK", &folder)
+            .env("HTTPS_PROXY", "http://127.0.0.1:1")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(code), "{mode}: {err}");
+        assert!(err.contains(&said), "{mode}: {err}");
+        assert!(!err.contains(&setting), "{mode}: {err}");
+    }
+    put("sky.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+    let r = Remote::start(&[("AGENT_TALE_DOOR_LOOK", &setting)]);
+    assert_eq!(r.status("GET", "/healthz", &[]), 200);
+    let (code, _) = r.stop();
+    assert_eq!(code, 0);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 // ─── The settings for signing in ───
 
 #[test]
