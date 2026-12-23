@@ -1,6 +1,8 @@
-//! The remote door (rust-07b), run as the program: its three paths, sign-in that cannot be got
-//! past, its limits, who is calling, what it writes down, and how it stops. Each test starts its
-//! own door on a port the system picks, so its counters are its own.
+//! The remote door (rust-07b, rust-07c), run as the program: its paths, sign-in that cannot be
+//! got past, its limits, who is calling, what it writes down, and how it stops. Each test starts
+//! its own door on a port the system picks, so its counters are its own. The whole way through
+//! sign-in needs a stand-in for GitHub, so it is tested inside the program
+//! (`src/remote/signin_tests.rs`); no setting changes GitHub's address.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -60,25 +62,29 @@ impl Remote {
                 }
             }
         });
-        let first = lines
+        // Made before anything can fail, so that a failing test still stops its door.
+        let mut remote = Self {
+            child,
+            at: String::new(),
+            lines,
+            said: Vec::new(),
+        };
+        let first = remote
+            .lines
             .recv_timeout(Duration::from_secs(20))
             .unwrap_or_else(|e| panic!("no first line: {e}"));
         assert!(
-            first.contains("Sign-in is required, and nobody can sign in yet."),
+            first.contains("Sign-in is required: GitHub says who a person is"),
             "{first}"
         );
-        let at = first
+        remote.at = first
             .split("http://")
             .nth(1)
             .and_then(|r| r.split(',').next())
             .unwrap_or_else(|| panic!("no address in {first:?}"))
             .to_owned();
-        Self {
-            child,
-            at,
-            lines,
-            said: vec![first],
-        }
+        remote.said.push(first);
+        remote
     }
 
     /// Send these bytes as one request; the whole answer, as text.
@@ -165,10 +171,10 @@ fn body(answer: &str) -> &str {
     answer.split_once("\r\n\r\n").map_or("", |(_, b)| b)
 }
 
-// ─── The three paths ───
+// ─── Its paths ───
 
 #[test]
-fn three_paths_and_nothing_else() {
+fn these_paths_and_nothing_else() {
     let mut r = Remote::start(&[]);
     assert!(
         r.at.starts_with("127.0.0.1:"),
@@ -206,6 +212,19 @@ fn three_paths_and_nothing_else() {
             "Bearer resource_metadata=\"https://door.example.com/.well-known/oauth-protected-resource/mcp\""
         )
     );
+    let answer = r.ask("GET", "/.well-known/oauth-authorization-server", &[]);
+    assert_eq!(code(&answer), 200);
+    assert!(body(&answer).contains(r#""issuer":"https://door.example.com""#));
+    // The sign-in paths, asked with nothing, allow nothing.
+    for (method, path, want) in [
+        ("GET", "/authorize", 400),
+        ("GET", "/callback", 400),
+        ("PUT", "/authorize", 405),
+        ("POST", "/callback", 405),
+        ("GET", "/token", 405),
+    ] {
+        assert_eq!(r.status(method, path, &[]), want, "{method} {path}");
+    }
     // Every other path and method.
     for (method, path, want) in [
         ("POST", "/healthz", 405),
@@ -213,7 +232,9 @@ fn three_paths_and_nothing_else() {
         ("POST", "/.well-known/oauth-protected-resource", 405),
         ("GET", "/", 404),
         ("GET", "/tales", 404),
-        ("GET", "/.well-known/oauth-authorization-server", 404),
+        ("GET", "/.well-known/openid-configuration", 404),
+        ("GET", "/register", 404),
+        ("GET", "/authorize/", 404),
         ("GET", "/healthz/", 404),
     ] {
         let answer = r.ask(method, path, &[]);
@@ -355,32 +376,123 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
         !manifest.contains("[features]"),
         "agent-tale-mcp has no features"
     );
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for file in std::fs::read_dir(src).unwrap_or_else(|e| panic!("{e}")) {
-        let path = file.unwrap_or_else(|e| panic!("{e}")).path();
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
-        assert!(!text.contains("cfg(feature"), "a feature in {path:?}");
+    for (name, text) in sources() {
+        assert!(!text.contains("cfg(feature"), "a feature in {name}");
     }
 }
 
-/// The store of sign-ins is filled by nothing in the program. The compiler holds that (the
-/// `expect(dead_code)` on `add`, with clippy's warnings as errors); this checks it is still there.
+/// Every source file of the door, by its path under `src/`.
+fn sources() -> Vec<(String, String)> {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut folders = vec![src.clone()];
+    let mut found = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap_or_else(|e| panic!("{e}")) {
+            let path = entry.unwrap_or_else(|e| panic!("{e}")).path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+            let name = path.strip_prefix(&src).unwrap_or(&path);
+            found.push((name.to_string_lossy().replace('\\', "/"), text));
+        }
+    }
+    found
+}
+
+/// A sign-in is made in one place: the end of a good code exchange, for a code that was made in
+/// one place, after the account's number was found on the list. The compiler holds that `add` is
+/// private to the store; this checks the rest, in the program's code without its tests.
 #[test]
-fn nothing_outside_the_tests_may_call_the_one_way_into_the_store() {
-    let store = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/signin.rs"),
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
-    let before_add = store
-        .split("pub fn add(")
-        .next()
-        .and_then(|s| s.rsplit("#[cfg_attr(").next())
-        .unwrap_or_default();
+fn a_sign_in_is_made_in_one_place() {
+    let code: Vec<(String, String)> = sources()
+        .into_iter()
+        .filter(|(name, _)| name != "remote/signin_tests.rs")
+        .map(|(name, text)| {
+            let before_tests = [
+                "\n#[cfg(test)]\nmod tests",
+                "\n#[cfg(test)]\npub mod for_tests",
+            ]
+            .iter()
+            .filter_map(|mark| text.find(mark))
+            .min()
+            .unwrap_or(text.len());
+            (name, text[..before_tests].to_owned())
+        })
+        .collect();
+    let calls = |what: &str| -> Vec<&str> {
+        code.iter()
+            .flat_map(|(name, text)| text.match_indices(what).map(move |_| name.as_str()))
+            .collect()
+    };
+    let store = code
+        .iter()
+        .find(|(name, _)| name == "signin.rs")
+        .map_or("", |(_, text)| text.as_str());
+    assert!(store.contains("\n    fn add("), "add is private");
+    assert_eq!(calls(".add("), ["signin.rs"]);
+    assert_eq!(store.matches("self.add(").count(), 1, "one way in");
+    assert_eq!(store.matches("held.insert(").count(), 1);
+    // The code a sign-in is made from: one maker, and only once the number is on the list.
+    assert_eq!(calls(".code_for("), ["remote/oauth.rs"]);
+    let oauth = code
+        .iter()
+        .find(|(name, _)| name == "remote/oauth.rs")
+        .map_or("", |(_, text)| text.as_str());
+    let listed = oauth.find(".accounts.iter().find(|a| a.number == number)");
+    let made = oauth.find(".code_for(");
+    assert!(listed.is_some() && listed < made, "{listed:?} {made:?}");
+    // The stand-in for GitHub is for tests alone, and nothing else names another address.
+    let github = code
+        .iter()
+        .find(|(name, _)| name == "github.rs")
+        .map_or("", |(_, text)| text.as_str());
+    assert!(github.contains("#[cfg(test)]\n    pub fn stand_in("));
+    assert_eq!(calls("GitHub::stand_in"), Vec::<&str>::new());
+}
+
+/// The real program sends a person to GitHub itself, and no setting says otherwise.
+#[test]
+fn allow_sends_the_browser_to_github_and_nowhere_else() {
+    let r = Remote::start(&[]);
+    let query = "response_type=code\
+        &client_id=https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-oauth-client-metadata\
+        &redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback\
+        &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256";
+    let consent = r.ask("GET", &format!("/authorize?{query}"), &[]);
+    assert_eq!(code(&consent), 200, "{consent}");
     assert!(
-        before_add.contains("not(test)") && before_add.contains("dead_code"),
-        "{before_add}"
+        header(&consent, "content-security-policy").is_some_and(
+            |p| p.ends_with("form-action 'self' https://github.com https://claude.ai")
+        ),
+        "{consent}"
     );
-    assert_eq!(store.matches(".insert(").count(), 1, "one way in");
+    let cookie = header(&consent, "set-cookie")
+        .and_then(|c| c.split(';').next())
+        .unwrap_or_default();
+    let form = body(&consent)
+        .split("name=\"form\" value=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default();
+    let sent = format!("form={form}&action=allow");
+    let answer = r.raw(&format!(
+        "POST /authorize HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nOrigin: \
+         https://door.example.com\r\nCookie: {cookie}\r\nContent-Type: \
+         application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{sent}",
+        r.at,
+        sent.len()
+    ));
+    assert_eq!(code(&answer), 303, "{answer}");
+    assert!(
+        header(&answer, "location").is_some_and(|to| {
+            to.starts_with("https://github.com/login/oauth/authorize?client_id=Iv1.made-up&")
+                && to.contains("&redirect_uri=https%3A%2F%2Fdoor.example.com%2Fcallback&")
+                && !to.contains(SECRET)
+        }),
+        "{answer}"
+    );
 }
 
 // ─── Limits ───
@@ -488,8 +600,11 @@ fn memory_does_not_grow_with_the_connections_it_has_served() {
 #[test]
 fn the_allowed_ranges_and_the_origin_guard_the_mcp_endpoint() {
     let r = Remote::start(&[("AGENT_TALE_DOOR_ALLOW", "160.79.104.0/21")]);
-    // 127.0.0.1 is not in Anthropic's range: 403 on the MCP endpoint, not on /healthz.
+    // 127.0.0.1 is not in Anthropic's range: 403 on the MCP endpoint and /token, not on /healthz
+    // or the pages a person's browser opens.
     assert_eq!(r.status("POST", "/mcp", &["Content-Length: 0"]), 403);
+    assert_eq!(r.status("POST", "/token", &["Content-Length: 0"]), 403);
+    assert_eq!(r.status("GET", "/authorize", &[]), 400);
     assert_eq!(r.status("GET", "/healthz", &[]), 200);
     // A forged forwarding header is not read when no proxy is set.
     assert_eq!(

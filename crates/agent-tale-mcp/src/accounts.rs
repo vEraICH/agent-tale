@@ -7,6 +7,7 @@
 //! numbers.
 
 use std::collections::HashSet;
+use std::fmt;
 
 /// The most accounts a door lists.
 pub const MOST: usize = 32;
@@ -15,7 +16,7 @@ pub const MOST: usize = 32;
 const LOGIN_BYTES: usize = 39;
 
 /// One account that may sign in.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Account {
     /// GitHub's number for the account: who the person is.
     pub number: u64,
@@ -28,10 +29,28 @@ pub struct Account {
 /// An entry's login and number, as far as they could be read, for `--remote-check` to ask GitHub
 /// about and to print. Only a login that passes GitHub's rule is ever here, and only from text
 /// written as an account, with `=`: a value pasted into the setting by mistake goes nowhere.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Named {
     pub login: String,
     pub number: Option<u64>,
+}
+
+// A login is never printed by `Debug` (rust-07c2): only the number says who.
+impl fmt::Debug for Account {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Account")
+            .field("number", &self.number)
+            .field("authors", &self.authors)
+            .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for Named {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Named")
+            .field("number", &self.number)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The setting, read.

@@ -1,27 +1,33 @@
-//! The remote door (rust-07b, rust-07c1): `agent-tale-mcp --remote`. It listens, it limits, and
-//! it lets no one in. Nobody can sign in yet (rust-07c2 brings the way in), so nothing behind
-//! sign-in is reachable.
+//! The remote door (rust-07b, rust-07c): `agent-tale-mcp --remote`. It listens, it limits, and it
+//! lets in only those the owner listed, once GitHub has said who they are. Behind sign-in there
+//! are no tools yet (rust-07d).
 //!
 //! - Plain HTTP/1.1 only, on 127.0.0.1 unless all addresses are asked for in words. The host in
 //!   front gives HTTPS: the program never holds a certificate (D49).
-//! - Three paths and nothing else: `GET /healthz`; the MCP endpoint, `/mcp`, served by rmcp's
-//!   Streamable HTTP service **behind the sign-in check, which runs before any MCP code**; and
-//!   the protected resource metadata (RFC 9728). Everything else: 404 or 405.
+//! - These paths and nothing else: `GET /healthz`; the MCP endpoint, `/mcp`, served by rmcp's
+//!   Streamable HTTP service **behind the sign-in check, which runs before any MCP code**; the
+//!   protected resource metadata (RFC 9728); and the sign-in paths (`remote/oauth.rs`).
+//!   Everything else: 404 or 405.
 //! - Sign-in is one seam, `who`: "is this token valid, and whose is it?". It asks the store of
-//!   sign-ins (`signin.rs`), which nothing in the program fills yet. Nothing switches it off.
+//!   sign-ins (`signin.rs`), which only a finished sign-in fills. Nothing switches it off.
 //! - Limits on size, time, connections and rate, with counters in a bounded amount of memory.
 //! - No MCP sessions: every request is served on its own, so there is no session to keep or to
 //!   take over.
 //! - It writes one line per request to standard error: method, path, status. No address, header,
 //!   token or body, unless an address is asked for.
 //!
-//! `--remote-check` is in `check.rs`: it is the only part that calls out.
+//! It calls out only to GitHub (`github.rs`): to sign someone in, and for `--remote-check`.
+
+mod look;
+mod oauth;
+mod pages;
+#[cfg(test)]
+mod signin_tests;
 
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::fmt;
 use std::hash::Hash;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -39,6 +45,8 @@ use rmcp::transport::streamable_http_server::session::never::NeverSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 
 use crate::accounts::{self, Account};
+use crate::github::GitHub;
+use crate::seal::{Sealer, Secret};
 use crate::signin::{Caller, SignIns};
 
 /// The one MCP path. The public address must end in it.
@@ -50,22 +58,13 @@ pub const PREFIX: &str = "AGENT_TALE_DOOR_";
 
 // ─── The settings ───
 
-/// A value that is never printed: its `Debug` is a fixed word, and it has no `Display`.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Secret(String);
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("[secret]")
-    }
-}
-
 /// The remote door's settings, from the environment, where a container host sets them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// The door's public address, exactly as the owner set it: `https://<host>/mcp`.
+    /// The door's public address, `https://<host>/mcp`, in its one spelling: the origin and the
+    /// path, however the owner wrote it. It is what the door says its resource is.
     pub url: String,
-    /// `https://<host>`: the door's own origin, and (in rust-07c) its issuer.
+    /// `https://<host>`: the door's own origin, and its issuer.
     pub origin: String,
     pub port: u16,
     /// Listen on all addresses, not only 127.0.0.1.
@@ -137,7 +136,7 @@ impl Settings {
                 (String::new(), String::new())
             }
             Some(u) => match public_url(&u) {
-                Ok(origin) => (u, origin),
+                Ok(origin) => (format!("{origin}{MCP_PATH}"), origin),
                 Err(why) => {
                     wrong.push(format!("{PREFIX}URL {why}"));
                     (String::new(), String::new())
@@ -251,7 +250,7 @@ impl Settings {
                 allow,
                 log_addresses,
                 client_id,
-                client_secret: Secret(client_secret),
+                client_secret: Secret::new(client_secret),
                 accounts,
             })
         } else {
@@ -261,6 +260,20 @@ impl Settings {
 
     pub fn from_env() -> Result<Self, Vec<String>> {
         Self::read(&environment())
+    }
+
+    /// Does this name the door's resource? Its address exactly, forgiving only the case of the
+    /// scheme and of the host, and a `:443`, which says what `https` says already.
+    pub fn is_address(&self, resource: &str) -> bool {
+        let Some((scheme, rest)) = resource.split_once("://") else {
+            return false;
+        };
+        let Some(authority) = rest.strip_suffix(MCP_PATH) else {
+            return false;
+        };
+        let authority = authority.strip_suffix(":443").unwrap_or(authority);
+        let ours = self.origin.strip_prefix("https://").unwrap_or_default();
+        scheme.eq_ignore_ascii_case("https") && authority.eq_ignore_ascii_case(ours)
     }
 
     /// Where the metadata about this resource is, for `WWW-Authenticate`.
@@ -314,8 +327,8 @@ fn public_url(url: &str) -> Result<String, String> {
         return Err("has no host, or a host with letters a host cannot have".to_owned());
     }
     let host = host.to_ascii_lowercase();
-    Ok(match port {
-        Some(p) if p != "443" => format!("https://{host}:{p}"),
+    Ok(match port.and_then(|p| p.parse::<u16>().ok()) {
+        Some(p) if p != 443 => format!("https://{host}:{p}"),
         _ => format!("https://{host}"),
     })
 }
@@ -367,6 +380,21 @@ fn plain(ip: IpAddr) -> IpAddr {
     }
 }
 
+/// Who a count by address is for: an IPv4 address, or an IPv6 /64, which is what one connection
+/// is commonly given. Every count by address takes this and not an address, so none can count the
+/// whole of an IPv6 address by mistake. The allowed ranges and the log see the address itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct Counted(IpAddr);
+
+impl Counted {
+    fn of(ip: IpAddr) -> Self {
+        Self(match plain(ip) {
+            IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() & (u128::MAX << 64))),
+            v4 => v4,
+        })
+    }
+}
+
 // ─── The limits ───
 
 /// Every limit, with its number. [`Limits::DEFAULT`] is the door's; tests use smaller ones.
@@ -400,6 +428,29 @@ pub struct Limits {
     pub addresses_counted: usize,
     /// How long requests in hand may take to finish when the host asks the door to stop.
     pub stop_time: Duration,
+    /// The body of a sign-in form, and of a request to `/token`.
+    pub form_bytes: usize,
+    /// How long such a body may take to arrive.
+    pub form_time: Duration,
+    /// Requests per minute from one address to the sign-in pages and metadata, which cost
+    /// nothing. There is no count in all: a crowd must not stop everyone's.
+    pub pages_per_minute: u32,
+    /// Requests per minute from one address to `/token`, with no count in all either.
+    pub tokens_per_minute: u32,
+    /// Returns from GitHub per minute that make the door call GitHub, from one address.
+    pub callbacks_per_address: u32,
+    /// And in all.
+    pub callbacks_in_all: u32,
+    /// The pages' font, per minute in all. When it is spent a page uses the system's font.
+    pub fonts_per_minute: u32,
+    /// Refreshes of one sign-in per minute.
+    pub refreshes_per_minute: u32,
+    /// Calls to GitHub at once: each takes a thread that waits.
+    pub github_at_once: usize,
+    /// How long one more waits for its turn before it is told 503.
+    pub github_wait: Duration,
+    /// All the time a sign-in or a refresh has to hear from GitHub, waiting included.
+    pub github_time: Duration,
 }
 
 impl Limits {
@@ -416,17 +467,31 @@ impl Limits {
         per_account_per_minute: 120,
         addresses_counted: 4096,
         stop_time: Duration::from_secs(5),
+        form_bytes: 8 * 1024,
+        form_time: Duration::from_secs(5),
+        pages_per_minute: 60,
+        tokens_per_minute: 60,
+        callbacks_per_address: 10,
+        callbacks_in_all: 120,
+        fonts_per_minute: 60,
+        refreshes_per_minute: 10,
+        github_at_once: 4,
+        github_wait: Duration::from_secs(1),
+        github_time: Duration::from_secs(8),
     };
 }
 
 /// Requests per minute, per key and in all, in fixed windows of a minute. Its memory is bounded:
-/// at most `keys` keys, and the rest share one count. The door has three: two by address (with
-/// allowed ranges set, the addresses outside them are counted apart), and one by signed-in
-/// account.
+/// at most `keys` keys, and the rest share one count, or are not counted at all (for what costs
+/// nothing to answer). Two count `/mcp` and `/healthz` by address (with allowed ranges set, the
+/// addresses outside them apart) and one by signed-in account; the sign-in paths have three of
+/// their own.
 struct Rate<K> {
     per_key: u32,
     all: u32,
     keys: usize,
+    /// When `keys` are counted already, a new one passes uncounted.
+    free_when_full: bool,
     state: Mutex<RateState<K>>,
 }
 
@@ -443,12 +508,21 @@ impl<K: Eq + Hash> Rate<K> {
             per_key,
             all,
             keys,
+            free_when_full: false,
             state: Mutex::new(RateState {
                 window: Instant::now(),
                 all: 0,
                 per: HashMap::new(),
                 others: 0,
             }),
+        }
+    }
+
+    /// By key only, and never a refusal for what others sent.
+    fn by_key_only(per_key: u32, keys: usize) -> Self {
+        Self {
+            free_when_full: true,
+            ..Self::new(per_key, u32::MAX, keys)
         }
     }
 
@@ -473,6 +547,7 @@ impl<K: Eq + Hash> Rate<K> {
         let full = s.per.len() >= self.keys;
         let count = match s.per.get_mut(&key) {
             Some(c) => c,
+            None if full && self.free_when_full => return Ok(()),
             None if full => &mut s.others,
             None => s.per.entry(key).or_insert(0),
         };
@@ -490,17 +565,17 @@ impl<K: Eq + Hash> Rate<K> {
 struct Open {
     limits: Limits,
     per_address: bool,
-    state: Mutex<(usize, HashMap<IpAddr, usize>)>,
+    state: Mutex<(usize, HashMap<Counted, usize>)>,
 }
 
 /// One connection's place; it is given back when dropped.
 struct Place {
     open: Arc<Open>,
-    ip: IpAddr,
+    ip: Counted,
 }
 
 impl Open {
-    fn take(self: &Arc<Self>, ip: IpAddr) -> Option<Place> {
+    fn take(self: &Arc<Self>, ip: Counted) -> Option<Place> {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if s.0 >= self.limits.connections {
             return None;
@@ -562,13 +637,50 @@ struct Door {
     settings: Settings,
     limits: Limits,
     /// The count of those who may call: every address, or those in the allowed ranges.
-    rate: Rate<IpAddr>,
+    rate: Rate<Counted>,
     /// The count of the addresses outside the allowed ranges, on the paths open to them.
-    outside: Rate<IpAddr>,
+    outside: Rate<Counted>,
     /// The count of each signed-in account.
     signed_in: Rate<u64>,
-    sign_ins: Mutex<SignIns>,
+    /// The sign-in pages and metadata, by address.
+    pages: Rate<Counted>,
+    /// `/token`, by address.
+    tokens: Rate<Counted>,
+    /// The returns from GitHub that cost a call, by address and in all.
+    callbacks: Rate<Counted>,
+    /// The font, the one file big enough to matter: a count in all, for everyone together.
+    fonts: Rate<()>,
+    /// How many sign-ins have gone on to GitHub: it orders a browser's sign-in cookies.
+    begun: std::sync::atomic::AtomicU64,
+    /// Shared with the task that refreshes GitHub's token.
+    sign_ins: Arc<Mutex<SignIns>>,
+    github: Arc<GitHub>,
+    /// Its key is new at each start, so a restart undoes everything sealed before.
+    sealer: Sealer,
+    /// The sign-in pages and their look.
+    frame: pages::Frame,
+    /// What sealed values' ages are counted from.
+    started: Instant,
+    /// Seconds the tests say have passed besides.
+    #[cfg(test)]
+    skew: std::sync::atomic::AtomicU64,
+    log: Log,
     mcp: StreamableHttpService<Nothing, NeverSessionManager>,
+}
+
+/// Where the door's lines go: standard error. Tests keep them, to look for what must never be
+/// written.
+#[derive(Clone)]
+pub struct Log(Arc<dyn Fn(&str) + Send + Sync>);
+
+impl Log {
+    fn standard_error() -> Self {
+        Self(Arc::new(|line| eprintln!("{line}")))
+    }
+
+    fn say(&self, line: &str) {
+        (self.0)(line);
+    }
 }
 
 /// A short answer. Every refusal also closes the connection, so a sender cannot hold its place
@@ -597,6 +709,13 @@ async fn in_time(
         .unwrap_or_else(|_| text(StatusCode::SERVICE_UNAVAILABLE, ""))
 }
 
+fn too_many(seconds: u64) -> Response<Body> {
+    let mut r = text(StatusCode::TOO_MANY_REQUESTS, "");
+    r.headers_mut()
+        .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+    r
+}
+
 fn not_allowed(allow: &'static str) -> Response<Body> {
     let mut r = text(StatusCode::METHOD_NOT_ALLOWED, "");
     r.headers_mut()
@@ -605,7 +724,8 @@ fn not_allowed(allow: &'static str) -> Response<Body> {
 }
 
 impl Door {
-    fn new(settings: Settings, limits: Limits) -> Self {
+    /// `None` when there is no randomness for the sealing key.
+    fn new(settings: Settings, limits: Limits, github: GitHub, log: Log) -> Option<Self> {
         let host = settings.origin.trim_start_matches("https://").to_owned();
         let config = StreamableHttpServerConfig::default()
             .with_allowed_hosts([host])
@@ -625,16 +745,33 @@ impl Door {
                 limits.addresses_counted,
             )
         };
-        Self {
+        let free = |per_key| Rate::by_key_only(per_key, limits.addresses_counted);
+        Some(Self {
             rate: by_address(),
             outside: by_address(),
+            pages: free(limits.pages_per_minute),
+            tokens: free(limits.tokens_per_minute),
+            callbacks: Rate::new(
+                limits.callbacks_per_address,
+                limits.callbacks_in_all,
+                limits.addresses_counted,
+            ),
+            fonts: Rate::new(limits.fonts_per_minute, limits.fonts_per_minute, 1),
+            begun: std::sync::atomic::AtomicU64::new(0),
             // Only listed accounts sign in, so there are never more keys than these.
             signed_in: Rate::new(limits.per_account_per_minute, u32::MAX, accounts::MOST),
-            sign_ins: Mutex::new(SignIns::default()),
+            sign_ins: Arc::default(),
+            github: Arc::new(github),
+            sealer: Sealer::new()?,
+            frame: pages::Frame::new(&settings.origin),
+            started: Instant::now(),
+            #[cfg(test)]
+            skew: std::sync::atomic::AtomicU64::new(0),
+            log,
             settings,
             limits,
             mcp,
-        }
+        })
     }
 
     /// Is this token valid, and whose is it? The one place it is decided, before any MCP code:
@@ -662,21 +799,6 @@ impl Door {
         all.get(at)?.parse().ok().map(plain)
     }
 
-    fn metadata(&self) -> Response<Body> {
-        let body = serde_json::json!({
-            "resource": self.settings.url,
-            "authorization_servers": [self.settings.origin],
-            "bearer_methods_supported": ["header"],
-        })
-        .to_string();
-        let mut r = Response::new(Full::new(Bytes::from(body)).boxed());
-        r.headers_mut().insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/json"),
-        );
-        r
-    }
-
     async fn answer(&self, peer: IpAddr, request: Request<Incoming>) -> Response<Body> {
         let Some(ip) = self.caller_address(peer, &request) else {
             return text(StatusCode::BAD_REQUEST, "");
@@ -692,10 +814,25 @@ impl Door {
         }
         let path = request.uri().path();
         let method = request.method();
+        let counted = Counted::of(ip);
         let outside =
             !self.settings.allow.is_empty() && !self.settings.allow.iter().any(|n| n.contains(ip));
         if outside && path == MCP_PATH {
             return text(StatusCode::FORBIDDEN, "");
+        }
+        // The app asks for tokens from where it calls `/mcp`. The pages are for a person's
+        // browser, which can be anywhere.
+        if outside && path == oauth::TOKEN_PATH {
+            return oauth::refused_outside();
+        }
+        // The sign-in paths have counts of their own.
+        if oauth::serves(path) {
+            if path == oauth::TOKEN_PATH
+                && let Err(seconds) = self.tokens.take(counted)
+            {
+                return oauth::too_many_for_token(seconds);
+            }
+            return self.sign_in_paths(counted, request).await;
         }
         // Then who is asking, before any count of addresses: a signed-in caller has an allowance
         // of their own, which strangers cannot use up.
@@ -708,25 +845,15 @@ impl Door {
         // their own, so a crowd of them cannot fill the count of those inside.
         let spent = match caller {
             Some(caller) => self.signed_in.take(caller.account),
-            None if outside => self.outside.take(ip),
-            None => self.rate.take(ip),
+            None if outside => self.outside.take(counted),
+            None => self.rate.take(counted),
         };
         if let Err(seconds) = spent {
-            let mut r = text(StatusCode::TOO_MANY_REQUESTS, "");
-            r.headers_mut()
-                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
-            return r;
+            return too_many(seconds);
         }
         if path == "/healthz" {
             return if method == Method::GET {
                 text(StatusCode::OK, "ok\n")
-            } else {
-                not_allowed("GET")
-            };
-        }
-        if path == METADATA_PATH || path == format!("{METADATA_PATH}{MCP_PATH}") {
-            return if method == Method::GET {
-                self.metadata()
             } else {
                 not_allowed("GET")
             };
@@ -744,8 +871,10 @@ impl Door {
         }
         if caller.is_none() {
             let mut r = text(StatusCode::UNAUTHORIZED, "");
+            // RFC 6750: a token that was sent and is no good is named so.
+            let error = bearer(&request).map_or("", |_| ", error=\"invalid_token\"");
             let challenge = format!(
-                "Bearer resource_metadata=\"{}\"",
+                "Bearer resource_metadata=\"{}\"{error}",
                 self.settings.metadata_url()
             );
             if let Ok(v) = HeaderValue::from_str(&challenge) {
@@ -763,38 +892,47 @@ impl Door {
 /// One line per request: method, path (no query), status; the address only if asked for.
 fn log(door: &Door, method: &Method, path: &str, status: StatusCode, ip: IpAddr) {
     let path: String = path.chars().take(200).collect();
-    if door.settings.log_addresses {
-        eprintln!("agent-tale-mcp: {method} {path} {} {ip}", status.as_u16());
+    let status = status.as_u16();
+    door.log.say(&if door.settings.log_addresses {
+        format!("agent-tale-mcp: {method} {path} {status} {ip}")
     } else {
-        eprintln!("agent-tale-mcp: {method} {path} {}", status.as_u16());
-    }
+        format!("agent-tale-mcp: {method} {path} {status}")
+    });
 }
+
+/// How often the store of sign-ins is cleared of what has run out.
+const TIDY_EVERY: Duration = Duration::from_secs(1);
+/// What of the stop time is left for the program itself to end.
+const STOP_MARGIN: Duration = Duration::from_millis(500);
 
 /// Serve on `listener` until `stop` says so; then finish what is in hand within the stop time.
-pub async fn serve(
-    listener: tokio::net::TcpListener,
-    settings: Settings,
-    limits: Limits,
-    stop: tokio::sync::watch::Receiver<bool>,
-) {
-    serve_door(listener, Arc::new(Door::new(settings, limits)), stop).await;
-}
-
 async fn serve_door(
     listener: tokio::net::TcpListener,
     door: Arc<Door>,
     mut stop: tokio::sync::watch::Receiver<bool>,
 ) {
     let limits = door.limits;
+    // Less than the stop time, which is the whole of the stop: the program still has to end.
+    let drain = limits.stop_time.saturating_sub(STOP_MARGIN);
     let open = Arc::new(Open {
         limits,
         per_address: door.settings.proxies == 0,
         state: Mutex::new((0, HashMap::new())),
     });
     let mut connections = tokio::task::JoinSet::new();
+    // What has run out goes on time, whether or not anyone signs in again.
+    let mut tidy = tokio::time::interval(TIDY_EVERY);
+    tidy.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         let accepted = tokio::select! {
             a = listener.accept() => a,
+            _ = tidy.tick() => {
+                door.sign_ins
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clear(Instant::now());
+                continue;
+            }
             // Let go of each connection that has ended: the set keeps a finished task until it
             // is joined, so without this the door grows with every connection, for ever.
             Some(_) = connections.join_next() => continue,
@@ -804,7 +942,7 @@ async fn serve_door(
             continue;
         };
         // Too many open, in all or from this address: closed at once, unread.
-        let Some(place) = open.take(plain(peer.ip())) else {
+        let Some(place) = open.take(Counted::of(peer.ip())) else {
             drop(stream);
             continue;
         };
@@ -820,8 +958,14 @@ async fn serve_door(
                     let ip = door
                         .caller_address(peer.ip(), &request)
                         .unwrap_or(plain(peer.ip()));
-                    let response =
+                    let mut response =
                         in_time(door.limits.request_time, door.answer(peer.ip(), request)).await;
+                    // No answer from `/token` is kept, whoever refused it.
+                    if path == oauth::TOKEN_PATH {
+                        response
+                            .headers_mut()
+                            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                    }
                     log(&door, &method, &path, response.status(), ip);
                     Ok::<_, Infallible>(response)
                 }
@@ -839,13 +983,13 @@ async fn serve_door(
                 _ = connection.as_mut() => {}
                 _ = stop.changed() => {
                     connection.as_mut().graceful_shutdown();
-                    let _ = tokio::time::timeout(limits.stop_time, connection).await;
+                    let _ = tokio::time::timeout(drain, connection).await;
                 }
             }
         });
     }
     // Stopping: no new connection; those in hand finish within the stop time.
-    let _ = tokio::time::timeout(limits.stop_time + Duration::from_secs(1), async {
+    let _ = tokio::time::timeout(drain, async {
         while connections.join_next().await.is_some() {}
     })
     .await;
@@ -897,6 +1041,12 @@ pub fn run() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let github = GitHub::real(Limits::DEFAULT.github_at_once, Limits::DEFAULT.github_time);
+    ExitCode::from(serve(settings, github, Log::standard_error()))
+}
+
+/// Listen and serve until asked to stop: the program's exit code.
+fn serve(settings: Settings, github: GitHub, log: Log) -> u8 {
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -904,22 +1054,27 @@ pub fn run() -> ExitCode {
         Ok(r) => r,
         Err(e) => {
             eprintln!("agent-tale-mcp: cannot start: {e}");
-            return ExitCode::from(1);
+            return 1;
         }
     };
-    runtime.block_on(async move {
+    let code = runtime.block_on(async move {
         let at = settings.listen_on();
         let listener = match tokio::net::TcpListener::bind(at).await {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("agent-tale-mcp: cannot listen on {at}: {e}");
-                return ExitCode::from(1);
+                return 1;
             }
         };
+        let Some(door) = Door::new(settings, Limits::DEFAULT, github, log) else {
+            eprintln!("agent-tale-mcp: cannot start: the system gives no random numbers.");
+            return 1;
+        };
+        let settings = &door.settings;
         let bound = listener.local_addr().unwrap_or(at);
         eprintln!(
             "agent-tale-mcp: the remote door listens on http://{bound}, for {}. Sign-in is \
-             required, and nobody can sign in yet.",
+             required: GitHub says who a person is, and only the listed accounts get in.",
             settings.url
         );
         let (tell, stop) = tokio::sync::watch::channel(false);
@@ -928,10 +1083,14 @@ pub fn run() -> ExitCode {
             eprintln!("agent-tale-mcp: asked to stop: finishing the requests in hand.");
             let _ = tell.send(true);
         });
-        serve(listener, settings, Limits::DEFAULT, stop).await;
+        serve_door(listener, Arc::new(door), stop).await;
         eprintln!("agent-tale-mcp: stopped.");
-        ExitCode::SUCCESS
-    })
+        0
+    });
+    // Not waited for: a thread still asking GitHub would hold the program up for as long as
+    // GitHub takes, and what it brings back would be forgotten with everything else.
+    runtime.shutdown_background();
+    code
 }
 
 /// When the host asks the program to stop: SIGTERM, or Ctrl-C.
@@ -960,7 +1119,7 @@ async fn stopped() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::signin::TOKEN_TIME;
+    use crate::signin::{TOKEN_TIME, for_tests};
 
     fn vars(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
@@ -987,14 +1146,14 @@ mod tests {
         all
     }
 
-    fn settings(list: &[(&str, &str)]) -> Settings {
+    pub(super) fn settings(list: &[(&str, &str)]) -> Settings {
         Settings::read(&with_needed(list)).unwrap_or_else(|e| panic!("{e:?}"))
     }
 
     #[test]
     fn the_settings_are_read_and_each_wrong_one_is_named_without_its_value() {
         let s = settings(&[("AGENT_TALE_DOOR_URL", "https://Door.Example.com/mcp")]);
-        assert_eq!(s.url, "https://Door.Example.com/mcp");
+        assert_eq!(s.url, "https://door.example.com/mcp");
         assert_eq!(s.origin, "https://door.example.com");
         assert_eq!(s.port, 8787);
         assert!(!s.all_addresses && s.proxies == 0 && s.allow.is_empty() && !s.log_addresses);
@@ -1003,7 +1162,7 @@ mod tests {
             "https://door.example.com/.well-known/oauth-protected-resource/mcp"
         );
         assert_eq!(
-            (s.client_id.as_str(), s.client_secret.0.as_str()),
+            (s.client_id.as_str(), s.client_secret.expose()),
             ("Iv1.made-up", "made-up-secret-77")
         );
         assert_eq!(s.accounts.len(), 2);
@@ -1196,8 +1355,8 @@ mod tests {
             per_address: true,
             state: Mutex::new((0, HashMap::new())),
         });
-        let a: IpAddr = "10.0.0.1".parse().unwrap_or_else(|_| panic!());
-        let b: IpAddr = "10.0.0.2".parse().unwrap_or_else(|_| panic!());
+        let a = counted("10.0.0.1");
+        let b = counted("10.0.0.2");
         let one = open.take(a);
         let two = open.take(a);
         assert!(one.is_some() && two.is_some());
@@ -1212,9 +1371,37 @@ mod tests {
         assert!(s.1.len() <= 1);
     }
 
+    fn counted(address: &str) -> Counted {
+        Counted::of(address.parse().unwrap_or_else(|_| panic!("{address}")))
+    }
+
+    #[test]
+    fn connection_places_are_counted_by_ipv6_network_too() {
+        let open = Arc::new(Open {
+            limits: Limits::DEFAULT,
+            per_address: true,
+            state: Mutex::new((0, HashMap::new())),
+        });
+        let held: Vec<_> = (0..20)
+            .filter_map(|n| open.take(counted(&format!("2001:db8:1:2::{n:x}"))))
+            .collect();
+        assert_eq!(held.len(), Limits::DEFAULT.connections_per_address);
+        assert!(open.take(counted("2001:db8:1:3::1")).is_some());
+        assert_eq!(counted("::ffff:192.0.2.1"), counted("192.0.2.1"));
+        assert_ne!(counted("::ffff:192.0.2.1"), counted("::ffff:192.0.2.2"));
+    }
+
+    /// A door that writes its lines nowhere. It calls the real GitHub only if a test makes it,
+    /// and none here does.
+    fn quiet_door(settings: Settings, limits: Limits) -> Door {
+        let github = GitHub::real(limits.github_at_once, limits.github_time);
+        Door::new(settings, limits, github, Log(Arc::new(|_| {})))
+            .unwrap_or_else(|| panic!("no door"))
+    }
+
     #[test]
     fn a_new_door_s_store_is_empty_so_sign_in_says_no_to_every_token() {
-        let door = Door::new(settings(&[]), Limits::DEFAULT);
+        let door = quiet_door(settings(&[]), Limits::DEFAULT);
         let shaped = "A".repeat(43);
         for token in [
             None,
@@ -1233,18 +1420,18 @@ mod tests {
     // ─── Live, in this process, with small limits ───
 
     /// A door on 127.0.0.1, served on its own thread; dropping the handle stops it.
-    struct Live {
-        at: SocketAddr,
+    pub(super) struct Live {
+        pub(super) at: SocketAddr,
         stop: Option<tokio::sync::watch::Sender<bool>>,
         thread: Option<std::thread::JoinHandle<()>>,
     }
 
     impl Live {
         fn start(limits: Limits) -> Self {
-            Self::serving(Arc::new(Door::new(settings(&[]), limits)))
+            Self::serving(Arc::new(quiet_door(settings(&[]), limits)))
         }
 
-        fn serving(door: Arc<Door>) -> Self {
+        pub(super) fn serving(door: Arc<Door>) -> Self {
             let (tell, stop) = tokio::sync::watch::channel(false);
             let (send_at, at) = std::sync::mpsc::channel();
             let thread = std::thread::spawn(move || {
@@ -1390,19 +1577,22 @@ mod tests {
         );
     }
 
-    // ─── Signed in: only a test can be, by putting a sign-in in the store itself ───
+    // ─── Signed in, by the store's own way in: a code, then its exchange ───
 
     /// A new token for the listed account at this place, made at `when`.
     fn sign_in(door: &Door, account: usize, when: Instant) -> String {
-        door.sign_ins
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .add(&door.settings.accounts[account], when)
-            .unwrap_or_else(|| panic!("no token"))
+        let mut sign_ins = door.sign_ins.lock().unwrap_or_else(PoisonError::into_inner);
+        for_tests::sign_in(&mut sign_ins, &door.settings.accounts[account], when).access
     }
 
     /// One request to the door, and its whole answer.
-    fn send(at: SocketAddr, method: &str, path: &str, headers: &[&str], body: &str) -> String {
+    pub(super) fn send(
+        at: SocketAddr,
+        method: &str,
+        path: &str,
+        headers: &[&str],
+        body: &str,
+    ) -> String {
         use std::io::{Read, Write};
         let mut request = format!(
             "{method} {path} HTTP/1.1\r\nHost: door.example.com\r\nConnection: close\r\n\
@@ -1435,14 +1625,14 @@ mod tests {
             .unwrap_or(0)
     }
 
-    const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;
+    pub(super) const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}"#;
     const POSTING: [&str; 2] = [
         "Content-Type: application/json",
         "Accept: application/json, text/event-stream",
     ];
 
     /// A POST to `/mcp` with a token and these headers more.
-    fn post(at: SocketAddr, token: &str, more: &[&str], body: &str) -> String {
+    pub(super) fn post(at: SocketAddr, token: &str, more: &[&str], body: &str) -> String {
         let authorization = format!("Authorization: Bearer {token}");
         let mut headers = vec![authorization.as_str()];
         headers.extend(POSTING);
@@ -1452,7 +1642,7 @@ mod tests {
 
     #[test]
     fn strangers_fill_the_shared_count_and_a_signed_in_caller_is_still_answered() {
-        let door = Arc::new(Door::new(
+        let door = Arc::new(quiet_door(
             settings(&[]),
             Limits {
                 per_address_per_minute: 4,
@@ -1475,7 +1665,7 @@ mod tests {
 
     #[test]
     fn an_account_has_one_limit_over_all_its_tokens_and_slows_nobody_else() {
-        let door = Arc::new(Door::new(
+        let door = Arc::new(quiet_door(
             settings(&[]),
             Limits {
                 per_address_per_minute: 1,
@@ -1504,14 +1694,14 @@ mod tests {
     #[test]
     fn where_a_request_comes_from_is_looked_at_before_its_token() {
         // 127.0.0.1 is outside these ranges.
-        let door = Arc::new(Door::new(
+        let door = Arc::new(quiet_door(
             settings(&[("AGENT_TALE_DOOR_ALLOW", "10.0.0.0/8")]),
             Limits::DEFAULT,
         ));
         let token = sign_in(&door, 0, Instant::now());
         let live = Live::serving(Arc::clone(&door));
         assert_eq!(status(&post(live.at, &token, &[], INITIALIZE)), 403);
-        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let door = Arc::new(quiet_door(settings(&[]), Limits::DEFAULT));
         let token = sign_in(&door, 0, Instant::now());
         let live = Live::serving(Arc::clone(&door));
         let elsewhere = ["Origin: https://evil.example"];
@@ -1520,7 +1710,7 @@ mod tests {
 
     #[test]
     fn a_token_that_has_ended_or_comes_twice_is_no_token() {
-        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let door = Arc::new(quiet_door(settings(&[]), Limits::DEFAULT));
         let now = Instant::now();
         let ended = sign_in(&door, 0, now.checked_sub(TOKEN_TIME).unwrap_or(now));
         let good = sign_in(&door, 1, now);
@@ -1534,7 +1724,7 @@ mod tests {
 
     #[test]
     fn both_revisions_are_answered_with_no_session() {
-        let door = Arc::new(Door::new(settings(&[]), Limits::DEFAULT));
+        let door = Arc::new(quiet_door(settings(&[]), Limits::DEFAULT));
         let token = sign_in(&door, 0, Instant::now());
         let live = Live::serving(Arc::clone(&door));
         let ask = |more: &[&str], body: &str| {

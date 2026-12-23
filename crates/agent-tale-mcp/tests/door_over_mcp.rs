@@ -1245,11 +1245,14 @@ fn no_networking_feature_of_tokio_is_on() {
 fn the_program_has_no_way_to_print_but_the_protocol() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut stdout_handles = 0;
-    for entry in fs::read_dir(&src)
-        .unwrap_or_else(|e| panic!("{e}"))
-        .flatten()
-    {
-        let text = fs::read_to_string(entry.path()).unwrap_or_else(|e| panic!("{e}"));
+    let mut left = vec![src];
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            let inside = fs::read_dir(&path).unwrap_or_else(|e| panic!("{e}"));
+            left.extend(inside.flatten().map(|entry| entry.path()));
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
         for (n, line) in text.lines().enumerate() {
             let code = line.split("//").next().unwrap_or_default();
             // `println!` and `print!`, not `eprintln!` and `eprint!` (standard error); and no
@@ -1259,7 +1262,7 @@ fn the_program_has_no_way_to_print_but_the_protocol() {
                     .any(|(at, _)| !code[..at].ends_with('e') && !code[..at].ends_with("tokio::"))
             };
             for word in ["println!", "print!(", "dbg!", "io::stdout"] {
-                assert!(!found(word), "{}:{}: {word}", entry.path().display(), n + 1);
+                assert!(!found(word), "{}:{}: {word}", path.display(), n + 1);
             }
             stdout_handles += code.matches("tokio::io::stdout()").count();
         }
