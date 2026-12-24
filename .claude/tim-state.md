@@ -22,6 +22,8 @@ on Merlin's review. Next: rust-07d3 (give GitHub's tokens back when a sign-in en
 - Run real data against new code: the fixtures passed where the real journal did not.
 - The door has one thread for everyone: anything that reads or removes many files goes on a blocking thread.
 - Tests must end when run as root (Merlin does): try with the Linux image, `--no-fail-fast` (it has no `jq`).
+- CI's runner reads a journal at less than half this machine's speed, and a test's call gives up after 10 seconds: keep
+  a slow test's journal no bigger than its check needs (`docker run --cpus 1` shows what is fragile).
 
 ## Good to know
 
