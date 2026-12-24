@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_tale_core::{Answers, Date, RevisionKind, parse_tale};
-use agent_tale_door::{Code, Door, ListFilter, NewTale, Revise};
+use agent_tale_door::{Changes, Code, Door, ListFilter, NewTale, Revise};
 
 struct Temp(PathBuf);
 
@@ -1250,4 +1250,273 @@ fn a_cover_through_the_door_reaches_a_template_as_one_written_by_hand() {
         "{home}"
     );
     assert_eq!((home, tale), pages(&by_hand));
+}
+
+// ─── Composing without writing, and composing again (rust-07d2) ───
+
+/// Every value that could read back differently from how it was given.
+fn awkward() -> NewTale {
+    NewTale {
+        title: "  A \"quoted\": title # with — dashes, ไทย and 🌿  ".into(),
+        author: "ann".into(),
+        body: "\r\nA blank line first, then [[graph-notes]].\r\n\r\n```\n--- \n```\r\nNo newline at the end".into(),
+        description: Some("  spaces, 'quotes', \\ back\\slash, {braces} & *stars*  ".into()),
+        tags: vec!["yes".into(), "123".into(), "a, b".into(), "null".into(), "ไทย".into()],
+        series: Some("true".into()),
+        series_order: Some(2),
+        model: Some("~".into()),
+        draft: true,
+        answers: Answers::Open,
+        ..NewTale::default()
+    }
+}
+
+#[test]
+fn composing_gives_the_file_writing_gives_and_writes_nothing() {
+    let j = journal("compose");
+    let d = door(&j);
+    let draft = d
+        .compose_tale(&awkward(), now())
+        .unwrap_or_else(|e| panic!("{e}"));
+    let path = j.0.join(&draft.done.file);
+    assert!(!path.exists());
+    let done = d
+        .write_tale(&awkward(), now())
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(done, draft.done);
+    assert_eq!(j.read(&done.file), draft.text);
+
+    for r in revisions() {
+        let j = journal("compose-revision");
+        let d = door(&j);
+        let before = j.read("tales/graph-notes.md");
+        let draft = d
+            .compose_revision(&r, now())
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(j.read("tales/graph-notes.md"), before, "nothing is written");
+        let done = d.revise_tale(&r, now()).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(done, draft.done);
+        assert_eq!(j.read(&done.file), draft.text);
+    }
+}
+
+/// A correction of each field, a replacement, and a withdrawal, of "Graph Notes".
+fn revisions() -> Vec<Revise> {
+    let with = |kind, change: &dyn Fn(&mut Revise)| {
+        let mut r = revise("graph-notes", "ann", kind, "  Why: \"this\" # and that  ");
+        change(&mut r);
+        r
+    };
+    use RevisionKind::{Correct, Replace, Withdraw};
+    vec![
+        with(Correct, &|r| r.title = Some("Graph Notes, again".into())),
+        with(Correct, &|r| r.description = Some("Said better.".into())),
+        with(Correct, &|r| r.tags = Some(Vec::new())),
+        with(Correct, &|r| r.tags = Some(vec!["one".into()])),
+        with(Correct, &|r| r.body = Some("Nodes, edges and ไทย.".into())),
+        with(Replace, &|r| r.body = Some("All new.\r\nTwice.\r\n".into())),
+        with(Withdraw, &|_| {}),
+    ]
+}
+
+/// The published journal and what waits: the file a pull request would hold, with the published
+/// journal left as it was.
+fn same(d: &Door, slug: &str, waiting: &str, changes: &Changes) -> Result<String, Code> {
+    d.compose_again(slug, waiting, changes)
+        .map(|draft| draft.text)
+        .map_err(|e| e.code)
+}
+
+#[test]
+fn a_waiting_new_tale_is_composed_again_with_what_changes_and_nothing_else() {
+    let j = journal("again-new");
+    let d = door(&j);
+    let first = d
+        .compose_tale(&awkward(), now())
+        .unwrap_or_else(|e| panic!("{e}"));
+    let slug = first.done.slug.as_str();
+    // Nothing changed is not a change.
+    assert_eq!(
+        same(&d, slug, &first.text, &Changes::default()),
+        Err(Code::NoChange)
+    );
+    // A new title keeps the address, the date and every other line.
+    let changes = Changes {
+        title: Some("Another name".into()),
+        ..Changes::default()
+    };
+    let second = d
+        .compose_again(slug, &first.text, &changes)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(second.done.slug, slug);
+    assert_eq!(second.done.date, now());
+    assert_eq!(
+        second.text,
+        first.text.replacen(
+            first.text.lines().nth(1).unwrap_or(""),
+            "title: \"Another name\"",
+            1
+        )
+    );
+    // And again, on what the first change made.
+    let changes = Changes {
+        body: Some("Shorter.".into()),
+        draft: Some(false),
+        ..Changes::default()
+    };
+    let third = same(&d, slug, &second.text, &changes).unwrap_or_else(|c| panic!("{c:?}"));
+    assert!(third.ends_with("---\nShorter.\n"), "{third}");
+    assert!(!third.contains("draft:"), "{third}");
+    assert!(third.contains("title: \"Another name\""), "{third}");
+    assert!(!third.contains("revisions:"), "{third}");
+
+    // A reason belongs to a revision.
+    let changes = Changes {
+        reason: Some("why".into()),
+        ..Changes::default()
+    };
+    assert_eq!(same(&d, slug, &first.text, &changes), Err(Code::Invalid));
+    // The rules are still the rules.
+    let changes = Changes {
+        body: Some("---\ntitle: smuggled\n---\n".into()),
+        ..Changes::default()
+    };
+    assert_eq!(
+        same(&d, slug, &first.text, &changes),
+        Err(Code::BodyIsAFile)
+    );
+}
+
+#[test]
+fn a_waiting_revision_is_made_again_from_the_published_tale_with_one_mark() {
+    for r in revisions() {
+        let kind = r.kind;
+        let j = journal("again-revision");
+        let d = door(&j);
+        let first = d
+            .compose_revision(&r, now())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let later = |changes: &Changes, waiting: &str| same(&d, "graph-notes", waiting, changes);
+        assert_eq!(
+            later(&Changes::default(), &first.text),
+            Err(Code::NoChange),
+            "{r:?}"
+        );
+        // Only the reason: the same kind, the same date, one mark.
+        let reason = Changes {
+            reason: Some("A better reason.".into()),
+            ..Changes::default()
+        };
+        let second = later(&reason, &first.text).unwrap_or_else(|c| panic!("{r:?}: {c:?}"));
+        assert_eq!(
+            second,
+            first
+                .text
+                .replace("\"Why: \\\"this\\\" # and that\"", "\"A better reason.\""),
+            "{r:?}"
+        );
+        assert_eq!(second.matches("  - date: ").count(), 1, "{second}");
+        // Twice in a row.
+        let title = Changes {
+            title: Some("A third name".into()),
+            ..Changes::default()
+        };
+        if kind == RevisionKind::Withdraw {
+            assert_eq!(later(&title, &second), Err(Code::WithdrawTakesNoChanges));
+            continue;
+        }
+        let third = later(&title, &second).unwrap_or_else(|c| panic!("{r:?}: {c:?}"));
+        assert_eq!(third.matches("  - date: ").count(), 1, "{third}");
+        assert!(third.contains("\"A better reason.\""), "{third}");
+        assert!(third.contains("title: \"A third name\""), "{third}");
+        let body = |t: &str| t.split_once("\n---\n").map(|(_, b)| b.to_owned());
+        assert_eq!(body(&third), body(&first.text), "the change before is kept");
+        // A new tale's fields are not a revision's.
+        let draft = Changes {
+            draft: Some(true),
+            ..Changes::default()
+        };
+        assert_eq!(later(&draft, &third), Err(Code::Invalid));
+    }
+}
+
+#[test]
+fn composing_again_refuses_what_was_changed_by_hand_or_cannot_be_made_again() {
+    let changes = Changes {
+        body: Some("Mine.".into()),
+        ..Changes::default()
+    };
+    let by_hand: [&dyn Fn(&str) -> String; 6] = [
+        &|t| t.replace("title: ", "title:  "),
+        &|t| t.replace("answers: closed", "answers: closed\nupdated: 2030-01-01"),
+        &|t| t.replace("answers: closed\n", ""),
+        &|t| t.replace("author: \"ann\"", "author: ann"),
+        &|t| format!("{t}\n\n"),
+        &|_| "not a tale".to_owned(),
+    ];
+    let j = journal("by-hand");
+    let d = door(&j);
+    let first = d
+        .compose_tale(&new("Waiting", "ann", "Text."), now())
+        .unwrap_or_else(|e| panic!("{e}"));
+    for (i, hand) in by_hand.iter().enumerate() {
+        let edited = hand(&first.text);
+        if edited != first.text {
+            // A blank line or two at the end of a body is the body's: that one composes again.
+            let got = same(&d, "waiting", &edited, &changes);
+            if i != 4 {
+                assert_eq!(got, Err(Code::NotAsComposed), "{i}: {edited}");
+            }
+        }
+    }
+    // The published journal has moved on: the tale it would become is there already.
+    j.write(
+        "tales/waiting.md",
+        "---\ntitle: Waiting\ndate: 2026-04-01\nauthor: ann\n---\nTaken.\n",
+    );
+    assert_eq!(
+        same(&d, "waiting", &first.text, &changes),
+        Err(Code::NotAsComposed)
+    );
+
+    // A revision: composing again sees the published tale only as it is now. A change to it
+    // that the revision overwrites leaves the same file to compose, so it passes here: the
+    // caller checks that the tale the revision was made from is still the published one.
+    for r in revisions() {
+        let j = journal("moved-on");
+        let d = door(&j);
+        let waiting = d
+            .compose_revision(&r, now())
+            .unwrap_or_else(|e| panic!("{e}"))
+            .text;
+        let published = j.read("tales/graph-notes.md");
+        let reason = Changes {
+            reason: Some("Another.".into()),
+            ..Changes::default()
+        };
+        let again = |now_published: String| {
+            assert_ne!(now_published, published);
+            j.write("tales/graph-notes.md", &now_published);
+            same(&d, "graph-notes", &waiting, &reason).map(|_| ())
+        };
+        // Its text changed: a withdrawal shows it, the others carry their own.
+        let text = again(published.replace("Nodes and edges.", "Nodes, edges and more."));
+        // Its title changed: only a revision that gives a title does not show it.
+        let title = again(published.replace("title: Graph Notes", "title: Moved"));
+        let unseen = |passes: bool| {
+            if passes {
+                Ok(())
+            } else {
+                Err(Code::NotAsComposed)
+            }
+        };
+        assert_eq!(text, unseen(r.kind != RevisionKind::Withdraw), "{r:?}");
+        assert_eq!(title, unseen(r.title.is_some()), "{r:?}");
+        let _ = fs::remove_file(j.0.join("tales/graph-notes.md"));
+        assert_eq!(
+            same(&d, "graph-notes", &waiting, &reason),
+            Err(Code::NotAsComposed),
+            "{r:?}"
+        );
+    }
 }

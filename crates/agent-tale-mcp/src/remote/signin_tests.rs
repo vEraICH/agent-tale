@@ -223,14 +223,15 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
                 reply("401 Unauthorized", "", "{}");
             }
         }
-        ("GET", path) if path.starts_with("/repos/") => {
+        (method, path) if path.starts_with("/repos/") => {
             let account = {
                 let s = lock(state);
                 let token = between(&headers, "authorization: bearer ", "\n");
                 s.tokens.get(token.trim()).copied()
             };
             let accept = between(&headers, "accept: ", "\n");
-            answer_about_the_repo(&mut stream, state, account, path, accept.trim());
+            let asked = (method, path, query, body.as_str());
+            answer_about_the_repo(&mut stream, state, account, asked, accept.trim());
         }
         _ => reply("404 Not Found", "", ""),
     }
@@ -359,7 +360,7 @@ pub(super) struct Harness {
     pub(super) door: Arc<Door>,
     pub(super) live: Live,
     pub(super) github: StandIn,
-    log: Arc<Mutex<Vec<String>>>,
+    pub(super) log: Arc<Mutex<Vec<String>>>,
 }
 
 /// Where a browser is after Allow: GitHub's address and the two cookies.

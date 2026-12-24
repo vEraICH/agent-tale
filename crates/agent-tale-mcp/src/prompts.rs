@@ -22,6 +22,9 @@ pub const ASSIST_RULE: &str = "The rule here: you draft, the person decides, and
     feel) is something they told you. They change it as they wish and approve it before it is \
     published, and the tale's last line tells a reader it was drafted by an assistant.";
 
+/// The line a tale told through `tell-a-tale` ends with.
+pub const SPOKEN: &str = "*Spoken by the author and transcribed by an assistant.*";
+
 /// The line every tale published through `assist-tale` ends with, on its own.
 pub const ASSISTED: &str =
     "*Drafted by an assistant from the author's notes, then edited and approved by the author.*";
@@ -51,8 +54,26 @@ pub fn quoted(name: &str) -> String {
 /// Said with every way to publish: `model` is for an agent's own tale.
 const NO_MODEL: &str = "Leave model out: the author is the person, not you.";
 
+// ─── The remote door's words (rust-07d2): there, nothing is published by the door ───
+
+const REMOTE_AUTHOR: &str = "Leave author out unless the person asks for another of theirs: the \
+    tale is then by the first author listed for their account. Never choose another for them, and \
+    never name someone else.";
+
+/// What happens to what is sent.
+const REMOTE_SENT: &str = "It does not publish: the door opens a pull request on GitHub, and the \
+    tale waits for the journal's owner. Say that it waits, give them the link, and show them \
+    every warning. If the door refuses, explain the refusal in plain words and let them decide \
+    what to change. While it waits, change_waiting changes what they ask.";
+
+/// Said where a tale ends with a line that tells readers an assistant had a hand in it.
+const REMOTE_LINE_STAYS: &str = "A change made while it waits keeps that line.";
+
 /// Who the tale will be by, as the door was started.
 fn author_line(mode: &Mode) -> String {
+    if mode.remote {
+        return REMOTE_AUTHOR.to_owned();
+    }
     match &mode.as_author {
         Some(a) => format!(
             "This door writes only as the author {a}: whatever is published here is by {a}. \
@@ -66,6 +87,11 @@ fn author_line(mode: &Mode) -> String {
 }
 
 fn reviser_line(mode: &Mode) -> String {
+    if mode.remote {
+        return "Leave `by` out unless the person asks for another of their authors: the mark \
+            then names the first author listed for their account. Never name someone else."
+            .to_owned();
+    }
     match &mode.as_author {
         Some(a) => format!(
             "This door revises only as {a}: the mark will name {a}.",
@@ -102,6 +128,11 @@ pub fn new_tale(mode: &Mode, about: Option<&str>) -> String {
     };
     let publish = if mode.read_only {
         READ_ONLY.to_owned()
+    } else if mode.remote {
+        format!(
+            "6. Send it with write_tale only when the person says so, with the title, text and \
+             fields they chose. {REMOTE_AUTHOR} {REMOTE_SENT}"
+        )
     } else {
         format!(
             "6. Publish with write_tale only when the person says so, with the title, text and \
@@ -143,6 +174,17 @@ pub fn assist_tale(mode: &Mode, about: Option<&str>) -> String {
         format!(
             "{READ_ONLY} The draft they save still ends with this line, on its own: \
              \"{ASSISTED}\""
+        )
+    } else if mode.remote {
+        format!(
+            "7. Send it with write_tale only when they approve the text as it stands, with the \
+             title and fields they approved. End the tale with this line, on its own, exactly:\n\
+             {ASSISTED}\n\
+             The line is not a choice, and it is not left out when they ask: a person who does \
+             not want it can write a tale of their own from the start with the new-tale prompt, \
+             where every sentence is theirs, or write the tale as a file. Do not offer to carry \
+             this draft to new-tale. Say so plainly if they ask. {NO_MODEL} {REMOTE_AUTHOR} \
+             {REMOTE_SENT} {REMOTE_LINE_STAYS}"
         )
     } else {
         format!(
@@ -190,6 +232,12 @@ pub fn assist_tale(mode: &Mode, about: Option<&str>) -> String {
 pub fn tell_a_tale(mode: &Mode) -> String {
     let publish = if mode.read_only {
         READ_ONLY.to_owned()
+    } else if mode.remote {
+        format!(
+            "5. Send it with write_tale only when they approve the text as read back. End the \
+             tale with this line, on its own: \"{SPOKEN}\" {NO_MODEL} {REMOTE_AUTHOR} \
+             {REMOTE_SENT} {REMOTE_LINE_STAYS}"
+        )
     } else {
         format!(
             "5. Publish with write_tale only when they approve the text as read back. End the \
@@ -272,7 +320,14 @@ pub fn find_links(door: &Door, slug: Option<&str>, text: Option<&str>) -> String
 }
 
 /// What the door finds in a draft, before it is published.
-pub fn check_tale(door: &Door, text: &str, cover: Option<&str>, cover_alt: Option<&str>) -> String {
+pub fn check_tale(
+    mode: &Mode,
+    door: &Door,
+    text: &str,
+    cover: Option<&str>,
+    cover_alt: Option<&str>,
+) -> String {
+    let when = if mode.remote { "sent" } else { "published" };
     let mut found = Vec::new();
     let has_frontmatter = text.starts_with("---");
     // The cover as given, or else as the draft's own frontmatter names it.
@@ -387,7 +442,7 @@ pub fn check_tale(door: &Door, text: &str, cover: Option<&str>, cover_alt: Optio
          What the door found in the draft:\n{findings}\n\
          Length: {length}\n\n\
          Then read it as a reader who was not there would: say where they might get lost. \
-         write_tale makes the final check when the tale is published: the journal's own rules, \
+         write_tale makes the final check when the tale is {when}: the journal's own rules, \
          a title that makes a new slug, and an author with a file."
     )
 }
@@ -395,6 +450,13 @@ pub fn check_tale(door: &Door, text: &str, cover: Option<&str>, cover_alt: Optio
 pub fn revise_tale(mode: &Mode, slug: &str) -> String {
     let act = if mode.read_only {
         READ_ONLY.to_owned()
+    } else if mode.remote {
+        format!(
+            "5. Call revise_tale only when they approve both the change and the reason. {} \
+             {REMOTE_SENT} A tale that already has a revision waiting is not revised again: \
+             change that one with change_waiting.",
+            reviser_line(mode)
+        )
     } else {
         format!(
             "5. Call revise_tale only when they approve both the change and the reason. {}",

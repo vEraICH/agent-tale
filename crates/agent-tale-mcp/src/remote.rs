@@ -19,6 +19,7 @@
 //! It calls out only to GitHub (`github.rs`): to sign someone in, to read the journal's repo, and
 //! for `--remote-check`.
 
+mod description;
 mod fetch;
 mod look;
 mod oauth;
@@ -28,6 +29,9 @@ mod reading;
 mod reading_tests;
 #[cfg(test)]
 mod signin_tests;
+mod writing;
+#[cfg(test)]
+mod writing_tests;
 
 pub use reading::can_write;
 
@@ -293,6 +297,13 @@ impl Settings {
         if !github::is_branch_name(&branch) {
             wrong.push(format!("{PREFIX}BRANCH is not a name a branch can have"));
         }
+        // The door's own branches are `tale/…`: the journal's can never be one of them.
+        if branch == "tale" || branch.starts_with("tale/") {
+            wrong.push(format!(
+                "{PREFIX}BRANCH must not be tale or start with tale/: the door makes its own \
+                 branches there"
+            ));
+        }
         let copy = match get(&format!("{PREFIX}COPY")).filter(|v| !v.is_empty()) {
             Some(folder) => {
                 let folder = PathBuf::from(folder);
@@ -543,6 +554,16 @@ pub struct Limits {
     pub fetch_wait: Duration,
     /// The most a journal may be.
     pub bounds: fetch::Bounds,
+    /// Writes to GitHub at once, for the whole door: the next waits.
+    pub writes_at_once: usize,
+    /// All the time one write has, its wait for that turn included.
+    pub write_time: Duration,
+    /// Writes a minute by one account.
+    pub writes_per_minute: u32,
+    /// Writes an hour by one account.
+    pub writes_per_hour: u32,
+    /// Tales that may wait at once, for the whole journal.
+    pub waiting_at_once: usize,
 }
 
 impl Limits {
@@ -577,6 +598,12 @@ impl Limits {
         // Within the request time.
         fetch_wait: Duration::from_secs(20),
         bounds: fetch::Bounds::DEFAULT,
+        writes_at_once: 1,
+        // Within the request time.
+        write_time: Duration::from_secs(20),
+        writes_per_minute: 5,
+        writes_per_hour: 30,
+        waiting_at_once: 20,
     };
 }
 
@@ -589,6 +616,8 @@ struct Rate<K> {
     per_key: u32,
     all: u32,
     keys: usize,
+    /// How long a window lasts: a minute, unless said.
+    window: Duration,
     /// When `keys` are counted already, a new one passes uncounted.
     free_when_full: bool,
     state: Mutex<RateState<K>>,
@@ -607,6 +636,7 @@ impl<K: Eq + Hash> Rate<K> {
             per_key,
             all,
             keys,
+            window: Duration::from_secs(60),
             free_when_full: false,
             state: Mutex::new(RateState {
                 window: Instant::now(),
@@ -625,18 +655,23 @@ impl<K: Eq + Hash> Rate<K> {
         }
     }
 
+    /// The same counts, over windows this long.
+    fn every(self, window: Duration) -> Self {
+        Self { window, ..self }
+    }
+
     /// Count one request for `key`; `Err(seconds)` until the window ends when over a limit.
     fn take(&self, key: K) -> Result<(), u64> {
-        let minute = Duration::from_secs(60);
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
-        if now.duration_since(s.window) >= minute {
+        if now.duration_since(s.window) >= self.window {
             s.window = now;
             s.all = 0;
             s.per.clear();
             s.others = 0;
         }
-        let wait = (minute
+        let wait = (self
+            .window
             .saturating_sub(now.duration_since(s.window))
             .as_secs())
         .max(1);
@@ -857,7 +892,8 @@ impl Door {
         ));
         #[cfg(test)]
         let kept = Arc::clone(&library);
-        let reading = reading::Reading::new(library);
+        let writing = writing::Writing::new(Arc::clone(&library), limits, accounts::MOST);
+        let reading = reading::Reading::new(library, writing);
         let mcp = StreamableHttpService::new(
             move || Ok(reading.clone()),
             Arc::new(NeverSessionManager::default()),
@@ -1438,6 +1474,10 @@ mod tests {
                 vec![("AGENT_TALE_DOOR_ACCOUNTS", "ann-gh=ann")],
                 "AGENT_TALE_DOOR_ACCOUNTS: its entry 1 has no account number",
             ),
+            (
+                vec![("AGENT_TALE_DOOR_BRANCH", "tale/journal/0a1b2c")],
+                "BRANCH must not be tale or start with tale/",
+            ),
         ] {
             let e = Settings::read(&with_needed(&list))
                 .err()
@@ -1939,9 +1979,11 @@ mod tests {
             &version,
             r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
         );
-        // The six that read, and nothing that writes: listing them asks GitHub nothing.
+        // The six that read and the five that send or show what waits: listing them asks GitHub
+        // nothing.
         assert!(tools.contains(r#""name":"search_tales""#), "{tools}");
-        assert!(!tools.contains("write_tale\""), "{tools}");
+        assert!(tools.contains(r#""name":"write_tale""#), "{tools}");
+        assert!(tools.contains(r#""name":"change_waiting""#), "{tools}");
         // A session id one makes up changes nothing: there are no sessions to take over.
         let made_up = [
             "MCP-Protocol-Version: 2025-11-25",

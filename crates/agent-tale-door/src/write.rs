@@ -1,11 +1,13 @@
 //! Writing a new tale, and revising one, by the door's rules. Everything is decided and checked
-//! in memory first; only then is a file written, through a temporary file that is read back
-//! before it takes the tale's place.
+//! in memory first (`compose_new`, `compose_revision`): what the file is and what it says. Only
+//! then is it placed, through a temporary file that is read back before it takes the tale's place.
+//! A door that sends the file somewhere else uses the first step alone, so no rule is written
+//! twice.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::PathBuf;
 
 use agent_tale_core::journal::{self, Contents, Opened, Report};
 use agent_tale_core::{
@@ -14,7 +16,7 @@ use agent_tale_core::{
 };
 
 use crate::yaml::{list, quoted};
-use crate::{Code, Done, Door, NewTale, Refusal, Revise};
+use crate::{Code, Done, Door, Draft, NewTale, Refusal, Revise};
 
 /// The largest body the door accepts.
 pub const MAX_BODY: usize = 200 * 1024;
@@ -184,7 +186,7 @@ enum CoverEdit<'a> {
 }
 
 /// The author must have a valid file. Gives their slug.
-fn author_rule(contents: &Contents, name: &str, role: &str) -> Result<String, Refusal> {
+pub(crate) fn author_rule(contents: &Contents, name: &str, role: &str) -> Result<String, Refusal> {
     contents
         .authors
         .find(name)
@@ -245,14 +247,24 @@ fn check_rule(
 
 // ─── A new tale ───
 
-pub(crate) fn new_tale(
-    door: &Door,
+/// A tale decided and checked, and where on this disk it goes.
+pub(crate) struct Composed {
+    pub draft: Draft,
+    target: PathBuf,
+    /// It takes the place of the tale that is there; else nothing may be there.
+    replace: bool,
+}
+
+/// A new tale's file. `address` is the slug it has already, when it is composed again: its title
+/// may have changed, and its address does not.
+pub(crate) fn compose_new(
     opened: &Opened,
     contents: &Contents,
     before: &Report,
     tale: &NewTale,
+    address: Option<&str>,
     now: Date,
-) -> Result<Done, Refusal> {
+) -> Result<Composed, Refusal> {
     let author = author_rule(contents, &tale.author, "the author")?;
     one_line_fields(
         Some(&tale.title),
@@ -262,12 +274,13 @@ pub(crate) fn new_tale(
         tale.model.as_deref(),
     )?;
     cover_lines(tale.cover.as_deref(), tale.cover_alt.as_deref())?;
-    let slug = slug_from_title(&tale.title).ok_or_else(|| {
+    let from_title = slug_from_title(&tale.title).ok_or_else(|| {
         refuse(
             Code::EmptySlug,
             "the title makes no slug: it needs at least one letter or digit",
         )
     })?;
+    let slug = address.map_or(from_title, str::to_owned);
     let file = format!("{slug}.md");
     let target = opened.tales.join(&file);
     let taken =
@@ -285,15 +298,18 @@ pub(crate) fn new_tale(
     secret_rule(&text)?;
     let candidate = parse_tale(&file, &text);
     let warnings = check_rule(opened, contents, before, candidate)?;
-    let expected = parse_tale(&file, &text);
-    place(door, opened, &target, &text, false, &|back| {
-        parse_tale(&file, back).frontmatter == expected.frontmatter
-    })?;
-    Ok(Done {
-        slug,
-        file: format!("{}/{file}", opened.settings.folders.tales),
-        date: now,
-        warnings,
+    Ok(Composed {
+        draft: Draft {
+            done: Done {
+                slug,
+                file: format!("{}/{file}", opened.settings.folders.tales),
+                date: now,
+                warnings,
+            },
+            text,
+        },
+        target,
+        replace: false,
     })
 }
 
@@ -339,14 +355,14 @@ fn compose(tale: &NewTale, author: &str, now: Date) -> String {
 
 // ─── A revision ───
 
-pub(crate) fn revise(
-    door: &Door,
+/// A revised tale's file.
+pub(crate) fn compose_revision(
     opened: &Opened,
     contents: &Contents,
     before: &Report,
     r: &Revise,
     now: Date,
-) -> Result<Done, Refusal> {
+) -> Result<Composed, Refusal> {
     let (tale, fm) = contents
         .tales
         .iter()
@@ -529,13 +545,18 @@ pub(crate) fn revise(
     }
     secret_rule(&text)?;
     let warnings = check_rule(opened, contents, before, parse_tale(&tale.file, &text))?;
-    let target = opened.tales.join(&tale.file);
-    place(door, opened, &target, &text, true, &reads_as_intended)?;
-    Ok(Done {
-        slug: tale.slug.clone(),
-        file: format!("{}/{}", opened.settings.folders.tales, tale.file),
-        date: now,
-        warnings,
+    Ok(Composed {
+        draft: Draft {
+            done: Done {
+                slug: tale.slug.clone(),
+                file: format!("{}/{}", opened.settings.folders.tales, tale.file),
+                date: now,
+                warnings,
+            },
+            text,
+        },
+        target: opened.tales.join(&tale.file),
+        replace: true,
     })
 }
 
@@ -815,17 +836,17 @@ fn edit(
 
 // ─── Writing to disk ───
 
-/// Put `text` at `target`: write a temporary file beside it, read it back, check it, then move it
-/// into place (for a new tale, only if nothing is there). Any failure leaves the original as it
-/// was and removes the temporary file. Never through a link, and only inside the tales folder.
-fn place(
-    door: &Door,
-    opened: &Opened,
-    target: &Path,
-    text: &str,
-    replace: bool,
-    reads_as_intended: &dyn Fn(&str) -> bool,
-) -> Result<(), Refusal> {
+/// Put a composed tale on disk: write a temporary file beside it, read it back, check it, then
+/// move it into place (for a new tale, only if nothing is there). Any failure leaves the original
+/// as it was and removes the temporary file. Never through a link, and only inside the tales
+/// folder.
+pub(crate) fn place(door: &Door, opened: &Opened, composed: &Composed) -> Result<(), Refusal> {
+    let Composed {
+        draft,
+        target,
+        replace,
+    } = composed;
+    let (text, replace) = (draft.text.as_str(), *replace);
     let failed = |what: &str, e: &dyn std::fmt::Display| {
         refuse(
             Code::WriteFailed,
@@ -883,9 +904,8 @@ fn place(
     #[cfg(not(test))]
     let _ = door;
     let back = fs::read(&temp).map(|b| String::from_utf8_lossy(&b).into_owned());
-    let good = back
-        .as_deref()
-        .is_ok_and(|b| b == text && reads_as_intended(b));
+    // What the text must read as was checked when it was composed: here it must be that text.
+    let good = back.as_deref().is_ok_and(|b| b == text);
     if !good {
         clean();
         return Err(refuse(
@@ -926,7 +946,7 @@ fn place(
 mod tests {
     use super::*;
     use agent_tale_core::Answers;
-    use std::path::PathBuf;
+    use std::path::Path;
 
     struct Temp(PathBuf);
     impl Drop for Temp {

@@ -104,12 +104,15 @@ pub enum Refresh {
 
 struct Person {
     account: u64,
-    #[cfg_attr(not(test), expect(dead_code, reason = "rust-07d2 names the person"))]
-    login: String,
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "rust-07d2 signs tales with them")
+        expect(
+            dead_code,
+            reason = "GitHub names the person: a commit names no one itself"
+        )
     )]
+    login: String,
+    /// The authors this account writes as; the first when a tale names none.
     authors: Vec<String>,
 }
 
@@ -189,6 +192,11 @@ impl SignIns {
     pub fn github_access(&self, id: u64) -> Option<(Secret, bool)> {
         let held = self.held.get(&id)?;
         Some((held.github.access.clone(), held.asking))
+    }
+
+    /// The authors a sign-in that is held writes as.
+    pub fn authors(&self, id: u64) -> Option<Vec<String>> {
+        Some(self.held.get(&id)?.person.authors.clone())
     }
 
     /// Has this cookie signed someone in already?

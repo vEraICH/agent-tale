@@ -116,7 +116,7 @@ On your own machine, nothing verifies who is calling. Without `--as`, the door b
 
 ## The remote door (so far)
 
-`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D57). **You sign in with your GitHub account, and your assistant can then read the journal:** list, read and search its tales. **Nothing is written yet:** that comes with rust-07d2.
+`agent-tale-mcp --remote` is the door for an assistant that is not on your machine, such as Claude reaching it from Anthropic's cloud (D49 to D57). **You sign in with your GitHub account, and your assistant can then read the journal and send it tales.** A tale or a revision arrives as a **pull request** (D51), and the journal's owner publishes it by merging. **The door cannot publish.**
 
 - **Only Claude's apps can ask** (the Claude apps, and Claude Code). That is built into the door (D54): no other app can ask to sign in, and the door never fetches an address a stranger gives it.
 - **Only the accounts you list get in** (see [Who may sign in](#who-may-sign-in)). GitHub says who a person is; the door compares the account's number with your list.
@@ -141,7 +141,7 @@ It speaks plain HTTP/1.1. It never holds a certificate: the host in front of it 
 | `AGENT_TALE_DOOR_LOG_ADDRESSES` | `yes` adds the caller's address to each log line | `no` | The door does not start |
 | `AGENT_TALE_DOOR_LOOK` | The full path of a folder with your own look for the sign-in pages: see [Your own look](#your-own-look) | The built-in look (empty counts as missing) | The door does not start, naming the file. It never uses the built-in look in its place |
 | `AGENT_TALE_DOOR_REPO` | The journal's repo on GitHub, `owner/name`. The journal sits at the top of the repo | The door does not start | The door does not start: not a name GitHub would take, or an address in place of a name. A repo that is not there, or not yours to read, shows only when someone reads |
-| `AGENT_TALE_DOOR_BRANCH` | The branch the tales are read from | `main` | The door does not start: not a name a branch can have |
+| `AGENT_TALE_DOOR_BRANCH` | The branch the tales are read from, and that pull requests ask to be merged into | `main` | The door does not start: not a name a branch can have, or `tale`, or one that starts with `tale/`, which are the names of the door's own branches |
 | `AGENT_TALE_DOOR_COPY` | The full path of a folder the door may write in, for its copy of the journal: see [On the door's disk](#on-the-doors-disk). A container needs it: our image has no `/tmp` | The system's temporary folder | The door does not start: not a full path, not there, or it cannot write there |
 
 A wrong setting stops the door with one sentence for each, naming the setting and never repeating its value. A name that starts with `AGENT_TALE_DOOR_` but is none of these is refused too, so a misspelt setting is never silently ignored, and nothing like `AGENT_TALE_DOOR_SIGN_IN=off` exists.
@@ -159,7 +159,19 @@ A wrong setting stops the door with one sentence for each, naming the setting an
 
 ### What your assistant can do
 
-The six reading tools and the prompts, exactly as [`--read-only`](#connecting-it) gives them on your own machine: `list_tales`, `read_tale`, `search_tales`, `get_links`, `suggest_links` and `list_authors`. There is no `write_tale` and no `revise_tale`, and every call the door makes about your repo is a `GET`. What a tool returns from a tale is still labelled as somebody's words, to be read as data.
+The six reading tools, as on your own machine: `list_tales`, `read_tale`, `search_tales`, `get_links`, `suggest_links` and `list_authors`. Five more send tales and look after what waits:
+
+| Tool | What it does |
+|---|---|
+| `write_tale` | Sends a new tale, as a pull request. Its fields are the local door's; `author` may be left out |
+| `revise_tale` | Sends a correction, a replacement or a withdrawal, as a pull request. `by` may be left out |
+| `list_waiting` | What waits for the owner: number, kind (new, correction, replacement, withdrawal), title, link |
+| `read_waiting` | One waiting tale as it stands, labelled as data like any tale |
+| `change_waiting` | Changes a waiting tale in the same pull request: the fields given, the rest kept |
+
+The prompts are the local door's, told in this door's words where they speak of publishing: the tale **waits for the journal's owner**, and the assistant gives the link. `assist-tale` keeps its rules and its line. What a tool returns from a tale is labelled as somebody's words, to be read as data.
+
+A tale that is sent is not yet in the journal: the reading tools show what is on the branch.
 
 **Who may read is asked every time.** Being on the list lets a person sign in. Before any tool or prompt answers, GitHub also has to say that this person may read the repo *today*: the door asks for the branch's head commit **with that person's own token**. One answer is used again for that account for 10 seconds, so a burst of calls asks once. The copy the door keeps is shared; the right to read it is not.
 
@@ -180,6 +192,58 @@ The new copy is made beside the old one and then swapped in; a call that is read
 
 For VRA Lab's journal (17 text files), with 150 ms before each of GitHub's answers, the first call takes about 0.8 seconds; after that, about 0.17 seconds when the door has to ask GitHub, and about 0.01 when it asked within 10 seconds.
 
+### How it writes
+
+**The door cannot publish.** It has no code that merges, that moves the journal's branch, or that deletes or overwrites anything it did not make, although the person's token could do these things.
+
+- It writes to branches named `tale/<slug>/<6 random characters>` and to no other. A branch is moved forward only, and only when it still holds what the door just read.
+- The only file it writes is one tale's `.md` file in the tales folder.
+- The commit names no author and no committer, so GitHub names the person who signed in.
+- The one thing it deletes is a branch it made a moment before, when its pull request could not be opened.
+
+**The file is the one the local door writes,** byte for byte, by the same rules (see [The rules the door keeps](#the-rules-the-door-keeps)): the two doors share the code. The door's copy of the journal is never changed by a write.
+
+**Who the author is.** A tale's author, and `by` in a revision, must be one of the authors listed for the account (see [Who may sign in](#who-may-sign-in)). Left out, it is the first one listed. That author needs a file in `authors/`.
+
+**The pull request** is titled `New tale: …`, `Correction: …`, `Replacement: …` or `Withdrawal: …`. Its description holds a few lines about the tale (who, when, its topics and one-line description, or for a revision its kind, reason and reviser), the journal's warnings, **the whole text as markdown**, and a note that the file under "Files changed" is what will be published. A withdrawal shows its reason and no text. GitHub takes 65,536 characters; a longer tale is cut between two paragraphs, and the description says where the rest is.
+
+**A tale cannot act through its description.** On GitHub, `@name` notifies someone, `closes #3` closes an issue when the request is merged, and an HTML comment hides words from the one who approves. In the description, the title and the commit message the door puts a word joiner (U+2060, which shows as nothing) after each `@` and `<`, after a `#` before a digit, after `GH-`, after an `&` that starts an entity and before the number in an `…/issues/3` or `…/pull/3` address. **Never in the tale's file.** A consequence: an address or a mention copied from a description carries the invisible character.
+
+**What counts as waiting** is an open pull request into the journal's branch, from a branch named as above, **in the same repo**. In a public repo a stranger can open one from a fork under such a name: the door does not list, read or change it. The door looks through at most 300 open pull requests into the branch; with that many or more open, it sends nothing until some are closed.
+
+**Changing what waits.** `change_waiting` composes the file again with the changed values, adds one commit to the same branch, and brings the pull request's title and description up to date. A new tale keeps its date and its address, even under a new title. A revision is made again from the published tale, with one mark of the same kind and date; its reason changes only if a new one is given.
+
+- It first composes the file with **no** change. If that does not give the waiting file byte for byte, somebody edited it on GitHub; and for a revision, if the published tale has changed since the request was opened, it cannot be made again from it. In both cases nothing is changed, and the person finishes it on GitHub.
+- A person changes only what waits under one of their own authors.
+- If the branch moved after the door read it, nothing is written: read it again.
+- Who wrote it cannot be changed. `series`, `part`, `model`, `draft` and `answers` belong to a new tale, `reason` to a revision.
+- A tale that ends with `assist-tale`'s or `tell-a-tale`'s line keeps that line: a new text must end with it.
+
+**When it refuses** (each refusal has a code and a sentence):
+
+| Code | When |
+|---|---|
+| The local door's codes | The same rules: an unknown author, a secret, a title that makes no slug, and so on |
+| `not-your-author` | The author named, or the author of what waits, is not one the account writes as |
+| `slug-taken` | A new tale whose slug is published, or waits (the number is given) |
+| `already-waiting` | A revision of a tale that has one waiting: change that one |
+| `slug-too-long` | The slug is over 180 bytes. It is part of a branch's name. A Thai letter or mark is 3 bytes, so a Thai title of about 60 is the most |
+| `cannot-send` | The tale's file is not a `.md` file in the tales folder, or its name cannot be a branch's |
+| `too-many-waiting`, `too-many-writes`, `too-many-pulls`, `try-again` | A limit (see [Its limits](#its-limits)) |
+| `may-not-write` | GitHub says the account may read the repo and not write to it, or the app may not |
+| `no-such-waiting`, `cannot-read` | No waiting tale has that number, or it holds no file the door can read |
+| `line-stays` | The new text drops the line that says how the tale was written |
+| `not-as-composed` | The waiting file was changed by hand, or the published tale has moved on |
+| `branch-moved` | What waits changed while the door was changing it |
+| `github-refused`, `github-silent` | GitHub would not take it, or did not answer. Nothing was sent |
+| `may-have-arrived` | An answer was lost after the door began to write. Look at what waits before trying again |
+
+**When something fails on the way.** The door writes in four steps: the files, the commit, the branch, the pull request. A failure before the branch leaves nothing. If the pull request cannot be opened, the branch is deleted. If the answer about the pull request is lost, the door asks GitHub: a pull request that is there is reported as sent. Otherwise it says `may-have-arrived`, and it deletes its branch only when GitHub says there is no pull request from it. A sign-in that ends in the middle of a write can leave a branch with no pull request: the log says so, and it can be deleted on GitHub.
+
+Once the door has begun to write, it goes on to the end even if the assistant stops waiting.
+
+A new tale takes 7 calls to GitHub when the door has the journal's copy: may this person read, what waits, the commit's tree, the new tree, the commit, the branch and the pull request. With 150 ms before each of GitHub's answers it takes about 1.1 seconds, and about 1.6 when a small journal's copy has to be fetched first.
+
 ### On the door's disk
 
 The door makes one folder of its own in `AGENT_TALE_DOOR_COPY`, named `agent-tale-door-copy-<port>`, that only its user can open. It clears that folder when it starts, touches nothing else there, and does not start if it cannot write there, or if something of that name is a link or a file.
@@ -195,7 +259,7 @@ ann-gh:12345=ann,assistant;bo-gh:678=bo
 ```
 
 - **The number is who the person is; the login is only a label.** A login can be renamed, and then someone else can take the old name. The door goes by the number.
-- **An author** is the name of its file in `authors/`, without `.md`, in any script (`สมชาย-ใจดี`): lowercase letters, digits, `-` and `_`, with no spaces or dots. The first one listed is the default, and a tale may carry any of them and no other. Authors matter when a tale is written (rust-07d2), and whether the file exists is not checked yet. Reading is the same for everyone on the list who GitHub lets read the repo.
+- **An author** is the name of its file in `authors/`, without `.md`, in any script (`สมชาย-ใจดี`): lowercase letters, digits, `-` and `_`, with no spaces or dots. The first one listed is the default, and a tale may carry any of them and no other. An author with no file in `authors/` is refused when a tale is written. Reading is the same for everyone on the list who GitHub lets read the repo; writing needs GitHub to let them write too.
 - Refused: an account with no number or no author, the same number or login twice (logins compare without case), the same author twice in one account, and an empty entry, such as a `;` at the end. The same author may be in two accounts.
 
 **To find an account's number,** write the account without it and run `--remote-check`, which asks GitHub and tells you what to write:
@@ -356,6 +420,10 @@ Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 
 | Calls to GitHub to fetch the journal | 8 at once, apart from the rest; 8 seconds each; one fetch at a time | |
 | A call's wait for a fetch, and then for its turn to read | 20 seconds from its start, the question to GitHub included | Then "try again in a moment"; the fetch goes on |
 | Readings of the journal at once | 2, for the whole door | Each on a thread of its own, so that signing in and `/healthz` are answered meanwhile. A caller who goes away does not free the turn before the reading ends |
+| Writes at once | 1, for the whole door; the next waits, within its own 20 seconds. One with less than 4 seconds left is not begun | So two writes cannot take one slug |
+| Writes for one account | 5 a minute, 30 an hour | Counted when the writing to GitHub begins: a tale refused by the rules does not count |
+| Tales waiting at once | 20, for the whole journal | An owner who is away is not buried |
+| A slug | 180 bytes | It is part of a branch's name |
 | A journal's text files | 800 | GitHub allows 900 reads a minute |
 | One text file | 1 MB | |
 | All its text | 32 MB | |
@@ -377,6 +445,7 @@ Nothing about a person is written to disk (the journal is: see [On the door's di
 
 | What | For how long |
 |---|---|
+| For each account that has written, a count of its writes | 1 minute, and 1 hour |
 | For each sign-in: the GitHub account's number, the login and authors as you wrote them in the settings, GitHub's access and refresh tokens, hashes of the door's code and access token, which app, and when | Until it ends: at most 30 days |
 | The same, for a code not yet swapped | 60 seconds |
 | After a refresh, the new access token itself, to give again if the answer was lost | 30 seconds |
@@ -388,7 +457,7 @@ In the person's own browser there are cookies, each for 10 minutes: one ties the
 
 ### What it writes down
 
-On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. Reading adds one line for each copy fetched, such as `agent-tale-mcp: fetched the journal: 17 files, 45218 bytes, 17 asked of GitHub, 635 ms`, one for a fetch that failed, and, when GitHub refuses, its status alone (`GitHub refused the journal: 404`). **Never a tale's name, a path or the repo's name.** **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
+On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. Reading adds one line for each copy fetched, such as `agent-tale-mcp: fetched the journal: 17 files, 45218 bytes, 17 asked of GitHub, 635 ms`, one for a fetch that failed, and, when GitHub refuses, its status alone (`GitHub refused the journal: 404`). Writing adds `a tale was sent` or `a waiting tale was changed`, and when something fails `GitHub refused a write:` and the status, `GitHub did not answer about a write`, or `a branch with no pull request was left`. **Never a tale's name, title, slug or number, a path or the repo's name.** **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
 
 ### Its chip
 

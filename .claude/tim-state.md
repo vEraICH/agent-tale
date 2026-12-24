@@ -5,20 +5,22 @@
 
 ## Current focus
 
-**rust-07d1: the remote door reads.** #102, Merlin's review of it done and pushed; waiting on Merlin. Next: rust-07d2 (a tale arrives as a pull
-request; a waiting one is changed in place, and the pull request shows the whole tale, readable), after its brief.
+**rust-07d2: a tale arrives as a pull request.** Branch `feat/rust-07d2-write`, a pull request into `develop`; waiting
+on Merlin's review. Next: rust-07d3 (give GitHub's tokens back when a sign-in ends), after its brief.
 
-## This session (2026-12-23 to 24)
+## This session (2026-12-24)
 
-- rust-07f merged (#101, `vra-lab` #6). D57. The door is `crates/agent-tale-mcp/src/remote/`: `reading.rs` (who may
-  read, the one copy, the MCP handler), `fetch.rs` (a commit into a folder), `reading_tests.rs` (stand-in repo).
-- The rule to keep: GitHub is asked, with the person's own token, before every tool and prompt. An older answer never
-  takes the door back to an older commit; a failed fetch never serves the old copy as the new.
+- #102 (rust-07d1) merged. D58. Writing is `crates/agent-tale-mcp/src/remote/writing.rs` (tools, the way to GitHub),
+  `description.rs` (what a pull request says), `writing_tests.rs` (the stand-in's write side, on `reading_tests.rs`).
+- **The line to keep: the door cannot publish.** Writing functions in `github.rs` take only `TaleBranch` and
+  `TalePath`, one function for each thing done. `writing_tests::Rig::only_allowed` is the exact list.
+- `compose_again` cannot see a published tale that changed where the revision covers it: the remote door compares the
+  file at the branch's base commit. Keep both.
+- Not proven: anything against the real GitHub, above all what it does with a word joiner after `@`, `#`, `<`.
 - **VRA Lab's `agent-tale.yaml` still has `extra:`**: the engine in `develop` refuses it (rust-16), so a door built
-  from `develop` cannot read the journal until it goes. Its theme also lacks `theme.yaml` (`agent-tale check`).
+  from `develop` cannot read or write the journal until it goes. Its theme also lacks `theme.yaml`.
 - Run real data against new code: the fixtures passed where the real journal did not.
 - The door has one thread for everyone: anything that reads or removes many files goes on a blocking thread.
-  Measure a cost before writing it off.
 - Tests must end when run as root (Merlin does): try with the Linux image, `--no-fail-fast` (it has no `jq`).
 
 ## Good to know

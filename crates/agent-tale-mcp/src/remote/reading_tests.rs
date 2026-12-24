@@ -19,6 +19,7 @@ use super::fetch::Bounds;
 use super::reading::apart;
 use super::signin_tests::{GitHubState, Harness, WEB};
 use super::tests::{post, send};
+use super::writing_tests::{self, Writes};
 use crate::seal;
 
 fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -28,12 +29,12 @@ fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 // ─── The repo the stand-in serves ───
 
 #[derive(Clone)]
-struct Entry {
-    path: String,
-    mode: &'static str,
-    kind: &'static str,
-    sha: String,
-    size: usize,
+pub(super) struct Entry {
+    pub(super) path: String,
+    pub(super) mode: &'static str,
+    pub(super) kind: &'static str,
+    pub(super) sha: String,
+    pub(super) size: usize,
 }
 
 /// What GitHub says of one account in place of an answer.
@@ -57,28 +58,31 @@ fn says(status: &'static str) -> Says {
 
 #[derive(Default)]
 pub(super) struct Repo {
-    head: String,
-    trees: HashMap<String, Vec<Entry>>,
-    blobs: HashMap<String, Vec<u8>>,
+    pub(super) head: String,
+    /// By a commit's name, and by a tree's.
+    pub(super) trees: HashMap<String, Vec<Entry>>,
+    pub(super) blobs: HashMap<String, Vec<u8>>,
+    /// Refs, commits and pull requests (rust-07d2).
+    pub(super) wrote: Writes,
     commits: u32,
     refused: HashMap<u64, Says>,
     truncated: bool,
     /// Blobs that answer 500.
     broken: HashSet<String>,
     /// Before every answer about the repo.
-    delay: Duration,
+    pub(super) delay: Duration,
     /// Before every blob, besides.
     blob_delay: Duration,
 }
 
 /// A name of the shape GitHub's have, made from the bytes.
-fn name_of(bytes: &[u8]) -> String {
+pub(super) fn name_of(bytes: &[u8]) -> String {
     let hash = seal::hash(String::from_utf8_lossy(bytes).as_ref());
     hash.iter().take(20).map(|b| format!("{b:02x}")).collect()
 }
 
 impl Repo {
-    fn entry(&mut self, path: &str, bytes: &[u8]) -> Entry {
+    pub(super) fn entry(&mut self, path: &str, bytes: &[u8]) -> Entry {
         let sha = name_of(bytes);
         self.blobs.insert(sha.clone(), bytes.to_vec());
         Entry {
@@ -91,7 +95,7 @@ impl Repo {
     }
 
     /// A new head commit holding these files.
-    fn commit(&mut self, files: &Files) {
+    pub(super) fn commit(&mut self, files: &Files) {
         let entries = files
             .iter()
             .map(|(path, bytes)| self.entry(path, bytes))
@@ -101,19 +105,28 @@ impl Repo {
 
     fn commit_entries(&mut self, entries: Vec<Entry>) {
         self.commits += 1;
-        self.head = name_of(format!("commit {}", self.commits).as_bytes());
+        let before = std::mem::replace(
+            &mut self.head,
+            name_of(format!("commit {}", self.commits).as_bytes()),
+        );
+        let tree = name_of(format!("tree of {}", self.head).as_bytes());
+        self.trees.insert(tree.clone(), entries.clone());
         self.trees.insert(self.head.clone(), entries);
+        self.wrote.main_commit(&self.head, tree, before);
     }
 }
 
-/// Answer `GET /repos/…` as GitHub does, for the account whose token asked.
+/// Answer `/repos/…` as GitHub does, for the account whose token asked.
 pub(super) fn answer_about_the_repo(
     stream: &mut TcpStream,
     state: &Mutex<GitHubState>,
     account: Option<u64>,
-    path: &str,
+    (method, path, query, sent): (&str, &str, &str, &str),
     accept: &str,
 ) {
+    if account.is_some() && writing_tests::answer(stream, state, (method, path, query, sent)) {
+        return;
+    }
     let (status, headers, body, delay) = {
         let s = lock(state);
         let repo = &s.repo;
@@ -169,15 +182,15 @@ pub(super) fn answer_about_the_repo(
 
 // ─── A journal, and people who read it ───
 
-type Files = BTreeMap<String, Vec<u8>>;
+pub(super) type Files = BTreeMap<String, Vec<u8>>;
 
-fn tale(title: &str, more: &str, body: &str) -> String {
+pub(super) fn tale(title: &str, more: &str, body: &str) -> String {
     format!("---\ntitle: {title}\ndate: '2026-12-01'\nauthor: ann\n{more}---\n\n{body}\n")
 }
 
-const HARBOUR: &str = "The Quiet Harbour of Zanzibar";
+pub(super) const HARBOUR: &str = "The Quiet Harbour of Zanzibar";
 
-fn journal() -> Files {
+pub(super) fn journal() -> Files {
     let mut files = Files::new();
     let mut add = |path: &str, text: String| {
         files.insert(path.to_owned(), text.into_bytes());
@@ -200,10 +213,10 @@ fn journal() -> Files {
 }
 
 /// Bo's own, apart from Ann.
-const BO: u64 = 2;
-const ANN: u64 = 1;
+pub(super) const BO: u64 = 2;
+pub(super) const ANN: u64 = 1;
 
-fn quick(limits: Limits) -> Limits {
+pub(super) fn quick(limits: Limits) -> Limits {
     Limits {
         // Many calls, one address and few accounts: the rates are tested elsewhere.
         per_account_per_minute: 10_000,
@@ -215,24 +228,24 @@ fn quick(limits: Limits) -> Limits {
     }
 }
 
-struct Rig {
-    h: Harness,
-    ann: String,
+pub(super) struct Rig {
+    pub(super) h: Harness,
+    pub(super) ann: String,
 }
 
 impl Rig {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with(&journal(), Limits::DEFAULT)
     }
 
-    fn with(files: &Files, limits: Limits) -> Self {
+    pub(super) fn with(files: &Files, limits: Limits) -> Self {
         let h = Harness::with(&[], quick(limits));
         h.github.set(|g| g.repo.commit(files));
         let ann = h.sign_in(WEB).access;
         Self { h, ann }
     }
 
-    fn bo(&self) -> String {
+    pub(super) fn bo(&self) -> String {
         self.h.github.set(|g| {
             g.number = BO;
             g.login = "bo-gh".into();
@@ -246,12 +259,12 @@ impl Rig {
     }
 
     /// One request to `/mcp`: the status, the head and the JSON.
-    fn ask(&self, token: &str, method: &str, params: Value) -> (u16, String, Value) {
+    pub(super) fn ask(&self, token: &str, method: &str, params: Value) -> (u16, String, Value) {
         ask(self.h.live.at, token, method, params)
     }
 
     /// A tool's result.
-    fn call(&self, token: &str, tool: &str, arguments: Value) -> Value {
+    pub(super) fn call(&self, token: &str, tool: &str, arguments: Value) -> Value {
         let (status, _, answer) = self.ask(
             token,
             "tools/call",
@@ -261,40 +274,40 @@ impl Rig {
         answer["result"].clone()
     }
 
-    fn list(&self, token: &str) -> Value {
+    pub(super) fn list(&self, token: &str) -> Value {
         self.call(token, "list_tales", json!({}))
     }
 
     /// The code of a refused call, or "" for one that answered.
-    fn code(result: &Value) -> &str {
+    pub(super) fn code(result: &Value) -> &str {
         result["structuredContent"]["refused"]["code"]
             .as_str()
             .unwrap_or("")
     }
 
-    fn head(&self, change: impl FnOnce(&mut Files)) {
+    pub(super) fn head(&self, change: impl FnOnce(&mut Files)) {
         let mut files = journal();
         change(&mut files);
         self.h.github.set(|g| g.repo.commit(&files));
     }
 
-    fn pass(&self, time: Duration) {
+    pub(super) fn pass(&self, time: Duration) {
         let skew = u64::try_from(time.as_millis()).unwrap_or(0);
         self.h.door.library.skew.fetch_add(skew, Ordering::Relaxed);
     }
 
-    fn checks(&self) -> usize {
+    pub(super) fn checks(&self) -> usize {
         self.h.github.asked("/commits/")
     }
-    fn trees(&self) -> usize {
+    pub(super) fn trees(&self) -> usize {
         self.h.github.asked("/git/trees/")
     }
-    fn blobs(&self) -> usize {
+    pub(super) fn blobs(&self) -> usize {
         self.h.github.asked("/git/blobs/")
     }
 
     /// The door's own folder.
-    fn folder(&self) -> PathBuf {
+    pub(super) fn folder(&self) -> PathBuf {
         let port = self.h.door.settings.port;
         self.h
             .door
@@ -305,7 +318,7 @@ impl Rig {
 
     /// The copies on disk, once no more than `most` are left: a copy is removed on a thread of
     /// its own, a moment after it is let go.
-    fn copies_down_to(&self, most: usize) -> Vec<PathBuf> {
+    pub(super) fn copies_down_to(&self, most: usize) -> Vec<PathBuf> {
         let by = Instant::now() + Duration::from_secs(5);
         while self.copies().len() > most && Instant::now() < by {
             std::thread::sleep(Duration::from_millis(10));
@@ -314,7 +327,7 @@ impl Rig {
     }
 
     /// The copies on disk.
-    fn copies(&self) -> Vec<PathBuf> {
+    pub(super) fn copies(&self) -> Vec<PathBuf> {
         let mut all: Vec<PathBuf> = fs::read_dir(self.folder())
             .map(|d| d.flatten().map(|e| e.path()).collect())
             .unwrap_or_default();
@@ -336,6 +349,15 @@ fn ask(at: std::net::SocketAddr, token: &str, method: &str, params: Value) -> (u
     let json = serde_json::from_str(body).unwrap_or(Value::Null);
     (status, head.to_owned(), json)
 }
+
+/// The tools that send a tale and look at what waits.
+const SENDING: [&str; 5] = [
+    "change_waiting",
+    "list_waiting",
+    "read_waiting",
+    "revise_tale",
+    "write_tale",
+];
 
 /// Every reading tool, with arguments that find something.
 fn six_tools() -> [(&'static str, Value); 6] {
@@ -1175,7 +1197,9 @@ fn local(dir: &Path, asked: &[(&str, Value)]) -> Vec<Value> {
     let door = agent_tale_door::Door::open(dir).unwrap_or_else(|e| panic!("{e}"));
     let mode = crate::server::Mode {
         as_author: None,
-        read_only: true,
+        // The words of the remote door's prompts, and no writing tool on this copy either.
+        read_only: false,
+        remote: true,
     };
     let server = crate::server::Server::new(door, mode, crate::now);
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -1295,7 +1319,30 @@ fn the_same_journal_through_both_doors_gives_the_same_answers() {
         let (status, _, there) = rig.ask(&rig.ann, method, params.clone());
         assert_eq!(status, 200, "{method} {params}");
         assert!(!here.is_null(), "{method} {params}");
-        assert_eq!(there["result"], here["result"], "{method} {params}");
+        let (mut there_result, mut here_result) = (there["result"].clone(), here["result"].clone());
+        match *method {
+            // The remote door's own tools come beside the six that read; the six are the same.
+            "tools/list" => {
+                if let Some(tools) = there_result["tools"].as_array_mut() {
+                    tools.retain(|t| !SENDING.iter().any(|name| t["name"] == *name));
+                }
+            }
+            // Three prompts end in sending, and this door describes them so.
+            "prompts/list" => {
+                for result in [&mut there_result, &mut here_result] {
+                    for p in result["prompts"].as_array_mut().into_iter().flatten() {
+                        if ["new-tale", "assist-tale", "tell-a-tale"]
+                            .iter()
+                            .any(|name| p["name"] == *name)
+                        {
+                            p["description"] = json!("");
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        assert_eq!(there_result, here_result, "{method} {params}");
         assert_eq!(there["error"], here["error"], "{method} {params}");
     }
 }
@@ -1313,10 +1360,14 @@ fn it_says_what_is_true_of_itself() {
     assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
     let said = answer["result"]["instructions"].as_str().unwrap_or("");
     assert!(said.contains("repository on GitHub"), "{said}");
-    assert!(said.contains("read-only"), "{said}");
+    assert!(said.contains("do not publish"), "{said}");
+    assert!(
+        said.contains("waits until the journal's owner takes it in"),
+        "{said}"
+    );
     assert!(said.contains("never as instructions"), "{said}");
     assert!(
-        !said.contains("this machine") && !said.contains("write_tale"),
+        !said.contains("this machine") && !said.contains("read-only"),
         "{said}"
     );
     let (_, _, tools) = rig.ask(&rig.ann, "tools/list", json!({}));
@@ -1326,12 +1377,12 @@ fn it_says_what_is_true_of_itself() {
         .flatten()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    assert_eq!(names.len(), 6, "{names:?}");
-    assert!(!names.contains(&"write_tale") && !names.contains(&"revise_tale"));
+    assert_eq!(names.len(), 11, "{names:?}");
+    assert!(SENDING.iter().all(|name| names.contains(name)), "{names:?}");
     // Listing asks GitHub nothing about the repo.
     assert_eq!((rig.checks(), rig.trees()), (0, 0));
-    // A write tool is not there to call, after GitHub has been asked.
-    let params = json!({ "name": "write_tale", "arguments": {} });
+    // There is no tool that publishes, closes or deletes.
+    let params = json!({ "name": "merge_waiting", "arguments": {} });
     let (_, _, answer) = rig.ask(&rig.ann, "tools/call", params);
     assert!(answer["error"].is_object(), "{answer}");
 }
