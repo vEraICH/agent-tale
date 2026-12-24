@@ -1576,8 +1576,13 @@ fn a_write_that_waits_too_long_for_its_turn_is_not_begun() {
         .github
         .set(|g| g.repo.delay = Duration::from_millis(300));
     let results: Vec<Value> = std::thread::scope(|scope| {
+        let asked = rig.h.github.all_asked().len();
         let first = scope.spawn(|| rig.write("First", "x"));
-        std::thread::sleep(Duration::from_millis(100));
+        // A write asks GitHub only once it has its turn.
+        let by = Instant::now() + Duration::from_secs(10);
+        while rig.h.github.all_asked().len() == asked && Instant::now() < by {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let second = rig.write("Second", "x");
         vec![first.join().unwrap_or_else(|_| panic!("broke")), second]
     });

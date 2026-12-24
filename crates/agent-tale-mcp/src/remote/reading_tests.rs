@@ -976,10 +976,12 @@ fn what_github_says_of_the_one_who_fetches_is_not_said_of_another() {
 // ─── A big journal and everyone else ───
 
 /// A journal that takes well over a second to read in a test's build.
+/// Big enough that reading it lasts well over the two requests made meanwhile, and no bigger:
+/// a test's call gives up after 10 seconds, on a small machine that runs the other tests too.
 fn slow_journal() -> Files {
     let mut files = journal();
     let body = "A line about the boats, and [[welcome]] and [[harbour]] again.\n\n".repeat(600);
-    for n in 0..60 {
+    for n in 0..30 {
         let text = tale(&format!("Long {n}"), "", &body);
         files.insert(format!("tales/long-{n}.md"), text.into_bytes());
     }
