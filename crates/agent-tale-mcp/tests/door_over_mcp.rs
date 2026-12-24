@@ -1713,3 +1713,57 @@ fn a_journal_made_by_new_takes_a_tale_through_the_door_as_the_assistant() {
         built.warnings
     );
 }
+
+// ─── The local door's words ───
+
+/// Every word the local door says of itself and hands to an assistant, in each way it can be
+/// started. Recorded before rust-07d2: the remote door has words of its own, and these do not
+/// change by one letter unless a task says so (then `UPDATE_EXPECTED=1`, and read the diff).
+#[test]
+fn the_local_door_s_words_are_what_they_were() {
+    let j = journal("words");
+    let mut said = serde_json::Map::new();
+    for args in [&[][..], &["--as", "ann"], &["--read-only"]] {
+        let mut d = start(&j.0, args);
+        let mut init = d.initialize()["result"].clone();
+        // The version changes with a release, not with the words.
+        init["serverInfo"]["version"] = json!("");
+        let tools = d.request("tools/list", None)["result"]["tools"].clone();
+        let prompts = d.request("prompts/list", None)["result"]["prompts"].clone();
+        let asked = [
+            ("new-tale", json!({})),
+            ("new-tale", json!({ "about": "the harbour" })),
+            ("assist-tale", json!({ "about": "the harbour" })),
+            ("tell-a-tale", json!({})),
+            ("reflect", json!({})),
+            ("find-links", json!({ "slug": "graph-notes" })),
+            ("check-tale", json!({ "text": "About [[nobody]]." })),
+            ("revise-tale", json!({ "slug": "graph-notes" })),
+        ]
+        .map(|(name, arguments)| {
+            json!({ "prompt": name, "arguments": arguments.clone(), "text": d.prompt(name, arguments) })
+        });
+        said.insert(
+            args.join(" "),
+            json!({ "initialize": init, "tools": tools, "prompts": prompts, "asked": asked }),
+        );
+        d.finish();
+    }
+    let now = serde_json::to_string_pretty(&said).unwrap_or_else(|e| panic!("{e}")) + "\n";
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/local-words.json");
+    if std::env::var("UPDATE_EXPECTED").is_ok_and(|v| v == "1") {
+        fs::write(&file, &now).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let recorded = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        now == recorded,
+        "the local door's words changed: {}",
+        now.lines()
+            .zip(recorded.lines())
+            .find(|(a, b)| a != b)
+            .map_or_else(
+                || "in length".to_owned(),
+                |(a, b)| format!("now {a}, was {b}")
+            )
+    );
+}
