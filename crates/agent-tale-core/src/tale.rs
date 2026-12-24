@@ -201,7 +201,8 @@ fn walk_dir(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-pub(crate) fn is_tale_file(path: &Path) -> bool {
+/// Whether a file is read as a tale (or an author): by its name, `.md` or `.mdx` in any case.
+pub fn is_tale_file(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("mdx"))

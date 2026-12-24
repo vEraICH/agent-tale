@@ -1,4 +1,4 @@
-//! The remote door (rust-07b, rust-07c), run as the program: its paths, sign-in that cannot be
+//! The remote door (rust-07b, rust-07c, rust-07d1), run as the program: its paths, sign-in that cannot be
 //! got past, its limits, who is calling, what it writes down, and how it stops. Each test starts
 //! its own door on a port the system picks, so its counters are its own. The whole way through
 //! sign-in needs a stand-in for GitHub, so it is tested inside the program
@@ -6,15 +6,17 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const URL: &str = "https://door.example.com/mcp";
 /// The secret every door here is given, to look for in what it prints.
 const SECRET: &str = "made-up-secret-hunter2";
 /// The other settings it cannot start without.
-const SIGN_IN: [(&str, &str); 3] = [
+const SIGN_IN: [(&str, &str); 4] = [
+    ("AGENT_TALE_DOOR_REPO", "ann-gh/private-journal"),
     ("AGENT_TALE_DOOR_GITHUB_CLIENT_ID", "Iv1.made-up"),
     ("AGENT_TALE_DOOR_GITHUB_CLIENT_SECRET", SECRET),
     ("AGENT_TALE_DOOR_ACCOUNTS", "ann-gh:12345=ann,assistant"),
@@ -24,10 +26,50 @@ fn program() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agent-tale-mcp"))
 }
 
+trait ToItsEnd {
+    /// Run the program to its end, which must come: a door that should have stopped and has not
+    /// is killed, so that no test waits on it for ever.
+    fn to_its_end(&mut self) -> Output;
+}
+
+impl ToItsEnd for Command {
+    fn to_its_end(&mut self) -> Output {
+        let mut child = self
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let by = Instant::now() + Duration::from_secs(60);
+        // What it says is short, well within what a pipe holds, so it cannot wait on us.
+        while child.try_wait().unwrap_or_else(|e| panic!("{e}")).is_none() {
+            if Instant::now() > by {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("the program did not stop");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        child.wait_with_output().unwrap_or_else(|e| panic!("{e}"))
+    }
+}
+
+/// A folder of a door's own, under the build's.
+fn a_folder() -> std::path::PathBuf {
+    static MADE: AtomicU32 = AtomicU32::new(0);
+    let n = MADE.fetch_add(1, Ordering::Relaxed);
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("door-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap_or_else(|e| panic!("{e}"));
+    folder
+}
+
 /// The program with every setting the remote door needs.
 fn configured() -> Command {
     let mut command = program();
-    command.env("AGENT_TALE_DOOR_URL", URL).envs(SIGN_IN);
+    command
+        .env("AGENT_TALE_DOOR_URL", URL)
+        .env("AGENT_TALE_DOOR_COPY", a_folder())
+        .envs(SIGN_IN);
     command
 }
 
@@ -344,8 +386,7 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
             .env(name, value)
             .env("PORT", "0")
             .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+            .to_its_end();
         let err = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.code(), Some(2), "{name}: {err}");
         assert!(
@@ -360,11 +401,7 @@ fn no_setting_flag_or_feature_switches_sign_in_off() {
         vec!["--remote", "--insecure"],
         vec!["--no-sign-in", "--remote"],
     ] {
-        let out = configured()
-            .args(&args)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+        let out = configured().args(&args).stdin(Stdio::null()).to_its_end();
         assert_eq!(out.status.code(), Some(2), "{args:?}");
     }
     // No build feature: the program has none at all.
@@ -787,8 +824,7 @@ fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
         )
         .env("AGENT_TALE_DOOR_LISTEN", "everywhere-please")
         .stdin(Stdio::null())
-        .output()
-        .unwrap_or_else(|e| panic!("{e}"));
+        .to_its_end();
     let err = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "{err}");
     assert!(
@@ -807,8 +843,7 @@ fn a_wrong_setting_stops_it_naming_the_setting_and_never_its_value() {
         .arg("--remote")
         .env_remove("AGENT_TALE_DOOR_URL")
         .stdin(Stdio::null())
-        .output()
-        .unwrap_or_else(|e| panic!("{e}"));
+        .to_its_end();
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("AGENT_TALE_DOOR_URL is not set"));
 }
@@ -840,8 +875,7 @@ fn a_look_that_breaks_a_rule_stops_it_naming_the_file_and_not_the_folder() {
             .env("AGENT_TALE_DOOR_LOOK", &folder)
             .env("HTTPS_PROXY", "http://127.0.0.1:1")
             .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+            .to_its_end();
         let err = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.code(), Some(code), "{mode}: {err}");
         assert!(err.contains(&said), "{mode}: {err}");
@@ -865,8 +899,7 @@ fn it_does_not_start_without_each_setting_for_signing_in() {
             .env("PORT", "0")
             .env_remove(name)
             .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+            .to_its_end();
         let err = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.code(), Some(2), "{name}: {err}");
         assert!(err.contains(&format!("{name} is not set")), "{err}");
@@ -900,8 +933,7 @@ fn the_client_secret_appears_in_no_output() {
             .env(name, value)
             .env(nowhere.0, nowhere.1)
             .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+            .to_its_end();
         let text = [out.stdout, out.stderr].concat();
         let text = String::from_utf8_lossy(&text).into_owned();
         assert_ne!(out.status.code(), Some(0), "{mode} {name}: {text}");
@@ -922,6 +954,132 @@ fn the_client_secret_appears_in_no_output() {
     for text in [all, log] {
         assert!(!text.contains("hunter2"), "{text}");
     }
+}
+
+// ─── The journal's repo and its copy (rust-07d1) ───
+
+#[test]
+fn a_wrong_repo_branch_or_copy_folder_stops_the_door_and_is_not_repeated() {
+    for (name, value) in [
+        (
+            "AGENT_TALE_DOOR_REPO",
+            "https://github.com/ann-gh/private-journal",
+        ),
+        ("AGENT_TALE_DOOR_BRANCH", "two words"),
+        ("AGENT_TALE_DOOR_COPY", "relative/folder"),
+        ("AGENT_TALE_DOOR_COPY", "/no/such/folder/private"),
+    ] {
+        let out = configured()
+            .arg("--remote")
+            .env("PORT", "0")
+            .env(name, value)
+            .stdin(Stdio::null())
+            .to_its_end();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(2), "{name}: {err}");
+        assert!(err.contains(name), "{err}");
+        assert!(!err.contains(value), "{err}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn it_does_not_start_when_it_cannot_write_its_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = a_folder();
+    let shut = std::fs::Permissions::from_mode(0o500);
+    std::fs::set_permissions(&folder, shut).unwrap_or_else(|e| panic!("{e}"));
+    // Root writes where the mode says nobody may: there is nothing to refuse then.
+    if std::fs::write(folder.join("writable-after-all"), "").is_ok() {
+        eprintln!("skipped: this user can write a folder whose mode is 0500");
+        return;
+    }
+    for mode in ["--remote", "--remote-check"] {
+        let out = configured()
+            .arg(mode)
+            .env("PORT", "0")
+            .env("AGENT_TALE_DOOR_COPY", &folder)
+            .env("HTTPS_PROXY", "http://127.0.0.1:1")
+            .stdin(Stdio::null())
+            .to_its_end();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{mode}: {err}");
+        assert!(
+            err.contains("AGENT_TALE_DOOR_COPY: the door cannot write there"),
+            "{mode}: {err}"
+        );
+        assert!(!err.contains("listens"), "{mode}: {err}");
+    }
+    let open = std::fs::Permissions::from_mode(0o700);
+    std::fs::set_permissions(&folder, open).unwrap_or_else(|e| panic!("{e}"));
+}
+
+#[test]
+fn it_clears_its_own_folder_at_start_and_touches_nothing_else() {
+    let folder = a_folder();
+    let own = folder.join("agent-tale-door-copy-0");
+    std::fs::create_dir_all(own.join("7/tales")).unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(own.join("7/tales/old.md"), "old").unwrap_or_else(|e| panic!("{e}"));
+    std::fs::write(folder.join("someone-elses"), "kept").unwrap_or_else(|e| panic!("{e}"));
+    let setting = folder.to_string_lossy().into_owned();
+    let r = Remote::start(&[("AGENT_TALE_DOOR_COPY", &setting)]);
+    assert_eq!(r.status("GET", "/healthz", &[]), 200);
+    let inside = std::fs::read_dir(&own).map(Iterator::count);
+    assert_eq!(inside.ok(), Some(0), "not cleared");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&own).map(|m| m.permissions().mode() & 0o777);
+        assert_eq!(mode.ok(), Some(0o700), "others on the machine may read it");
+    }
+    assert_eq!(
+        std::fs::read_to_string(folder.join("someone-elses")).ok(),
+        Some("kept".to_owned())
+    );
+    drop(r);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_place_of_its_folder_stops_it_and_is_not_followed() {
+    let folder = a_folder();
+    let elsewhere = a_folder();
+    std::fs::write(elsewhere.join("kept"), "kept").unwrap_or_else(|e| panic!("{e}"));
+    std::os::unix::fs::symlink(&elsewhere, folder.join("agent-tale-door-copy-0"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let out = configured()
+        .arg("--remote")
+        .env("PORT", "0")
+        .env("AGENT_TALE_DOOR_COPY", &folder)
+        .stdin(Stdio::null())
+        .to_its_end();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{err}");
+    assert!(err.contains("AGENT_TALE_DOOR_COPY"), "{err}");
+    assert!(elsewhere.join("kept").is_file());
+}
+
+#[test]
+fn the_check_says_the_repo_is_not_asked_about_and_names_neither_it_nor_the_folder() {
+    let folder = a_folder();
+    let out = configured()
+        .arg("--remote-check")
+        .env("PORT", "0")
+        .env("AGENT_TALE_DOOR_COPY", &folder)
+        .env("HTTPS_PROXY", "http://127.0.0.1:1")
+        .stdin(Stdio::null())
+        .to_its_end();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("the repo itself is not asked about"), "{err}");
+    assert!(err.contains("can write its copy of the journal"), "{err}");
+    assert!(!err.contains("private-journal"), "{err}");
+    let name = folder.file_name().map(|n| n.to_string_lossy().into_owned());
+    assert!(!err.contains(&name.unwrap_or_default()), "{err}");
+    // It left nothing behind.
+    assert_eq!(
+        std::fs::read_dir(&folder).map(Iterator::count).ok(),
+        Some(0)
+    );
 }
 
 // ─── Stopping ───
@@ -997,8 +1155,7 @@ fn on_a_chip_without_the_instructions_the_local_door_works_and_the_remote_door_s
             .env("PORT", "0")
             .env(deny[0].0, deny[0].1)
             .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("{e}"));
+            .to_its_end();
         let err = String::from_utf8_lossy(&out.stderr);
         assert_eq!(out.status.code(), Some(1), "{mode}: {err}");
         assert!(

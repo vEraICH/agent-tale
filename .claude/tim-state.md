@@ -5,16 +5,21 @@
 
 ## Current focus
 
-**rust-07f: a door with its own look.** In review: `feat/rust-07f-look` here, and `door-look` in `vEraICH/vra-lab`
-(VRA Lab's folder, Merlin's files, unchanged). Next: the first real sign-in (Vashira with Merlin), then rust-07d.
+**rust-07d1: the remote door reads.** #102, Merlin's review of it done and pushed; waiting on Merlin. Next: rust-07d2 (a tale arrives as a pull
+request; a waiting one is changed in place, and the pull request shows the whole tale, readable), after its brief.
 
-## This session (2026-12-23)
+## This session (2026-12-23 to 24)
 
-- rust-07c2 merged (#100). The door is `crates/agent-tale-mcp/src/remote/`: `look.rs` (built-in look, an owner's
-  folder), `pages.rs` (the words), `oauth.rs`, `signin_tests.rs` (stand-in GitHub). D53 to D56.
-- A look changes how a page appears; a stylesheet can still hide or add words, so it is trusted like the door.
-- Open, for Merlin: fonts and `mask` pictures get 403 at `127.0.0.1` (their `Origin`); `img-src 'self'` makes a
-  browser ask for `/favicon.ico`.
+- rust-07f merged (#101, `vra-lab` #6). D57. The door is `crates/agent-tale-mcp/src/remote/`: `reading.rs` (who may
+  read, the one copy, the MCP handler), `fetch.rs` (a commit into a folder), `reading_tests.rs` (stand-in repo).
+- The rule to keep: GitHub is asked, with the person's own token, before every tool and prompt. An older answer never
+  takes the door back to an older commit; a failed fetch never serves the old copy as the new.
+- **VRA Lab's `agent-tale.yaml` still has `extra:`**: the engine in `develop` refuses it (rust-16), so a door built
+  from `develop` cannot read the journal until it goes. Its theme also lacks `theme.yaml` (`agent-tale check`).
+- Run real data against new code: the fixtures passed where the real journal did not.
+- The door has one thread for everyone: anything that reads or removes many files goes on a blocking thread.
+  Measure a cost before writing it off.
+- Tests must end when run as root (Merlin does): try with the Linux image, `--no-fail-fast` (it has no `jq`).
 
 ## Good to know
 

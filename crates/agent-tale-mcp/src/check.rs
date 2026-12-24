@@ -1,15 +1,14 @@
-//! `--remote-check` (rust-07b, rust-07c1): what is right and what is wrong, one line each. It
-//! reads the settings, checks the chip, asks <https://api.github.com/zen> once, and asks GitHub
-//! about each listed account, with no token. It listens on nothing.
-//!
-//! This is the only part of the remote door that calls out: the running door never does.
+//! `--remote-check` (rust-07b, rust-07c1, rust-07d1): what is right and what is wrong, one line
+//! each. It reads the settings, tries the folder for the journal's copy, checks the chip, asks
+//! <https://api.github.com/zen> once, and asks GitHub about each listed account, with no token. It
+//! listens on nothing.
 
 use std::process::ExitCode;
 use std::time::Duration;
 
 use crate::accounts::{self, Named};
 use crate::github;
-use crate::remote::{PREFIX, Settings, environment, secure_connections_here};
+use crate::remote::{PREFIX, Settings, can_write, environment, secure_connections_here};
 
 /// Where GitHub answers questions.
 const API: &str = "https://api.github.com";
@@ -40,6 +39,22 @@ pub fn run() -> ExitCode {
                     },
                     s.port
                 ),
+            );
+            say(
+                true,
+                "the journal's repo and branch are written as GitHub writes them",
+            );
+            let writable = can_write(&s.copy);
+            say(
+                writable,
+                if writable {
+                    "the door can write its copy of the journal where it is told to"
+                } else {
+                    "AGENT_TALE_DOOR_COPY: the door cannot write there"
+                },
+            );
+            eprintln!(
+                "note   the repo itself is not asked about: that needs a signed-in person's token"
             );
         }
         Err(wrong) => {

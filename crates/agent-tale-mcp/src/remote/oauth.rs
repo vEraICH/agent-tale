@@ -38,6 +38,8 @@ use crate::wire;
 pub const AUTHORIZE_PATH: &str = "/authorize";
 pub const CALLBACK_PATH: &str = "/callback";
 pub const TOKEN_PATH: &str = "/token";
+/// Nothing is there: a browser asks for it by itself.
+const FAVICON_PATH: &str = "/favicon.ico";
 pub const SERVER_METADATA_PATH: &str = "/.well-known/oauth-authorization-server";
 
 /// The cookie that ties the consent page's form to the browser it was shown in.
@@ -120,6 +122,8 @@ pub fn serves(path: &str) -> bool {
         || path.strip_prefix(METADATA_PATH) == Some(MCP_PATH)
         // The pages' stylesheet and font.
         || path.starts_with(look::PREFIX)
+        // A browser asks for it beside the pages: it must not spend `/mcp`'s count.
+        || path == FAVICON_PATH
 }
 
 /// An answer from `/token`: JSON that is never kept.
@@ -302,6 +306,7 @@ impl Door {
             };
         }
         match (path, method) {
+            (FAVICON_PATH, _) => plain_answer(StatusCode::NOT_FOUND, ""),
             (AUTHORIZE_PATH, Method::GET) => self.consent(&request),
             (AUTHORIZE_PATH, Method::POST) => self.decide(request).await,
             (AUTHORIZE_PATH, _) => not_allowed("GET, POST"),
