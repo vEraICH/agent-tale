@@ -106,8 +106,17 @@ pub struct Copy {
 struct Folder(PathBuf);
 
 impl Drop for Folder {
+    /// Removing many files takes a while, and the last holder may be on the thread that answers
+    /// everyone: the removal is given a thread of its own.
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let folder = std::mem::take(&mut self.0);
+        let remove = move || {
+            let _ = fs::remove_dir_all(folder);
+        };
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => drop(runtime.spawn_blocking(remove)),
+            Err(_) => remove(),
+        }
     }
 }
 
@@ -449,4 +458,33 @@ async fn bring(
         fetched.asked += usize::from(asked);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_copy_is_removed_on_a_thread_of_its_own() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .build()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let dir =
+            std::env::temp_dir().join(format!("agent-tale-mcp-remove-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir(&dir).unwrap_or_else(|e| panic!("{e}"));
+        runtime.block_on(async {
+            // The one thread there is for it is busy, so the removal has to wait for it.
+            let (end, ended) = std::sync::mpsc::channel::<()>();
+            let busy = tokio::task::spawn_blocking(move || ended.recv());
+            drop(Folder(dir.clone()));
+            assert!(dir.exists(), "it was removed where it was let go");
+            let _ = end.send(());
+            let _ = busy.await;
+            // Behind it in the line.
+            let _ = tokio::task::spawn_blocking(|| ()).await;
+            assert!(!dir.exists());
+        });
+    }
 }

@@ -30,7 +30,8 @@ use rmcp::model::{
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::json;
-use tokio::sync::{Semaphore, watch};
+use tokio::runtime::Handle;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 use super::fetch::{self, Copy, Source, Why};
 use super::{Limits, Log};
@@ -50,13 +51,17 @@ pub struct Asking {
 
 /// Why a call gets nothing from the journal.
 #[derive(Debug, Clone, std::marker::Copy, PartialEq, Eq)]
-enum Stop {
+pub(super) enum Stop {
     SignedOut,
     /// GitHub's token was being renewed under the call.
     Renewing,
     StillFetching,
     /// No turn to ask GitHub came free.
     Busy,
+    /// No turn to read the journal came free.
+    Reading,
+    /// The reading itself broke.
+    Broken,
     GitHub(Said),
     Journal(Why),
 }
@@ -75,7 +80,9 @@ impl Stop {
     fn code(self) -> &'static str {
         match self {
             Self::SignedOut => "signed-out",
-            Self::Renewing | Self::StillFetching | Self::Busy => "try-again",
+            Self::Renewing | Self::StillFetching | Self::Busy | Self::Reading | Self::Broken => {
+                "try-again"
+            }
             Self::GitHub(Said::NotAllowed(_) | Said::SignedOut) => "cannot-open",
             Self::GitHub(Said::Wait(..)) => "github-says-wait",
             Self::GitHub(Said::Silent(_)) => "github-silent",
@@ -101,6 +108,12 @@ impl Stop {
             }
             Self::Busy => {
                 return "The door is busy asking GitHub: try again in a moment.".to_owned();
+            }
+            Self::Reading => {
+                return "The door is busy reading the journal: try again in a moment.".to_owned();
+            }
+            Self::Broken => {
+                return "The door could not read the journal: try again in a moment.".to_owned();
             }
             Self::GitHub(Said::NotAllowed(_) | Said::SignedOut) => {
                 return "This account cannot open the journal's repository on GitHub, or the \
@@ -210,6 +223,8 @@ pub struct Library {
     check_turns: Arc<Semaphore>,
     /// Calls that fetch, at once.
     fetch_turns: Arc<Semaphore>,
+    /// Readings of a copy, at once.
+    reading_turns: Arc<Semaphore>,
     copies: Mutex<Copies>,
     /// Seconds the tests say have passed besides.
     #[cfg(test)]
@@ -273,6 +288,7 @@ impl Library {
             checked: Mutex::default(),
             check_turns: Arc::new(Semaphore::new(limits.checks_at_once)),
             fetch_turns: Arc::new(Semaphore::new(limits.fetches_at_once)),
+            reading_turns: Arc::new(Semaphore::new(limits.readings_at_once)),
             copies: Mutex::default(),
             #[cfg(test)]
             skew: std::sync::atomic::AtomicU64::new(0),
@@ -478,6 +494,23 @@ impl Library {
         }
     }
 
+    /// A turn to read a copy, or none before `until`.
+    async fn reading_turn(
+        &self,
+        until: tokio::time::Instant,
+    ) -> Result<OwnedSemaphorePermit, Stop> {
+        let turn = Arc::clone(&self.reading_turns).acquire_owned();
+        match tokio::time::timeout_at(until, turn).await {
+            Ok(Ok(turn)) => Ok(turn),
+            _ => Err(Stop::Reading),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn reading_turns(&self) -> Arc<Semaphore> {
+        Arc::clone(&self.reading_turns)
+    }
+
     /// Fetch `commit` with this person's token, on a task of its own: it goes on though the
     /// request that began it is answered.
     fn start(
@@ -581,6 +614,21 @@ impl Library {
     }
 }
 
+/// Run `work` on a thread of its own: a big journal takes seconds to read, and the door answers
+/// everyone on one. `turn` goes with the work, not with the caller, so a caller who goes away does
+/// not free it.
+pub(super) async fn apart<T: Send + 'static>(
+    turn: OwnedSemaphorePermit,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Stop> {
+    tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        work()
+    })
+    .await
+    .map_err(|_| Stop::Broken)
+}
+
 /// The MCP server behind sign-in: the reading tools and the prompts of `--read-only`, each after
 /// GitHub has said this person may read.
 #[derive(Clone)]
@@ -599,8 +647,11 @@ impl Reading {
         }
     }
 
-    /// The copy this request may read.
-    async fn open(&self, context: &RequestContext<RoleServer>) -> Result<Arc<Copy>, Stop> {
+    /// The copy this request may read, and its turn to read it.
+    async fn open(
+        &self,
+        context: &RequestContext<RoleServer>,
+    ) -> Result<(Arc<Copy>, OwnedSemaphorePermit), Stop> {
         let who = context
             .extensions
             .get::<hyper::http::request::Parts>()
@@ -610,7 +661,11 @@ impl Reading {
         // The whole of the wait, the question to GitHub included, is within the request time.
         let until = tokio::time::Instant::now() + self.library.limits.fetch_wait;
         let (commit, asked) = self.library.may_read(&who).await?;
-        self.library.copy(&who, commit, asked, until).await
+        let copy = self.library.copy(&who, commit, asked, until).await?;
+        let turn = self.library.reading_turn(until).await?;
+        // The waiting may have outlasted GitHub's answer: it is asked again if so.
+        self.library.may_read(&who).await?;
+        Ok((copy, turn))
     }
 }
 
@@ -677,10 +732,17 @@ impl ServerHandler for Reading {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        match self.open(&context).await {
-            Ok(copy) => copy.server.call_tool(request, context).await,
-            Err(stop) => Ok(stop.result().into()),
-        }
+        let answered = match self.open(&context).await {
+            Ok((copy, turn)) => {
+                let runtime = Handle::current();
+                apart(turn, move || {
+                    runtime.block_on(copy.server.call_tool(request, context))
+                })
+                .await
+            }
+            Err(stop) => Err(stop),
+        };
+        answered.unwrap_or_else(|stop| Ok(stop.result().into()))
     }
 
     async fn get_prompt(
@@ -688,12 +750,21 @@ impl ServerHandler for Reading {
         request: GetPromptRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
-        match self.open(&context).await {
-            Ok(copy) => copy.server.get_prompt(request, context).await,
-            Err(stop) => Err(ErrorData::invalid_request(
+        let answered = match self.open(&context).await {
+            Ok((copy, turn)) => {
+                let runtime = Handle::current();
+                apart(turn, move || {
+                    runtime.block_on(copy.server.get_prompt(request, context))
+                })
+                .await
+            }
+            Err(stop) => Err(stop),
+        };
+        answered.unwrap_or_else(|stop| {
+            Err(ErrorData::invalid_request(
                 stop.sentence(),
                 Some(json!({ "code": stop.code() })),
-            )),
-        }
+            ))
+        })
     }
 }

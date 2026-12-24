@@ -8,13 +8,15 @@ use std::io::Write;
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use tokio::sync::Semaphore;
 
 use super::Limits;
 use super::fetch::Bounds;
+use super::reading::apart;
 use super::signin_tests::{GitHubState, Harness, WEB};
 use super::tests::{post, send};
 use crate::seal;
@@ -299,6 +301,16 @@ impl Rig {
             .settings
             .copy
             .join(format!("agent-tale-door-copy-{port}"))
+    }
+
+    /// The copies on disk, once no more than `most` are left: a copy is removed on a thread of
+    /// its own, a moment after it is let go.
+    fn copies_down_to(&self, most: usize) -> Vec<PathBuf> {
+        let by = Instant::now() + Duration::from_secs(5);
+        while self.copies().len() > most && Instant::now() < by {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        self.copies()
     }
 
     /// The copies on disk.
@@ -714,10 +726,13 @@ fn a_hostile_tree_writes_nothing_outside_the_copy() {
         }
         let mut link = g.repo.entry("tales/link.md", b"/etc/passwd");
         link.mode = "120000";
+        // A blob's name goes into an address: one that is not a name is never asked for.
+        let mut elsewhere = g.repo.entry("tales/elsewhere.md", b"elsewhere");
+        elsewhere.sha = "../../../user".to_owned();
         let mut module = g.repo.entry("tales/module", b"a submodule");
         module.mode = "160000";
         module.kind = "commit";
-        entries.extend([link, module]);
+        entries.extend([link, module, elsewhere]);
         g.repo.commit_entries(entries);
     });
     assert_eq!(Rig::code(&rig.list(&rig.ann)), "");
@@ -735,12 +750,13 @@ fn a_hostile_tree_writes_nothing_outside_the_copy() {
     assert!(!Path::new("/etc/x.md").exists());
     let escaped = name_of(b"escaped");
     let asked = rig.h.github.all_asked();
+    assert!(!asked.iter().any(|line| line.contains("..")), "{asked:?}");
     assert!(
         !asked.iter().any(|line| line.contains(&escaped)),
         "{asked:?}"
     );
     assert!(
-        rig.h.printed().contains("11 left out"),
+        rig.h.printed().contains("12 left out"),
         "{}",
         rig.h.printed()
     );
@@ -754,6 +770,22 @@ fn walk(dir: &Path, found: &mut Vec<PathBuf>) {
             found.push(entry.path());
         }
     }
+}
+
+#[test]
+fn a_blob_longer_than_the_tree_said_is_not_taken() {
+    let rig = Rig::new();
+    rig.h.github.set(|g| {
+        let mut entries: Vec<Entry> = journal().iter().map(|(p, b)| g.repo.entry(p, b)).collect();
+        let text = tale("Long", "", &"x".repeat(2_000));
+        let mut long = g.repo.entry("tales/long.md", text.as_bytes());
+        long.size = 5;
+        entries.push(long);
+        g.repo.commit_entries(entries);
+    });
+    let result = rig.list(&rig.ann);
+    assert_eq!(Rig::code(&result), "github-silent", "{result}");
+    assert!(rig.copies_down_to(0).is_empty());
 }
 
 // ─── 6. A fetch that fails ───
@@ -792,7 +824,7 @@ fn a_fetch_that_fails_half_way_keeps_the_old_copy_whole() {
     assert!(!result.to_string().contains("Welcome"), "{result}");
     assert!(rig.h.github.all_asked().len() > old.len());
     // The half-made copy is gone, and the old one is as it was.
-    assert_eq!(rig.copies(), old_copy);
+    assert_eq!(rig.copies_down_to(old_copy.len()), old_copy);
     let mut after = Vec::new();
     walk(&old_copy[0], &mut after);
     assert_eq!(after, before);
@@ -826,7 +858,7 @@ fn a_call_that_is_reading_the_old_copy_finishes_on_it() {
     assert_eq!(rig.copies().len(), 2);
     assert!(old.join("tales/welcome.md").is_file() && !old.join("tales/new.md").exists());
     drop(held);
-    assert_eq!(rig.copies().len(), 1);
+    assert_eq!(rig.copies_down_to(1).len(), 1);
     assert!(!old.exists());
 }
 
@@ -907,7 +939,7 @@ fn what_github_says_of_the_one_who_fetches_is_not_said_of_another() {
     });
     let (ann, other) = std::thread::scope(|s| {
         let ann = s.spawn(|| rig.list(&rig.ann));
-        std::thread::sleep(Duration::from_millis(450));
+        std::thread::sleep(Duration::from_millis(100));
         let other = s.spawn(|| rig.list(&bo));
         (
             ann.join().unwrap_or_default(),
@@ -917,6 +949,121 @@ fn what_github_says_of_the_one_who_fetches_is_not_said_of_another() {
     assert_eq!(Rig::code(&ann), "cannot-open", "{ann}");
     assert_eq!(Rig::code(&other), "", "{other}");
     assert_eq!(Rig::code(&rig.list(&rig.ann)), "cannot-open");
+}
+
+// ─── A big journal and everyone else ───
+
+/// A journal that takes well over a second to read in a test's build.
+fn slow_journal() -> Files {
+    let mut files = journal();
+    let body = "A line about the boats, and [[welcome]] and [[harbour]] again.\n\n".repeat(600);
+    for n in 0..60 {
+        let text = tale(&format!("Long {n}"), "", &body);
+        files.insert(format!("tales/long-{n}.md"), text.into_bytes());
+    }
+    files
+}
+
+#[test]
+fn a_slow_reading_does_not_stop_the_door() {
+    let rig = Rig::with(&slow_journal(), Limits::DEFAULT);
+    assert_eq!(Rig::code(&rig.list(&rig.ann)), "");
+    let started = Instant::now();
+    std::thread::scope(|s| {
+        let reading = s.spawn(|| {
+            let answer = rig.list(&rig.ann);
+            (answer, started.elapsed())
+        });
+        // So that the reading is under way.
+
+        std::thread::sleep(Duration::from_millis(200));
+        for path in ["/healthz", "/callback"] {
+            let asked = Instant::now();
+            let answer = send(rig.h.live.at, "GET", path, &[], "");
+            let waited = asked.elapsed();
+            assert!(answer.starts_with("HTTP/1.1 "), "{path}: {answer}");
+            assert!(waited < Duration::from_millis(200), "{path}: {waited:?}");
+        }
+        assert!(!reading.is_finished(), "the reading was over too soon");
+        let (answer, took) = reading.join().unwrap_or_else(|_| panic!("no answer"));
+        assert_eq!(Rig::code(&answer), "", "{answer}");
+        eprintln!("the reading took {took:?}");
+    });
+}
+
+#[test]
+fn a_call_waits_for_one_of_two_turns_and_is_then_told_to_try_again() {
+    let limits = Limits {
+        fetch_wait: Duration::from_secs(2),
+        ..Limits::DEFAULT
+    };
+    let rig = Rig::with(&journal(), limits);
+    let turns = rig.h.door.library.reading_turns();
+    assert_eq!(turns.available_permits(), 2);
+    let one = Arc::clone(&turns).try_acquire_owned().ok();
+    // One turn is left.
+    assert_eq!(Rig::code(&rig.list(&rig.ann)), "");
+    let other = Arc::clone(&turns).try_acquire_owned().ok();
+    assert!(one.is_some() && other.is_some());
+    let started = Instant::now();
+    let result = rig.list(&rig.ann);
+    assert!(started.elapsed() >= Duration::from_millis(1_900));
+    assert_eq!(Rig::code(&result), "try-again", "{result}");
+    assert!(result.to_string().contains("busy reading"), "{result}");
+    assert_tells_nothing(&rig, &result);
+    let params = json!({ "name": "reflect", "arguments": {} });
+    let (_, _, answer) = rig.ask(&rig.ann, "prompts/get", params);
+    assert_eq!(answer["error"]["data"]["code"], "try-again", "{answer}");
+    drop(other);
+    assert_eq!(Rig::code(&rig.list(&rig.ann)), "");
+}
+
+#[test]
+fn github_is_asked_again_when_the_wait_for_a_turn_outlasts_its_answer() {
+    let rig = Rig::new();
+    let turns = rig.h.door.library.reading_turns();
+    let both = turns.try_acquire_many_owned(2).ok();
+    let result = std::thread::scope(|s| {
+        let call = s.spawn(|| rig.list(&rig.ann));
+        // The copy is made, and the call is in line for a turn.
+        while rig.blobs() < 5 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        rig.h.github.set(|g| {
+            g.repo.refused.insert(ANN, says("404 Not Found"));
+        });
+        rig.pass(Duration::from_secs(11));
+        drop(both);
+        call.join().unwrap_or_default()
+    });
+    assert_eq!(Rig::code(&result), "cannot-open", "{result}");
+    assert_tells_nothing(&rig, &result);
+    assert_eq!(rig.checks(), 2);
+}
+
+#[test]
+fn a_caller_who_goes_away_does_not_free_the_turn() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap_or_else(|e| panic!("{e}"));
+    runtime.block_on(async {
+        let turns = Arc::new(Semaphore::new(1));
+        let turn = Arc::clone(&turns).try_acquire_owned();
+        let turn = turn.unwrap_or_else(|e| panic!("{e}"));
+        let (began, has_begun) = tokio::sync::oneshot::channel();
+        let (end, ended) = std::sync::mpsc::channel::<()>();
+        let call = tokio::spawn(apart(turn, move || {
+            let _ = began.send(());
+            let _ = ended.recv();
+        }));
+        let _ = has_begun.await;
+        call.abort();
+        assert!(call.await.is_err(), "the caller has gone");
+        assert_eq!(turns.available_permits(), 0, "the work goes on");
+        let _ = end.send(());
+        assert!(turns.acquire().await.is_ok());
+    });
 }
 
 // ─── 8. The limits ───
@@ -961,7 +1108,7 @@ fn each_limit_stops_the_fetch() {
             rig.blobs() <= 1,
             "{words}: only the settings may be asked for"
         );
-        assert!(rig.copies().is_empty(), "{words}");
+        assert!(rig.copies_down_to(0).is_empty(), "{words}");
         // The commit does not get better by asking: it is not fetched again.
         assert_eq!(Rig::code(&rig.list(&rig.ann)), "journal-not-read");
         assert_eq!(rig.trees(), 1, "{words}");
@@ -1009,7 +1156,7 @@ fn a_tree_github_cut_short_and_a_repo_that_is_no_journal_are_said_so() {
         let result = rig.list(&rig.ann);
         assert_eq!(Rig::code(&result), "journal-not-read", "{settings}");
         assert_tells_nothing(&rig, &result);
-        assert!(rig.copies().is_empty());
+        assert!(rig.copies_down_to(0).is_empty());
         // Put right, it is read.
         rig.head(|_| {});
         rig.pass(Duration::from_secs(11));

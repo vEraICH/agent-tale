@@ -5,7 +5,7 @@
 
 ## Current focus
 
-**rust-07d1: the remote door reads.** In review: `feat/rust-07d1-read`. Next: rust-07d2 (a tale arrives as a pull
+**rust-07d1: the remote door reads.** #102, Merlin's review of it done and pushed; waiting on Merlin. Next: rust-07d2 (a tale arrives as a pull
 request; a waiting one is changed in place, and the pull request shows the whole tale, readable), after its brief.
 
 ## This session (2026-12-23 to 24)
@@ -17,6 +17,9 @@ request; a waiting one is changed in place, and the pull request shows the whole
 - **VRA Lab's `agent-tale.yaml` still has `extra:`**: the engine in `develop` refuses it (rust-16), so a door built
   from `develop` cannot read the journal until it goes. Its theme also lacks `theme.yaml` (`agent-tale check`).
 - Run real data against new code: the fixtures passed where the real journal did not.
+- The door has one thread for everyone: anything that reads or removes many files goes on a blocking thread.
+  Measure a cost before writing it off.
+- Tests must end when run as root (Merlin does): try with the Linux image, `--no-fail-fast` (it has no `jq`).
 
 ## Good to know
 

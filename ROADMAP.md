@@ -32,7 +32,7 @@ A stranger starts a journal in five minutes, and a tale written from a phone rea
 | 2 | **Front desk on the theme engine**, as VRA Lab's own theme and the first custom one. It shows which values belong to a theme and which to a journal | rust-16 | VRA Lab builds to the same pages as before |
 | 3 | **The default theme**, as an ordinary theme built into the program: three styles (`modern`, `news`, `diary`), Thai from the first version. `agent-tale new`. **Done, 21 Dec** (the tests move off Front desk after VRA Lab's repo has moved: rust-18) | rust-09 | A new journal builds from nothing on a clean machine |
 | 4 | More systems (the table below) | rust-08 | Each download verifies and runs |
-| 5 | The remote door: sign-in, a tale arrives as a commit with its author, limits on size and rate | rust-07 | A tale written from a phone reaches VRA Lab |
+| 5 | The remote door: sign-in, a tale arrives as a pull request with its author, limits on size and rate | rust-07 | A tale written from a phone reaches VRA Lab |
 | 6 | A quick-start page, then the release | rust-14 | Someone who is not us follows it without help |
 
 The order is 1 to 6. The theme engine comes first because the default theme would otherwise be built on ground we

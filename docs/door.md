@@ -176,6 +176,8 @@ The six reading tools and the prompts, exactly as [`--read-only`](#connecting-it
 
 The new copy is made beside the old one and then swapped in; a call that is reading the old one finishes on it. There is one fetch at a time, and the other callers wait for it. A fetch that takes longer than 20 seconds goes on by itself, and the caller is told to try again in a moment. If it fails, the caller is told, and **the old copy is never given in place of the new one.** A commit that does not read as a journal (bad settings, over a limit) is not fetched again; the next commit is.
 
+**Reading.** Every call reads the journal's files afresh, which takes longer the bigger the journal is: a few milliseconds at VRA Lab's size, several seconds near the limits. Two calls are read at once, for the whole door, and the next waits its turn. If its wait outlasts GitHub's answer, GitHub is asked again before it reads.
+
 For VRA Lab's journal (17 text files), with 150 ms before each of GitHub's answers, the first call takes about 0.8 seconds; after that, about 0.17 seconds when the door has to ask GitHub, and about 0.01 when it asked within 10 seconds.
 
 ### On the door's disk
@@ -352,7 +354,8 @@ Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 
 | Calls to GitHub to sign in | 4 at once (one more waits 1 second, then 503), 8 seconds for a whole sign-in or refresh, 64 KiB read, no redirect followed | Claude gives up on `/token` after 10 seconds. While GitHub hangs, the rest of the door answers as ever |
 | Questions about who may read | 4 at once, apart from those; 8 seconds each; an answer is used for 10 seconds | A slow fetch does not stop them, and they do not stop a sign-in |
 | Calls to GitHub to fetch the journal | 8 at once, apart from the rest; 8 seconds each; one fetch at a time | |
-| A call's wait for a fetch | 20 seconds from its start, the question to GitHub included | Then "try again in a moment"; the fetch goes on |
+| A call's wait for a fetch, and then for its turn to read | 20 seconds from its start, the question to GitHub included | Then "try again in a moment"; the fetch goes on |
+| Readings of the journal at once | 2, for the whole door | Each on a thread of its own, so that signing in and `/healthz` are answered meanwhile. A caller who goes away does not free the turn before the reading ends |
 | A journal's text files | 800 | GitHub allows 900 reads a minute |
 | One text file | 1 MB | |
 | All its text | 32 MB | |

@@ -536,6 +536,8 @@ pub struct Limits {
     pub checks_at_once: usize,
     /// Calls to GitHub at once for fetching the journal, apart from the sign-ins' calls.
     pub fetches_at_once: usize,
+    /// Readings of the journal at once, for the whole door.
+    pub readings_at_once: usize,
     /// How long a call waits for a fetch, from its start, before it is told to try again. The
     /// fetch goes on.
     pub fetch_wait: Duration,
@@ -571,6 +573,7 @@ impl Limits {
         fresh: Duration::from_secs(10),
         checks_at_once: 4,
         fetches_at_once: 8,
+        readings_at_once: 2,
         // Within the request time.
         fetch_wait: Duration::from_secs(20),
         bounds: fetch::Bounds::DEFAULT,

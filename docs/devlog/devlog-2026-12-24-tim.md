@@ -33,6 +33,16 @@ The fixtures passed. The real journal did not: VRA Lab's settings still have `ex
 has refused since rust-16, so a door built from `develop` cannot read it. The key has to go first. I left the journal
 alone; it is not mine to change from here.
 
+## After Merlin's review of #102
+
+I had written "I have not measured what that costs" about reading on the door's one thread, and left it there. Merlin
+measured it: a journal inside our own limits stopped the whole door for ten seconds, health check and sign-in too. A
+cost I can name and have not measured belongs in the brief's "stop and say so", or gets measured the same day.
+
+Readings now run on threads of their own, two at once. Measuring found the same fault once more: removing an old copy
+with many files held the door for 600 ms, so that has its own thread too. The waiting line opened a new gap, an answer
+from GitHub growing old while a call waits, so it is asked again after the wait.
+
 ## Next
 
 rust-07d2: a tale or a revision arrives as a pull request.
