@@ -10,7 +10,7 @@ show; and `extra` gone (rust-16). Front desk, VRA Lab's theme, is on this engine
 program**, `default`, with its three styles, `modern`, `news` and `diary` (rust-09a to 09c), each in light and dark:
 an ordinary theme under this contract, loaded through the same code as a theme in a folder.
 
-**Still the plan:** distributing themes (0.4.0). Where this page says what a theme
+**Still the plan:** distributing themes (0.6.0). Where this page says what a theme
 or a journal *will* do, it is marked so.
 
 ## The idea: a journal says what it means, a theme decides how it looks
@@ -142,7 +142,7 @@ theme:
 - **Which theme is used**, first match wins: `--theme <folder>` on the command line, then the journal's own theme
   folder, then the theme built into the program (`default`). A folder given with `--theme` that does not exist is an
   error; it never falls back to the built-in theme. A journal does not name a theme: that comes with distributing
-  themes, in 0.4.0.
+  themes, in 0.6.0.
 
 ## The contract, version 1
 
@@ -339,7 +339,7 @@ The policy, the one line every page carries:
 
 A page loads only from its own site, pictures included: nothing is loaded from another site, so neither a theme nor
 a tale can carry a tracking picture (Vashira, 20 Dec, rust-15a). So no theme can embed a video from another site or
-load an outside font. **This may be opened up in 0.4.0**, when distributing themes is designed; it is strict on
+load an outside font. **This may be opened up in 0.6.0**, when distributing themes is designed; it is strict on
 purpose until then (Vashira, 20 Dec).
 
 ## The journal's vocabulary
@@ -377,4 +377,4 @@ as a template gets them" above. Built in rust-16.
 
 ## Not decided yet
 
-1. **Distributing themes**, and whether the fixed policy opens: 0.4.0.
+1. **Distributing themes**, and whether the fixed policy opens: 0.6.0.
