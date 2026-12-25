@@ -216,6 +216,7 @@ fn main() -> ExitCode {
         Mode {
             as_author,
             read_only,
+            remote: false,
         },
         now,
     );

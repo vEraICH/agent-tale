@@ -6,7 +6,7 @@
 //! Nothing GitHub sends is trusted: a path that is not a plain relative name is left out, as are
 //! links and submodules; and every limit is checked before anything it guards is done.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -96,10 +96,25 @@ impl Why {
 pub struct Copy {
     pub commit: String,
     pub server: Server,
-    /// Held, not read: it goes when the copy does.
-    _folder: Folder,
+    /// The journal's tales folder, as a path in the repo.
+    pub tales: String,
+    /// Every path the commit has under that folder: files, folders and links, those the copy
+    /// leaves out included.
+    pub in_tales: HashSet<String>,
+    /// It goes when the copy does.
+    folder: Folder,
     /// Each text file's blob, and where it is here.
     blobs: HashMap<String, PathBuf>,
+}
+
+impl Copy {
+    /// The bytes of the file at `path` in the repo, as this commit has it: a text file the copy
+    /// holds, or `None`.
+    pub fn text_of(&self, path: &str) -> Option<Vec<u8>> {
+        is_plain(path)
+            .then(|| fs::read(self.folder.0.join(path)).ok())
+            .flatten()
+    }
 }
 
 /// A folder that is removed with everything in it when dropped.
@@ -277,6 +292,13 @@ pub async fn fetch(
     )
     .await?;
 
+    let tales = folders.tales.trim_end_matches('/').to_owned();
+    let under_tales = format!("{tales}/");
+    let in_tales = entries
+        .iter()
+        .filter(|e| e.path.starts_with(&under_tales))
+        .map(|e| e.path.clone())
+        .collect();
     let commit_dir = dir.clone();
     let server = tokio::task::spawn_blocking(move || {
         for picture in pictures {
@@ -289,7 +311,8 @@ pub async fn fetch(
         let door = Door::open(&commit_dir).map_err(|_| Why::BadJournal)?;
         let mode = Mode {
             as_author: None,
-            read_only: true,
+            read_only: false,
+            remote: true,
         };
         Ok(Server::new(door, mode, crate::now))
     })
@@ -298,7 +321,9 @@ pub async fn fetch(
     let copy = Copy {
         commit,
         server,
-        _folder: folder,
+        tales,
+        in_tales,
+        folder,
         blobs,
     };
     Ok((copy, fetched))

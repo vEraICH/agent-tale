@@ -26,10 +26,12 @@ use std::path::{Path, PathBuf};
 use agent_tale_core::journal::{self, Contents, Failure, Opened, Report};
 use agent_tale_core::{Answers, Date, Revision, RevisionKind};
 
+mod again;
 mod read;
 mod write;
 mod yaml;
 
+pub use again::Changes;
 pub use read::{
     AuthorShown, AuthorSummary, Links, ListFilter, SearchHit, Suggestion, TaleRead, TaleRef,
     TaleSummary,
@@ -100,6 +102,8 @@ pub enum Code {
     CannotEdit,
     /// The disk refused, or what was written did not read back as intended. Nothing changed.
     WriteFailed,
+    /// A tale that waits is not what the door would write: it cannot be composed again.
+    NotAsComposed,
 }
 
 impl Code {
@@ -124,6 +128,7 @@ impl Code {
             Self::ThroughALink => "through-a-link",
             Self::CannotEdit => "cannot-edit",
             Self::WriteFailed => "write-failed",
+            Self::NotAsComposed => "not-as-composed",
         }
     }
 }
@@ -138,6 +143,14 @@ pub struct Done {
     pub date: Date,
     /// Warnings about this tale (a broken wikilink, a merged topic); it was written.
     pub warnings: Vec<String>,
+}
+
+/// A tale as the door decided it, not placed anywhere: what [`Done`] would say, and the file's
+/// whole text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    pub done: Done,
+    pub text: String,
 }
 
 /// A new tale.
@@ -283,7 +296,40 @@ impl Door {
     /// Write a new tale, dated `now`, by the rules.
     pub fn write_tale(&self, tale: &NewTale, now: Date) -> Result<Done, Refusal> {
         let (opened, contents, report) = self.journal()?;
-        write::new_tale(self, &opened, &contents, &report, tale, now)
+        let composed = write::compose_new(&opened, &contents, &report, tale, None, now)?;
+        write::place(self, &opened, &composed)?;
+        Ok(composed.draft.done)
+    }
+
+    /// The file of the tale with this slug, as a path in the journal (`tales/x.md`), if it has
+    /// one.
+    pub fn file_of(&self, slug: &str) -> Result<Option<String>, Refusal> {
+        let (opened, contents, _) = self.journal()?;
+        let folder = opened.settings.folders.tales.trim_end_matches('/');
+        Ok(contents
+            .tales
+            .iter()
+            .find(|t| t.slug == slug)
+            .map(|t| format!("{folder}/{}", t.file)))
+    }
+
+    /// The site's address, when the journal's settings give one.
+    pub fn site_address(&self) -> Option<String> {
+        let (opened, _, _) = self.journal().ok()?;
+        opened.settings.address.clone()
+    }
+
+    /// The slug of the author called `name` (by slug or name), as a tale would name them: the
+    /// same rule as writing.
+    pub fn author_slug(&self, name: &str, role: &str) -> Result<String, Refusal> {
+        let (_, contents, _) = self.journal()?;
+        write::author_rule(&contents, name, role)
+    }
+
+    /// The file [`Door::write_tale`] would write, by the same rules; nothing is written.
+    pub fn compose_tale(&self, tale: &NewTale, now: Date) -> Result<Draft, Refusal> {
+        let (opened, contents, report) = self.journal()?;
+        write::compose_new(&opened, &contents, &report, tale, None, now).map(|c| c.draft)
     }
 
     /// What the door would refuse in a cover and its words, in plain words; nothing is written.
@@ -300,7 +346,33 @@ impl Door {
     /// Revise a tale, dated `now`, by the rules: its mark is added, nothing else is lost.
     pub fn revise_tale(&self, revise: &Revise, now: Date) -> Result<Done, Refusal> {
         let (opened, contents, report) = self.journal()?;
-        write::revise(self, &opened, &contents, &report, revise, now)
+        let composed = write::compose_revision(&opened, &contents, &report, revise, now)?;
+        write::place(self, &opened, &composed)?;
+        Ok(composed.draft.done)
+    }
+
+    /// The file [`Door::revise_tale`] would write, by the same rules; nothing is written.
+    pub fn compose_revision(&self, revise: &Revise, now: Date) -> Result<Draft, Refusal> {
+        let (opened, contents, report) = self.journal()?;
+        write::compose_revision(&opened, &contents, &report, revise, now).map(|c| c.draft)
+    }
+
+    /// A tale that waits, composed again with `changes`: `waiting` is its file as it stands and
+    /// `address` the slug it has. This journal is the published one. A new tale keeps its date
+    /// and its address; a revision is made again from the published tale, with one mark of the
+    /// same kind and date. Refused when composing it with no change does not give `waiting` byte
+    /// for byte. Nothing is written.
+    ///
+    /// For a revision, the caller must know that the published tale is still the one `waiting`
+    /// was made from: a change to it that the revision covers cannot be seen from here.
+    pub fn compose_again(
+        &self,
+        address: &str,
+        waiting: &str,
+        changes: &Changes,
+    ) -> Result<Draft, Refusal> {
+        let (opened, contents, report) = self.journal()?;
+        again::compose(&opened, &contents, &report, address, waiting, changes)
     }
 }
 

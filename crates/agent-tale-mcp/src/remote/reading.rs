@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use rmcp::handler::server::common::reject_cursor;
 use rmcp::handler::server::router::prompt::PromptRouter;
 use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
     CacheScope, CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock,
     GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult, ListToolsResult,
@@ -34,6 +35,7 @@ use tokio::runtime::Handle;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 use super::fetch::{self, Copy, Source, Why};
+use super::writing::Writing;
 use super::{Limits, Log};
 use crate::github::{GitHub, Said};
 use crate::seal::{self, Secret};
@@ -77,7 +79,7 @@ impl From<Why> for Stop {
 }
 
 impl Stop {
-    fn code(self) -> &'static str {
+    pub(super) fn code(self) -> &'static str {
         match self {
             Self::SignedOut => "signed-out",
             Self::Renewing | Self::StillFetching | Self::Busy | Self::Reading | Self::Broken => {
@@ -86,14 +88,14 @@ impl Stop {
             Self::GitHub(Said::NotAllowed(_) | Said::SignedOut) => "cannot-open",
             Self::GitHub(Said::Wait(..)) => "github-says-wait",
             Self::GitHub(Said::Silent(_)) => "github-silent",
-            Self::GitHub(Said::Moved(_) | Said::NoSuchBranch(_)) | Self::Journal(_) => {
+            Self::GitHub(Said::Moved(_) | Said::Rejected(_)) | Self::Journal(_) => {
                 "journal-not-read"
             }
         }
     }
 
     /// In plain words. No tale, no title, no name of the repo, no path.
-    fn sentence(self) -> String {
+    pub(super) fn sentence(self) -> String {
         let why = match self {
             Self::SignedOut => {
                 return "GitHub no longer lets this door act for you: sign in again.".to_owned();
@@ -132,7 +134,7 @@ impl Stop {
                         door's owner has to change its setting."
                     .to_owned();
             }
-            Self::GitHub(Said::NoSuchBranch(_)) => {
+            Self::GitHub(Said::Rejected(_)) => {
                 return "GitHub has no such branch of the journal's repository, or the repository \
                         is empty: the door's owner has to look."
                     .to_owned();
@@ -312,7 +314,7 @@ impl Library {
         Instant::now() + skew
     }
 
-    fn token(&self, sign_in: u64) -> Option<Secret> {
+    pub(super) fn token(&self, sign_in: u64) -> Option<Secret> {
         lock(&self.sign_ins).github_access(sign_in).map(|(t, _)| t)
     }
 
@@ -320,8 +322,26 @@ impl Library {
         Arc::clone(lock(&self.checked).entry(account).or_default())
     }
 
+    /// The authors a sign-in writes as.
+    pub(super) fn authors(&self, sign_in: u64) -> Option<Vec<String>> {
+        lock(&self.sign_ins).authors(sign_in)
+    }
+
+    pub(super) fn github(&self) -> Arc<GitHub> {
+        Arc::clone(&self.github)
+    }
+
+    /// The journal's repo and branch.
+    pub(super) fn journal(&self) -> (String, String) {
+        (self.repo.clone(), self.branch.clone())
+    }
+
+    pub(super) fn log(&self) -> Log {
+        self.log.clone()
+    }
+
     /// GitHub said 401 to `used`. The sign-in ends, unless its token has been renewed since.
-    fn refused_token(&self, sign_in: u64, used: &Secret) {
+    pub(super) fn refused_token(&self, sign_in: u64, used: &Secret) {
         let mut sign_ins = lock(&self.sign_ins);
         if let Some((current, renewing)) = sign_ins.github_access(sign_in)
             && !renewing
@@ -334,7 +354,7 @@ impl Library {
     }
 
     /// What a call whose token GitHub refused is told: 401 if its sign-in has ended.
-    fn after_refusal(&self, who: &Asking) -> Stop {
+    pub(super) fn after_refusal(&self, who: &Asking) -> Stop {
         if self.token(who.sign_in).is_some() {
             return Stop::Renewing;
         }
@@ -359,15 +379,19 @@ impl Library {
     }
 
     /// May this person read the repo today? The head commit of the branch, and when GitHub was
-    /// asked for it.
-    async fn may_read(&self, who: &Asking) -> Result<(Arc<str>, Instant), Stop> {
+    /// asked for it. `anew`: a commit named a moment ago will not do, and GitHub is asked.
+    pub(super) async fn may_read(
+        &self,
+        who: &Asking,
+        anew: bool,
+    ) -> Result<(Arc<str>, Instant), Stop> {
         let arrived = self.now();
         let cell = self.cell(who.account);
         // One question at a time for one account: the others wait, and take its answer.
         let mut held = cell.lock().await;
         if let Some(last) = &*held {
             let now = self.now();
-            let fresh = now.saturating_duration_since(last.asked) < self.limits.fresh;
+            let fresh = !anew && now.saturating_duration_since(last.asked) < self.limits.fresh;
             let waited_for_it = last.answered >= arrived;
             let kept = |answer: &Result<Arc<str>, Said>| {
                 answer
@@ -431,7 +455,7 @@ impl Library {
 
     /// The copy of `commit`, which GitHub named when asked at `asked`: the one in hand, or the
     /// one being fetched, or a new fetch.
-    async fn copy(
+    pub(super) async fn copy(
         self: &Arc<Self>,
         who: &Asking,
         commit: Arc<str>,
@@ -495,7 +519,7 @@ impl Library {
     }
 
     /// A turn to read a copy, or none before `until`.
-    async fn reading_turn(
+    pub(super) async fn reading_turn(
         &self,
         until: tokio::time::Instant,
     ) -> Result<OwnedSemaphorePermit, Stop> {
@@ -629,21 +653,50 @@ pub(super) async fn apart<T: Send + 'static>(
     .map_err(|_| Stop::Broken)
 }
 
-/// The MCP server behind sign-in: the reading tools and the prompts of `--read-only`, each after
-/// GitHub has said this person may read.
+/// The prompts that end in sending a tale, as this door describes them: the local door's words say
+/// it publishes, and this one does not.
+const REMOTE_PROMPTS: [(&str, &str); 3] = [
+    (
+        "new-tale",
+        "Write a new tale with your assistant's help: it asks what the tale is about and who it \
+         is for, shows related tales, offers questions, checks your text and sends it when you \
+         say so, to wait for the journal's owner. Your words stay yours.",
+    ),
+    (
+        "assist-tale",
+        "Have your assistant draft a tale from what you tell it: it asks first, drafts the whole \
+         tale without inventing anything about you, changes what you ask, and sends it when you \
+         approve, to wait for the journal's owner, ending with a line that tells readers an \
+         assistant drafted it and you approved it.",
+    ),
+    (
+        "tell-a-tale",
+        "Experimental. Tell a tale by speaking: the assistant tidies what you said \
+         (punctuation, paragraphs, fillers) without changing your words, reads it back, and \
+         sends it when you approve, to wait for the journal's owner, marked as spoken by you and \
+         transcribed by an assistant.",
+    ),
+];
+
+/// The MCP server behind sign-in: the reading tools and the prompts, and the tools that send a
+/// tale to wait for the journal's owner; each after GitHub has said this person may read.
 #[derive(Clone)]
 pub struct Reading {
     library: Arc<Library>,
     tools: Arc<ToolRouter<Server>>,
     prompts: Arc<PromptRouter<Server>>,
+    writing: Arc<Writing>,
+    writes: Arc<ToolRouter<Writing>>,
 }
 
 impl Reading {
-    pub fn new(library: Arc<Library>) -> Self {
+    pub fn new(library: Arc<Library>, writing: Writing) -> Self {
         Self {
             library,
             tools: Arc::new(Server::read_tools()),
             prompts: Arc::new(Server::prompt_router()),
+            writing: Arc::new(writing),
+            writes: Arc::new(Writing::router()),
         }
     }
 
@@ -660,11 +713,11 @@ impl Reading {
             .ok_or(Stop::SignedOut)?;
         // The whole of the wait, the question to GitHub included, is within the request time.
         let until = tokio::time::Instant::now() + self.library.limits.fetch_wait;
-        let (commit, asked) = self.library.may_read(&who).await?;
+        let (commit, asked) = self.library.may_read(&who, false).await?;
         let copy = self.library.copy(&who, commit, asked, until).await?;
         let turn = self.library.reading_turn(until).await?;
         // The waiting may have outlasted GitHub's answer: it is asked again if so.
-        self.library.may_read(&who).await?;
+        self.library.may_read(&who, false).await?;
         Ok((copy, turn))
     }
 }
@@ -696,9 +749,12 @@ impl ServerHandler for Reading {
     ) -> Result<ListToolsResult, ErrorData> {
         reject_cursor(request.as_ref())?;
         let hints = cache_hints(&context);
+        let mut tools = self.tools.list_all();
+        tools.extend(self.writes.list_all());
+        tools.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(ListToolsResult {
             result_type: Some(ResultType::COMPLETE),
-            tools: self.tools.list_all(),
+            tools,
             meta: None,
             next_cursor: None,
             ttl_ms: hints.then_some(0),
@@ -713,9 +769,15 @@ impl ServerHandler for Reading {
     ) -> Result<ListPromptsResult, ErrorData> {
         reject_cursor(request.as_ref())?;
         let hints = cache_hints(&context);
+        let mut prompts = self.prompts.list_all();
+        for prompt in &mut prompts {
+            if let Some((_, words)) = REMOTE_PROMPTS.iter().find(|(n, _)| *n == prompt.name) {
+                prompt.description = Some((*words).to_owned());
+            }
+        }
         Ok(ListPromptsResult {
             result_type: Some(ResultType::COMPLETE),
-            prompts: self.prompts.list_all(),
+            prompts,
             meta: None,
             next_cursor: None,
             ttl_ms: hints.then_some(0),
@@ -724,7 +786,10 @@ impl ServerHandler for Reading {
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        self.tools.get(name).cloned()
+        self.tools
+            .get(name)
+            .or_else(|| self.writes.get(name))
+            .cloned()
     }
 
     async fn call_tool(
@@ -732,6 +797,11 @@ impl ServerHandler for Reading {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
+        // What sends and what waits has a way of its own: it takes its turns itself.
+        if self.writes.get(&request.name).is_some() {
+            let call = ToolCallContext::new(self.writing.as_ref(), request, context);
+            return self.writes.call(call).await;
+        }
         let answered = match self.open(&context).await {
             Ok((copy, turn)) => {
                 let runtime = Handle::current();
