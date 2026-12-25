@@ -41,9 +41,6 @@ after that `[` too. The review also found that nothing tested that a change coun
 Then I wrote the phrase into the message of the commit that fixed it, and GitHub ran no checks for that commit. It is
 the one thing in this task the real GitHub has shown: the phrase counts in the middle of a sentence.
 
-Then I wrote the phrase into the message of the commit that fixed it, and GitHub ran no checks for that commit. It is
-the one thing in this task the real GitHub has shown: the phrase counts in the middle of a sentence.
-
 ## What is not proven
 
 Nothing here has spoken to the real GitHub. The stand-in answers as GitHub's documents say, and the tests check the
