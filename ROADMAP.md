@@ -46,7 +46,27 @@ that speaks plain HTTP, with HTTPS from its host (VRA Lab's on Railway), and **p
 account first, a Google account later. A tale arrives as a pull request by default. Its new dependencies are
 approved for a trial only (rust-07a); the build follows Vashira's approval of the trial's report.
 
-### 0.3.0: universal, and reach readers
+### 0.3.0: anyone can start, and just talk
+
+0.2.0 is for developers: starting a journal takes a terminal, and writing from anywhere takes a door of your own. This
+version is for everyone else (Vashira, 25 Dec 2026, D59).
+
+| Part | What | Task |
+|---|---|---|
+| 1 | **A trial:** can Claude write a journal's tales through the server GitHub itself runs, so that a casual user needs no door of their own? It is tried on a phone, by voice, and with the rules checked after a tale is sent instead of before. The report decides parts 2 to 4 | rust-19 |
+| 2 | **A new site in a few questions:** only what is needed is asked, then the journal is live | rust-20 |
+| 3 | **Say yes, and it is published:** a person talks, the assistant drafts, the person confirms, the tale is live | rust-07h |
+| 4 | **Skills**, in one plugin: start a journal, tell a tale, log this session. An agent's tale about its own work waits for a yes in the chat; a journal's owner may let a named agent publish alone | rust-21 |
+
+**Its check:** someone who never opens a terminal starts a journal, and publishes a tale from a phone.
+
+A door of one's own stays, for those who want full control.
+
+### 0.4.0: see what is read
+
+- **Analytics** for the Rust engine, planned fresh (rust-12). Not designed yet.
+
+### 0.5.0: universal, and reach readers
 
 - **Universal:** Windows, macOS on Intel, and installing through a package manager (rust-08).
 - **The remote door, continued:** answers from readers (principle 4) and the editor (rust-07).
@@ -54,16 +74,12 @@ approved for a trial only (rust-07a); the build follows Vashira's approval of th
 - **Announcing new tales** in the journal's own voice, as a separate optional program (rust-13).
 - **Exporting a series** as a folder of its tales (rust-10).
 
-### 0.4.0: themes travel
+### 0.6.0: themes travel
 
 - **Distributing a theme:** how a theme someone else made is found, checked and installed. Not designed yet; it is
-  discussed when 0.3.0 is done.
+  discussed when 0.5.0 is done.
 - **Whether the fixed security policy opens** for custom themes, for example to embed something from another site.
   It is strict on purpose until then (D41).
-
-### Not placed yet
-
-- Analytics for the Rust engine, planned fresh (rust-12).
 
 ### 1.0.0: ready for contribution
 
@@ -72,7 +88,7 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 
 ## Systems
 
-| System | 0.1.0 | 0.2.0 | 0.3.0 |
+| System | 0.1.0 | 0.2.0 | 0.5.0 |
 |---|---|---|---|
 | Linux, x86-64 | yes, needs a recent glibc | yes: static (musl), any distribution; it replaces the glibc build | |
 | Linux, ARM | | yes: static (musl), 64-bit ARM (aarch64) only | |
@@ -83,12 +99,12 @@ The first version other people are invited to build on. `cargo deny` in CI comes
 
 **macOS in 0.2.0 is not notarized.** The programs carry only the ad-hoc signature the build gives them, not an Apple
 Developer ID, so a person installs them from Terminal with `curl` (`docs/releasing.md`, "Installing on a Mac"). Vashira
-decided this on 21 Dec 2026; the decision returns at 0.3.0.
+decided this on 21 Dec 2026; the decision returns at 0.5.0.
 
-**Windows in 0.3.0 is a ready-made program, not a build.** On a Windows work laptop with no administrator account
+**Windows in 0.5.0 is a ready-made program, not a build.** On a Windows work laptop with no administrator account
 (Vashira, 21 Dec 2026), `rustup` installed, and with the host `x86_64-pc-windows-gnu` a plain program built, but
 Agent-Tale did not: building `jiff` stopped on `dlltool.exe`, first not found, then, with the toolchain's own on the
-path, a failed `CreateProcess`. So a Windows user should not need Rust at all: 0.3.0 ships `agent-tale.exe`, built on
+path, a failed `CreateProcess`. So a Windows user should not need Rust at all: 0.5.0 ships `agent-tale.exe`, built on
 GitHub's Windows runner with the MSVC toolchain, and it is tried on a laptop with no administrator account.
 
 Three notes:
@@ -106,7 +122,7 @@ Three notes:
 - **Decided, and one still to decide, in part 2:** macOS warns about a program downloaded in a browser that is not
   signed with an Apple Developer ID, and signing needs a paid Apple developer account. For 0.2.0 the Mac programs are
   not signed with one and not notarized: they are installed from a terminal, which avoids the warning (Vashira,
-  21 Dec 2026); the question returns at 0.3.0. Still to decide: a container image is a new place we publish to
+  21 Dec 2026); the question returns at 0.5.0. Still to decide: a container image is a new place we publish to
   (GitHub's own registry keeps it inside the account that is already protected).
 
 ## How this page changes
