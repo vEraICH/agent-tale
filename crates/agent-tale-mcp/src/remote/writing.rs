@@ -31,11 +31,12 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use super::description::{self, Kind};
 use super::fetch::Copy;
+use super::giveback::Access;
 use super::reading::{Asking, Library, Stop, apart};
 use super::{Limits, Rate};
 use crate::github::{GitHub, MOST_SLUG, Said, TaleBranch, TalePath, Waiting};
 use crate::prompts::{ASSISTED, SPOKEN};
-use crate::seal::{self, Secret};
+use crate::seal;
 use crate::server::{AnswersArg, MAX_SLUG, NoArgs, RemoteReviseArgs, RemoteWriteArgs, chars_over};
 
 /// Pages of open pull requests that are looked through.
@@ -138,7 +139,7 @@ impl From<No> for Fail {
 struct Job {
     library: Arc<Library>,
     github: Arc<GitHub>,
-    token: Secret,
+    token: Access,
     who: Asking,
     repo: String,
     branch: String,
@@ -192,7 +193,7 @@ impl Job {
         let mut all = Vec::new();
         for page in 1..=PAGES {
             let (found, more) = self.get(self.github.waiting(
-                &self.token,
+                self.token.secret(),
                 &self.repo,
                 &self.branch,
                 page,
@@ -227,14 +228,14 @@ impl Job {
     fn head_of(&self, branch: &TaleBranch) -> Result<String, Fail> {
         self.get(
             self.github
-                .branch_head(&self.token, &self.repo, branch, self.by()),
+                .branch_head(self.token.secret(), &self.repo, branch, self.by()),
         )
     }
 
     fn file_at(&self, path: &TalePath, at: &str) -> Result<Option<Vec<u8>>, Fail> {
         self.get(
             self.github
-                .file_at(&self.token, &self.repo, path, at, self.by()),
+                .file_at(self.token.secret(), &self.repo, path, at, self.by()),
         )
     }
 
@@ -246,12 +247,13 @@ impl Job {
         text: &str,
         message: &str,
     ) -> Result<String, Fail> {
-        let base = self.get(
-            self.github
-                .tree_of(&self.token, &self.repo, parent, self.by()),
-        )?;
+        let base =
+            self.get(
+                self.github
+                    .tree_of(self.token.secret(), &self.repo, parent, self.by()),
+            )?;
         let tree = self.get(self.github.create_tree(
-            &self.token,
+            self.token.secret(),
             &self.repo,
             &base,
             path,
@@ -259,7 +261,7 @@ impl Job {
             self.by(),
         ))?;
         self.get(self.github.create_commit(
-            &self.token,
+            self.token.secret(),
             &self.repo,
             message,
             &tree,
@@ -274,7 +276,7 @@ impl Job {
         let by = Instant::now() + self.github_time;
         if let Err(said) = self
             .github
-            .delete_branch(&self.token, &self.repo, branch, by)
+            .delete_branch(self.token.secret(), &self.repo, branch, by)
         {
             let status = said.status().map_or_else(String::new, |s| format!(": {s}"));
             self.library.log().say(&format!(
@@ -293,12 +295,14 @@ impl Job {
     ) -> Result<(u64, String), Fail> {
         if let Err(said) =
             self.github
-                .create_branch(&self.token, &self.repo, branch, commit, self.by())
+                .create_branch(self.token.secret(), &self.repo, branch, commit, self.by())
         {
             // An answer that was lost may hide a branch that was made: look, and take it back.
             if matches!(said, Said::Silent(_)) {
                 let by = Instant::now() + self.github_time;
-                let made = self.github.branch_head(&self.token, &self.repo, branch, by);
+                let made = self
+                    .github
+                    .branch_head(self.token.secret(), &self.repo, branch, by);
                 if made.as_deref() == Ok(commit) {
                     self.take_back(branch);
                 }
@@ -306,7 +310,7 @@ impl Job {
             return Err(self.failed(said));
         }
         let opened = self.github.open_pull(
-            &self.token,
+            self.token.secret(),
             &self.repo,
             branch,
             &self.branch,
@@ -323,7 +327,10 @@ impl Job {
         }
         // No answer that says: GitHub is asked whether the pull request is there.
         let by = Instant::now() + self.github_time;
-        match self.github.pull_from(&self.token, &self.repo, branch, by) {
+        match self
+            .github
+            .pull_from(self.token.secret(), &self.repo, branch, by)
+        {
             Ok(Some(opened)) => Ok(opened),
             Ok(None) => {
                 self.take_back(branch);
@@ -712,11 +719,12 @@ impl Writing {
                 }
                 if Kind::of(&fm) != Kind::New {
                     // It was made from the published tale as its branch found it.
-                    let base =
-                        job.get(
-                            job.github
-                                .started_from(&job.token, &job.repo, &one, job.by()),
-                        )?;
+                    let base = job.get(job.github.started_from(
+                        job.token.secret(),
+                        &job.repo,
+                        &one,
+                        job.by(),
+                    ))?;
                     if published.is_none() || job.file_at(&file, &base)? != published {
                         return Err(moved_on().into());
                     }
@@ -764,15 +772,21 @@ impl Writing {
                 if job.head_of(branch)? != head {
                     return Err(branch_moved().into());
                 }
-                let moved =
-                    job.github
-                        .move_branch(&job.token, &job.repo, branch, &commit, job.by());
+                let moved = job.github.move_branch(
+                    job.token.secret(),
+                    &job.repo,
+                    branch,
+                    &commit,
+                    job.by(),
+                );
                 match moved {
                     Ok(()) => {}
                     Err(Said::Rejected(_)) => return Err(branch_moved().into()),
                     Err(said @ Said::Silent(_)) => {
                         let by = Instant::now() + job.github_time;
-                        let at = job.github.branch_head(&job.token, &job.repo, branch, by);
+                        let at = job
+                            .github
+                            .branch_head(job.token.secret(), &job.repo, branch, by);
                         match at {
                             Ok(at) if at == commit => {}
                             Ok(_) => return Err(job.failed(said)),
@@ -786,7 +800,7 @@ impl Writing {
                 let describe = || {
                     let by = Instant::now() + job.github_time;
                     job.github.describe_pull(
-                        &job.token,
+                        job.token.secret(),
                         &job.repo,
                         &waiting,
                         (&title, &description),

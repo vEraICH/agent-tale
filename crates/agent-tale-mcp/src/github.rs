@@ -8,7 +8,8 @@
 //! (a branch the door itself names), a [`TalePath`] (one tale's markdown file) or a [`Waiting`]
 //! (an open pull request from such a branch in the same repo): nothing here can name the
 //! journal's branch as a thing to write to, merge a pull request, force a branch or delete
-//! anything else.
+//! anything else. Beside those, one call is made as the app and not as the person:
+//! [`GitHub::give_back`] stops one access token the door has let go of.
 //!
 //! `ureq` blocks, and the door has one thread, so the running door calls these on tokio's blocking
 //! threads, a few at once ([`GitHub::turn`]).
@@ -17,10 +18,13 @@ use std::io::Read;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use crate::remote::giveback::{Access, Queue};
 use crate::seal::Secret;
 
 /// The most of one answer that is read, a repo's tree and files apart. An account's is under 2 KiB.
@@ -87,7 +91,7 @@ pub fn read(mut response: ureq::http::Response<ureq::Body>) -> Result<(u16, Vec<
 /// GitHub's tokens for one person.
 #[derive(Debug)]
 pub struct Tokens {
-    pub access: Secret,
+    pub access: Access,
     /// How long the access token lasts.
     pub lasts: Duration,
     pub refresh: Secret,
@@ -99,8 +103,9 @@ pub enum Answer {
     Tokens(Tokens),
     /// No, with one of the errors GitHub names, or `an error`.
     Refused(&'static str),
-    /// A token that does not run out: D50 promises one that does.
-    NoExpiry,
+    /// A token that does not run out: D50 promises one that does. It is held only to be given
+    /// back.
+    NoExpiry(#[expect(dead_code, reason = "never read: dropping it is what gives it back")] Access),
     /// No answer that can be read: GitHub is down, slow, or saying something else.
     Silent,
 }
@@ -333,6 +338,8 @@ pub struct GitHub {
     api: String,
     agent: ureq::Agent,
     turns: Arc<Semaphore>,
+    /// Where an access token goes when the door lets go of it; the running door always names it.
+    back: Option<Queue>,
 }
 
 impl GitHub {
@@ -345,6 +352,7 @@ impl GitHub {
             api: "https://api.github.com".to_owned(),
             agent: secure_agent(at_most),
             turns: Arc::new(Semaphore::new(at_once)),
+            back: None,
         }
     }
 
@@ -358,7 +366,14 @@ impl GitHub {
             api: base.to_owned(),
             agent: config().proxy(None).build().into(),
             turns: Arc::new(Semaphore::new(at_once)),
+            back: None,
         }
+    }
+
+    /// The same GitHub, whose access tokens go to `back` when the door lets go of them.
+    pub fn giving_back_to(mut self, back: Queue) -> Self {
+        self.back = Some(back);
+        self
     }
 
     /// The scheme, host and port of the page a person is sent to.
@@ -422,6 +437,7 @@ impl GitHub {
         let Some(left) = left(by) else {
             return Answer::Silent;
         };
+        let asked = Instant::now();
         let sent = self
             .agent
             .post(&self.token)
@@ -452,13 +468,48 @@ impl GitHub {
             return Answer::Silent;
         };
         let lasts = answer.get("expires_in").and_then(serde_json::Value::as_u64);
-        match (lasts.filter(|&s| s > 0), text("refresh_token")) {
-            (Some(seconds), Some(refresh)) => Answer::Tokens(Tokens {
+        let lasts = lasts
+            .filter(|&s| s > 0)
+            .map(|s| Duration::from_secs(s.min(LONGEST)));
+        // Held from here on: whatever becomes of this answer, the token goes back.
+        let access = Access::new(access, lasts.map(|l| asked + l), self.back.clone());
+        match (lasts, text("refresh_token")) {
+            (Some(lasts), Some(refresh)) => Answer::Tokens(Tokens {
                 access,
-                lasts: Duration::from_secs(seconds.min(LONGEST)),
+                lasts,
                 refresh,
             }),
-            _ => Answer::NoExpiry,
+            _ => Answer::NoExpiry(access),
+        }
+    }
+
+    /// Tell GitHub to stop one access token, as the app itself. Only that token: never `…/grant`,
+    /// which would end the person's permission for the app, and with it every sign-in they have.
+    /// `Err` holds the status, or nothing when no answer came.
+    pub fn give_back(
+        &self,
+        (client_id, client_secret): (&str, &Secret),
+        access: &Secret,
+        by: Instant,
+    ) -> Result<(), Option<u16>> {
+        let url = format!("{}/applications/{client_id}/token", self.api);
+        let app = STANDARD.encode(format!("{client_id}:{}", client_secret.expose()));
+        let response = self
+            .agent
+            .delete(&url)
+            .config()
+            .timeout_global(Some(left(by).ok_or(None)?))
+            .build()
+            .force_send_body()
+            .header("Accept", "application/vnd.github+json")
+            .header("Content-Type", "application/json")
+            .header("Authorization", format!("Basic {app}"))
+            .send(json!({ "access_token": access.expose() }).to_string())
+            .map_err(|_| None)?;
+        match response.status().as_u16() {
+            // Taken back, or gone already.
+            204 | 404 | 422 => Ok(()),
+            status => Err(Some(status)),
         }
     }
 

@@ -554,7 +554,11 @@ fn a_401_for_a_token_renewed_meanwhile_ends_nothing() {
             sign_ins.github_gave(
                 id,
                 crate::signin::GitHubTokens {
-                    access: seal::Secret::new("ghu_renewed".into()),
+                    access: crate::remote::giveback::Access::new(
+                        seal::Secret::new("ghu_renewed".into()),
+                        None,
+                        None,
+                    ),
                     access_ends: Instant::now() + Duration::from_secs(3600),
                     refresh: seal::Secret::new("ghr_renewed".into()),
                 },

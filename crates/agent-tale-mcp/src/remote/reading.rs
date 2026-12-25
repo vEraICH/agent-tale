@@ -35,10 +35,11 @@ use tokio::runtime::Handle;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 
 use super::fetch::{self, Copy, Source, Why};
+use super::giveback::Access;
 use super::writing::Writing;
 use super::{Limits, Log};
 use crate::github::{GitHub, Said};
-use crate::seal::{self, Secret};
+use crate::seal;
 use crate::server::{REMOTE_INSTRUCTIONS, Server};
 use crate::signin::SignIns;
 
@@ -314,7 +315,7 @@ impl Library {
         Instant::now() + skew
     }
 
-    pub(super) fn token(&self, sign_in: u64) -> Option<Secret> {
+    pub(super) fn token(&self, sign_in: u64) -> Option<Access> {
         lock(&self.sign_ins).github_access(sign_in).map(|(t, _)| t)
     }
 
@@ -341,11 +342,11 @@ impl Library {
     }
 
     /// GitHub said 401 to `used`. The sign-in ends, unless its token has been renewed since.
-    pub(super) fn refused_token(&self, sign_in: u64, used: &Secret) {
+    pub(super) fn refused_token(&self, sign_in: u64, used: &Access) {
         let mut sign_ins = lock(&self.sign_ins);
         if let Some((current, renewing)) = sign_ins.github_access(sign_in)
             && !renewing
-            && seal::same(current.expose(), used.expose())
+            && seal::same(current.secret().expose(), used.secret().expose())
         {
             sign_ins.end(sign_in);
             self.log
@@ -429,7 +430,7 @@ impl Library {
         let answer = tokio::task::spawn_blocking(move || {
             let _turn = turn;
             github
-                .head(&token, &repo, &branch, Instant::now() + time)
+                .head(token.secret(), &repo, &branch, Instant::now() + time)
                 .map(Arc::<str>::from)
         })
         .await

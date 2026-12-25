@@ -26,9 +26,20 @@ fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 
 // ─── The stand-in for GitHub ───
 
+/// How the stand-in answers when a token is given back.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) enum Taking {
+    /// `204`, and the token works no more.
+    #[default]
+    Well,
+    Says(u16),
+    /// No answer for longer than anyone waits.
+    Hangs,
+}
+
 /// How the stand-in's token address behaves.
 #[derive(Debug, Clone, Default)]
-enum Mood {
+pub(super) enum Mood {
     #[default]
     Well,
     /// Answers well, after this long.
@@ -47,7 +58,14 @@ enum Mood {
 
 #[derive(Default)]
 pub(super) struct GitHubState {
-    mood: Mood,
+    pub(super) mood: Mood,
+    pub(super) taking: Taking,
+    /// Each token given back: the path, the `Authorization` header as sent, and the body.
+    pub(super) given_back: Vec<(String, String, String)>,
+    /// The access tokens it has given, in order.
+    pub(super) issued: Vec<String>,
+    /// `/user` says nothing of who a token is for.
+    pub(super) nameless: bool,
     /// Who `/user` says the next person is.
     pub(super) number: u64,
     pub(super) login: String,
@@ -56,13 +74,13 @@ pub(super) struct GitHubState {
     /// Its codes, each with the challenge and redirect address it was made for.
     codes: HashMap<String, (String, String)>,
     /// Refresh tokens it would still take.
-    refresh: Vec<String>,
+    pub(super) refresh: Vec<String>,
     /// Every request line with its body, in order.
     pub(super) asked: Vec<String>,
     made: u64,
     /// The journal's repo (rust-07d1), and which account each access token is.
     pub(super) repo: Repo,
-    tokens: HashMap<String, u64>,
+    pub(super) tokens: HashMap<String, u64>,
 }
 
 pub(super) struct StandIn {
@@ -116,6 +134,7 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
         return;
     }
     let mut headers = String::new();
+    let mut authorization = String::new();
     let mut length = 0;
     loop {
         let mut header = String::new();
@@ -123,6 +142,10 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
             break;
         }
         let lower = header.to_ascii_lowercase();
+        // Kept as sent: the app's name and secret are in letters of both kinds.
+        if lower.starts_with("authorization:") {
+            authorization = header["authorization:".len()..].trim().to_owned();
+        }
         if let Some(n) = lower.strip_prefix("content-length:") {
             length = n.trim().parse().unwrap_or(0);
         }
@@ -204,6 +227,7 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
             s.refresh.push(refresh.clone());
             let number = s.number;
             s.tokens.insert(access.clone(), number);
+            s.issued.push(access.clone());
             let answer = if matches!(s.mood, Mood::NoExpiry) {
                 format!(r#"{{"access_token":"{access}","token_type":"bearer"}}"#)
             } else {
@@ -214,9 +238,28 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
             };
             reply("200 OK", "", &answer);
         }
+        ("DELETE", path) if path.starts_with("/applications/") => {
+            let taking = {
+                let mut s = lock(state);
+                let given = (path.to_owned(), authorization.clone(), body.clone());
+                s.given_back.push(given);
+                if matches!(s.taking, Taking::Well)
+                    && let Ok(sent) = serde_json::from_str::<Value>(&body)
+                {
+                    s.tokens
+                        .remove(sent["access_token"].as_str().unwrap_or_default());
+                }
+                s.taking
+            };
+            match taking {
+                Taking::Well => reply("204 No Content", "", ""),
+                Taking::Says(status) => reply(&format!("{status} No"), "", "{}"),
+                Taking::Hangs => std::thread::sleep(Duration::from_secs(30)),
+            }
+        }
         ("GET", "/user") => {
             let s = lock(state);
-            if headers.contains("authorization: bearer ghu_") {
+            if headers.contains("authorization: bearer ghu_") && !s.nameless {
                 let user = format!(r#"{{"login":"{}","id":{}}}"#, s.login, s.number);
                 reply("200 OK", "", &user);
             } else {
@@ -240,7 +283,7 @@ fn answer_as_github(stream: TcpStream, state: &Mutex<GitHubState>) {
 // ─── The door and a browser ───
 
 pub(super) struct Page {
-    status: u16,
+    pub(super) status: u16,
     head: String,
     body: String,
 }
@@ -292,7 +335,7 @@ impl Page {
             .map(str::to_owned)
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         serde_json::from_str(&self.body).unwrap_or(Value::Null)
     }
 
@@ -364,9 +407,9 @@ pub(super) struct Harness {
 }
 
 /// Where a browser is after Allow: GitHub's address and the two cookies.
-struct Going {
-    to_github: String,
-    cookie: String,
+pub(super) struct Going {
+    pub(super) to_github: String,
+    pub(super) cookie: String,
 }
 
 pub(super) struct SignedIn {
@@ -427,7 +470,7 @@ impl Harness {
     }
 
     /// The consent page, then Allow.
-    fn allow(&self, app: (&str, &str)) -> Going {
+    pub(super) fn allow(&self, app: (&str, &str)) -> Going {
         let consent = self.get(&authorize_path(app, &[]), &[]);
         assert_eq!(consent.status, 200, "{}", consent.body);
         let allowed = self.press(&consent, "allow", &[]);
@@ -439,7 +482,7 @@ impl Harness {
     }
 
     /// Sign in on the stand-in's page: the path GitHub sends the browser back to.
-    fn at_github(&self, to_github: &str) -> String {
+    pub(super) fn at_github(&self, to_github: &str) -> String {
         let path = to_github
             .strip_prefix(&format!("http://{}", self.github.at))
             .unwrap_or_else(|| panic!("not sent to GitHub: {to_github}"));
@@ -450,28 +493,28 @@ impl Harness {
             .to_owned()
     }
 
-    fn callback(&self, path: &str, cookie: &str) -> Page {
+    pub(super) fn callback(&self, path: &str, cookie: &str) -> Page {
         self.get(path, &[&format!("Cookie: {cookie}")])
     }
 
     /// As far as the answer to the app.
-    fn back_from_github(&self, app: (&str, &str)) -> Page {
+    pub(super) fn back_from_github(&self, app: (&str, &str)) -> Page {
         let going = self.allow(app);
         let path = self.at_github(&going.to_github);
         self.callback(&path, &going.cookie)
     }
 
-    fn code(&self, app: (&str, &str)) -> String {
+    pub(super) fn code(&self, app: (&str, &str)) -> String {
         let back = self.back_from_github(app);
         assert_eq!(back.status, 303, "{}", back.body);
         back.sent("code")
     }
 
-    fn token(&self, form: &[(&str, &str)]) -> Page {
+    pub(super) fn token(&self, form: &[(&str, &str)]) -> Page {
         self.submit("/token", &[], form)
     }
 
-    fn swap(&self, app: (&str, &str), code: &str) -> Page {
+    pub(super) fn swap(&self, app: (&str, &str), code: &str) -> Page {
         self.token(&[
             ("grant_type", "authorization_code"),
             ("client_id", app.0),
@@ -494,7 +537,7 @@ impl Harness {
     }
 
     /// What `/mcp` says to this token.
-    fn mcp(&self, token: &str) -> u16 {
+    pub(super) fn mcp(&self, token: &str) -> u16 {
         Page::read(&post(self.live.at, token, &[], INITIALIZE)).status
     }
 
@@ -1468,7 +1511,7 @@ fn a_sign_in_ends_thirty_days_after_github_s_page_however_often_it_is_refreshed(
 }
 
 /// GitHub's token has less left than the door's next one, so a refresh asks GitHub first.
-fn needing_github(limits: Limits) -> (Harness, SignedIn) {
+pub(super) fn needing_github(limits: Limits) -> (Harness, SignedIn) {
     let h = Harness::with(&[], limits);
     h.github.set(|g| g.lasts = 60);
     let first = h.sign_in(WEB);
