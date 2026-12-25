@@ -5,13 +5,21 @@
 
 ## Current focus
 
-**rust-07d2: a tale arrives as a pull request.** Branch `feat/rust-07d2-write`, #103 into `develop`; Merlin's review of it
-done and pushed (2026-12-25). Next: rust-07d3 (give GitHub's tokens back when a sign-in ends), after its brief.
+**rust-07d3: the door gives GitHub's tokens back** (D60). Branch `feat/rust-07d3-give-back`, PR into `develop`,
+waiting for Merlin's review. Next: rust-07e (VRA Lab's door on Railway), after its brief.
 
-## This session (2026-12-24)
+## This session (2026-12-25)
 
-- #102 (rust-07d1) merged. D58. Writing is `crates/agent-tale-mcp/src/remote/writing.rs` (tools, the way to GitHub),
-  `description.rs` (what a pull request says), `writing_tests.rs` (the stand-in's write side, on `reading_tests.rs`).
+- #103 (rust-07d2) and #104 merged.
+- **A GitHub access token is an `Access`** (`remote/giveback.rs`): shared, never copied, given back when the last holder
+  drops it. Hold the `Access` for as long as a call uses the token; never keep a clone of its `Secret`, and never store
+  an `Access` in anything that outlives a call, the sign-in store apart.
+- A refresh holds the old one while it asks, so that it is not sent once GitHub has stopped it.
+- A test's own door is stopped by dropping `Live`; the harness's stand-in records each token given back (`given_back`).
+- Not proven: anything against the real GitHub, this call included.
+
+## From earlier sessions
+
 - **The line to keep: the door cannot publish.** Writing functions in `github.rs` take only `TaleBranch` and
   `TalePath`, one function for each thing done. `writing_tests::Rig::only_allowed` is the exact list.
 - `compose_again` cannot see a published tale that changed where the revision covers it: the remote door compares the

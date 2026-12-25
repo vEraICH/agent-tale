@@ -21,6 +21,9 @@
 
 mod description;
 mod fetch;
+pub(crate) mod giveback;
+#[cfg(test)]
+mod giveback_tests;
 mod look;
 mod oauth;
 mod pages;
@@ -564,6 +567,8 @@ pub struct Limits {
     pub writes_per_hour: u32,
     /// Tales that may wait at once, for the whole journal.
     pub waiting_at_once: usize,
+    /// GitHub's tokens that may wait to be given back: one more is left to run out.
+    pub give_back_queue: usize,
 }
 
 impl Limits {
@@ -604,6 +609,7 @@ impl Limits {
         writes_per_minute: 5,
         writes_per_hour: 30,
         waiting_at_once: 20,
+        give_back_queue: 64,
     };
 }
 
@@ -783,6 +789,10 @@ struct Door {
     /// Shared with the task that refreshes GitHub's token.
     sign_ins: Arc<Mutex<SignIns>>,
     github: Arc<GitHub>,
+    /// Where GitHub's tokens wait to be given back.
+    give_back: giveback::Queue,
+    /// What empties it, until the serving door takes it.
+    giver: Mutex<Option<giveback::Worker>>,
     /// Its key is new at each start, so a restart undoes everything sealed before.
     sealer: Sealer,
     /// The sign-in pages and their look.
@@ -879,7 +889,8 @@ impl Door {
         let folder = reading::own_folder(&settings.copy, settings.port)
             .map_err(|why| format!("{PREFIX}COPY: {why}"))?;
         let sealer = Sealer::new().ok_or("the system gives no random numbers")?;
-        let github = Arc::new(github);
+        let (give_back, giver) = giveback::queue(limits.give_back_queue, log.clone());
+        let github = Arc::new(github.giving_back_to(give_back.clone()));
         let sign_ins: Arc<Mutex<SignIns>> = Arc::default();
         let library = Arc::new(reading::Library::new(
             Arc::clone(&github),
@@ -923,6 +934,8 @@ impl Door {
             signed_in: Rate::new(limits.per_account_per_minute, u32::MAX, accounts::MOST),
             sign_ins,
             github,
+            give_back,
+            giver: Mutex::new(Some(giver)),
             sealer,
             frame: pages::Frame::new(&settings.origin, settings.look.clone()),
             started: Instant::now(),
@@ -1112,6 +1125,22 @@ async fn serve_door(
         state: Mutex::new((0, HashMap::new())),
     });
     let mut connections = tokio::task::JoinSet::new();
+    // GitHub's tokens are given back beside everything else, and nothing waits for it.
+    let giver = door
+        .giver
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    let giving = giver.map(|worker| {
+        let (tell, told) = tokio::sync::oneshot::channel();
+        let client = giveback::Client {
+            id: door.settings.client_id.clone(),
+            secret: door.settings.client_secret.clone(),
+        };
+        let github = Arc::clone(&door.github);
+        let each = limits.github_time;
+        (tell, tokio::spawn(worker.run(github, client, each, told)))
+    });
     // What has run out goes on time, whether or not anyone signs in again.
     let mut tidy = tokio::time::interval(TIDY_EVERY);
     tidy.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -1181,10 +1210,23 @@ async fn serve_door(
         });
     }
     // Stopping: no new connection; those in hand finish within the stop time.
-    let _ = tokio::time::timeout(drain, async {
+    let by = tokio::time::Instant::now() + drain;
+    let _ = tokio::time::timeout_at(by, async {
         while connections.join_next().await.is_some() {}
     })
     .await;
+    connections.shutdown().await;
+    // Those in hand came first. Now everyone is signed out, and what is left of the same time
+    // gives their tokens back.
+    let dropped_before = door.give_back.dropped();
+    door.sign_ins
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .forget_all();
+    if let Some((tell, giving)) = giving {
+        let _ = tell.send(giveback::Stopping { by, dropped_before });
+        let _ = giving.await;
+    }
 }
 
 // ─── The chip ───
@@ -1661,6 +1703,8 @@ mod tests {
                     let _ = send_at.send(listener.local_addr().unwrap_or_else(|e| panic!("{e}")));
                     serve_door(listener, door, stop).await;
                 });
+                // As the program does: a thread still asking GitHub is not waited for.
+                runtime.shutdown_background();
             });
             let at = at.recv().unwrap_or_else(|e| panic!("{e}"));
             Self {

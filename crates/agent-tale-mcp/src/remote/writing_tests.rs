@@ -14,8 +14,9 @@ use serde_json::{Value, json};
 
 use super::Limits;
 use super::description::JOINER;
+use super::giveback_tests::given_back;
 use super::reading_tests::{Files, Repo, Rig, journal, name_of, quick, tale};
-use super::signin_tests::{GitHubState, Harness, WEB};
+use super::signin_tests::{GitHubState, Harness, Taking, WEB};
 use crate::prompts::ASSISTED;
 use crate::wire;
 
@@ -579,6 +580,13 @@ impl Rig {
             if method == "GET" || path == "/login/oauth/access_token" {
                 continue;
             }
+            assert!(!path.contains("/grant"), "the whole permission: {line}");
+            // One token given back (rust-07d3): as the app, and nothing else in it.
+            if method == "DELETE" && path == "/applications/Iv1.made-up/token" {
+                let keys = body.as_object().map(|o| o.keys().collect::<Vec<_>>());
+                assert!(keys.is_some_and(|k| k == ["access_token"]), "{line}");
+                continue;
+            }
             let rest = path.strip_prefix(HERE).unwrap_or_else(|| panic!("{line}"));
             let keys = || -> Vec<&str> {
                 body.as_object()
@@ -1047,6 +1055,107 @@ fn a_caller_who_leaves_does_not_stop_a_write() {
         std::thread::sleep(Duration::from_millis(10));
     }
     assert_eq!(rig.pulls().len(), 1);
+    rig.only_allowed();
+}
+
+// ─── Tokens given back (rust-07d3) ───
+
+/// Sign Ann in again: the code, which used a second time ends this sign-in, and its token.
+fn second_sign_in(rig: &Rig) -> (String, String, String) {
+    let code = rig.h.code(WEB);
+    let answer = rig.h.swap(WEB, &code);
+    assert_eq!(answer.status, 200);
+    let access = answer.json()["access_token"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let mut github = String::new();
+    rig.h
+        .github
+        .set(|g| github = g.issued.last().cloned().unwrap_or_default());
+    (code, access, github)
+}
+
+#[test]
+fn a_sign_in_that_ends_leaves_the_person_s_other_one_at_work() {
+    let rig = rig();
+    let (code, second, token) = second_sign_in(&rig);
+    assert_eq!(rig.list(&second)["isError"], false);
+    assert_eq!(rig.h.swap(WEB, &code).status, 400);
+    assert_eq!(given_back(&rig.h, 1), [token]);
+    assert_eq!(rig.list(&rig.ann)["isError"], false);
+    Rig::sent(&rig.write("Still here", "x"));
+    let (status, ..) = rig.ask(&second, "tools/list", json!({}));
+    assert_eq!(status, 401);
+    rig.only_allowed();
+}
+
+#[test]
+fn a_sign_in_that_ends_during_a_write_gives_its_token_back_after_it() {
+    let rig = rig();
+    let (code, second, token) = second_sign_in(&rig);
+    rig.list(&second);
+    rig.h
+        .github
+        .set(|g| g.repo.delay = Duration::from_millis(250));
+    let result = std::thread::scope(|s| {
+        let call = s.spawn(|| {
+            rig.call(
+                &second,
+                "write_tale",
+                json!({ "title": "Late", "body": "x" }),
+            )
+        });
+        let by = Instant::now() + Duration::from_secs(10);
+        while rig.h.github.asked("/git/trees ") == 0 && Instant::now() < by {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(rig.pulls().is_empty(), "the write has begun and not ended");
+        assert_eq!(rig.h.swap(WEB, &code).status, 400, "seen again: it ends");
+        std::thread::sleep(Duration::from_millis(100));
+        let mut early = 0;
+        rig.h.github.set(|g| early = g.given_back.len());
+        assert_eq!(early, 0, "in use: not given back yet");
+        call.join().unwrap_or_default()
+    });
+    assert_eq!(result["isError"], false, "{result}");
+    assert_eq!(rig.pulls().len(), 1);
+    assert_eq!(given_back(&rig.h, 1), [token]);
+    let asked = rig.h.github.all_asked();
+    let at = |what: &str| asked.iter().position(|l| l.contains(what));
+    let (opened, back) = (at("/pulls {"), at("DELETE /applications/"));
+    assert!(opened.is_some() && opened < back, "{asked:?}");
+    rig.only_allowed();
+}
+
+#[test]
+fn a_github_that_hangs_over_giving_back_slows_nothing() {
+    let mut limits = many();
+    limits.stop_time = Duration::from_secs(1);
+    let rig = rig_with(&files(), limits);
+    rig.list(&rig.ann);
+    for taking in [Taking::Hangs, Taking::Says(500)] {
+        rig.h.github.set(|g| g.taking = taking);
+        let (code, ..) = second_sign_in(&rig);
+        assert_eq!(rig.h.swap(WEB, &code).status, 400);
+        let within = |what: &str, work: &dyn Fn()| {
+            let start = Instant::now();
+            work();
+            let took = start.elapsed();
+            assert!(took < Duration::from_secs(2), "{what}: {took:?}");
+        };
+        within("sign-in", &|| drop(rig.h.sign_in(WEB)));
+        let first = rig.h.sign_in(WEB);
+        within("refresh", &|| {
+            assert_eq!(rig.h.refresh(WEB, &first.refresh).status, 200);
+        });
+        within("read", &|| {
+            assert_eq!(rig.list(&rig.ann)["isError"], false);
+        });
+        within("write", &|| {
+            Rig::sent(&rig.write(&format!("Quick {taking:?}"), "x"));
+        });
+    }
     rig.only_allowed();
 }
 

@@ -20,8 +20,8 @@ use serde::Deserialize;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
+use super::giveback::Access;
 use crate::github::{GitHub, Said, is_object_name};
-use crate::seal::Secret;
 use crate::server::{Mode, Server};
 
 /// The most a journal may be.
@@ -157,7 +157,7 @@ pub struct Source {
     /// How long one call may take.
     pub time: Duration,
     /// The token to ask with, as it stands now: it is renewed while a sign-in lasts.
-    pub token: Box<dyn Fn() -> Option<Secret> + Send + Sync>,
+    pub token: Box<dyn Fn() -> Option<Access> + Send + Sync>,
 }
 
 #[derive(Deserialize)]
@@ -352,7 +352,7 @@ async fn tree(source: &Arc<Source>, commit: &str, bounds: Bounds) -> Result<Vec<
         let by = Instant::now() + source.time;
         let answer = source
             .github
-            .tree(&token, &source.repo, &commit, by)
+            .tree(token.secret(), &source.repo, &commit, by)
             .map_err(Why::GitHub)?;
         let tree: Tree = serde_json::from_slice(&answer).map_err(|_| Why::BadTree)?;
         if tree.truncated {
@@ -449,7 +449,7 @@ async fn bring(
                         // No more than the tree said it is, which was within the limits.
                         let bytes = source
                             .github
-                            .blob(&token, &source.repo, &sha, size, by)
+                            .blob(token.secret(), &source.repo, &sha, size, by)
                             .map_err(Why::GitHub)?;
                         (bytes, true)
                     }

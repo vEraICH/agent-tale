@@ -696,12 +696,12 @@ impl Door {
         tokio::task::spawn_blocking(move || {
             let _turn = turn;
             match github.exchange((&id, &secret), &code, &redirect, &verifier, by) {
-                Answer::Tokens(tokens) => match github.account(&tokens.access, by) {
+                Answer::Tokens(tokens) => match github.account(tokens.access.secret(), by) {
                     Some(number) => Found::Person(number, tokens, asked),
                     None => Found::Silent,
                 },
                 Answer::Refused(why) => Found::Refused(why),
-                Answer::NoExpiry => Found::NoExpiry,
+                Answer::NoExpiry(_) => Found::NoExpiry,
                 Answer::Silent => Found::Silent,
             }
         })
@@ -832,6 +832,9 @@ impl Door {
             self.settings.client_secret.clone(),
         );
         let (wait, time) = (self.limits.github_wait, self.limits.github_time);
+        // Held while GitHub is asked: new tokens mean GitHub has stopped this one, and it is
+        // not to go back to it, even when the sign-in ends meanwhile.
+        let old = store(&self.sign_ins).github_access(id).map(|(old, _)| old);
         tokio::spawn(async move {
             let started = Instant::now();
             let answer = match github.turn(wait).await {
@@ -846,6 +849,10 @@ impl Door {
                 }
                 None => Answer::Silent,
             };
+            if let (Some(old), Answer::Tokens(_) | Answer::NoExpiry(_)) = (&old, &answer) {
+                old.stopped_by_github();
+            }
+            drop(old);
             let renewed = renewed(&sign_ins, &log, id, answer, started, tell.is_closed());
             let _ = tell.send(renewed);
         });
@@ -889,7 +896,7 @@ fn renewed(
             log.say("agent-tale-mcp: GitHub refused a refresh (bad_refresh_token): signed out");
             Renewed::Ended
         }
-        Answer::NoExpiry => {
+        Answer::NoExpiry(_) => {
             sign_ins.end(id);
             log.say(NO_EXPIRY);
             Renewed::Ended

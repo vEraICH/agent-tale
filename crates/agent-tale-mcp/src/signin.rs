@@ -17,6 +17,7 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use crate::accounts::Account;
+use crate::remote::giveback::Access;
 use crate::seal::{self, Secret};
 
 /// How long an access token works.
@@ -47,7 +48,9 @@ pub struct Caller {
 /// GitHub's tokens for one person, kept to read the journal as them. Never sent to an app.
 #[derive(Debug, Clone)]
 pub struct GitHubTokens {
-    pub access: Secret,
+    /// Shared with the calls that use it; it goes back to GitHub when the last of them and the
+    /// store have let go.
+    pub access: Access,
     pub access_ends: Instant,
     /// GitHub takes it once.
     pub refresh: Secret,
@@ -189,7 +192,7 @@ impl SignIns {
     }
 
     /// GitHub's access token for a sign-in that is held, and whether it is being renewed now.
-    pub fn github_access(&self, id: u64) -> Option<(Secret, bool)> {
+    pub fn github_access(&self, id: u64) -> Option<(Access, bool)> {
         let held = self.held.get(&id)?;
         Some((held.github.access.clone(), held.asking))
     }
@@ -383,7 +386,8 @@ impl SignIns {
         }
     }
 
-    /// GitHub gave new tokens: they are kept whether or not the app still waits.
+    /// GitHub gave new tokens: they are kept whether or not the app still waits. A sign-in that
+    /// has ended meanwhile keeps nothing, and they go back.
     pub fn github_gave(&mut self, id: u64, tokens: GitHubTokens) {
         if let Some(held) = self.held.get_mut(&id) {
             held.github = tokens;
@@ -423,6 +427,14 @@ impl SignIns {
         if let Some(held) = self.held.remove(&id) {
             self.by_access.remove(&held.access);
         }
+    }
+
+    /// Forget everyone, as the door does when it stops, so that GitHub's tokens go back.
+    pub fn forget_all(&mut self) {
+        self.codes.clear();
+        self.held.clear();
+        self.by_access.clear();
+        self.used.clear();
     }
 
     /// Forget what has run out. The door does this on a timer as well as when it is used.
@@ -492,7 +504,7 @@ pub mod for_tests {
             redirect: "https://claude.ai/api/mcp/auth_callback".into(),
             challenge: seal::challenge(VERIFIER),
             github: GitHubTokens {
-                access: Secret::new("ghu_made-up".into()),
+                access: Access::new(Secret::new("ghu_made-up".into()), None, None),
                 access_ends: now + Duration::from_secs(8 * 60 * 60),
                 refresh: Secret::new("ghr_made-up".into()),
             },

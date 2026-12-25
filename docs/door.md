@@ -357,7 +357,7 @@ At `127.0.0.1` the look loads whole, fonts and `mask` pictures too: the door giv
 
 ### Signing everyone out, and taking one person away
 
-- **Everyone:** restart the door.
+- **Everyone:** restart the door. As it stops, it asks GitHub to stop their access tokens.
 - **One person:** take them out of `AGENT_TALE_DOOR_ACCOUNTS` and restart the door. Everyone else signs in again; that person cannot.
 - **By the person:** on GitHub, Settings, Applications, Authorized GitHub Apps, **Revoke**. The door learns of it only when it next refreshes their GitHub token, which can take up to about eight hours. To be sure at once, restart the door.
 
@@ -395,12 +395,20 @@ The door answers an app only at an address it knows: for the Claude apps exactly
 
 **When GitHub does not answer a refresh** (503), the door's refresh token still works, and the app tries again. GitHub's own refresh token works once: if GitHub took it and its answer was lost or came too late, the next try ends that sign-in, and the person signs in again.
 
+**When a sign-in ends, the door asks GitHub to stop its access token**, however it ends: an old code or refresh token seen again, a ninth sign-in, 30 days, GitHub refusing it, or the door stopping. The same goes for a token that never becomes a sign-in: a code nobody swapped, a wrong try, an account that is not on the list. A write that has begun goes on to its end first. After a refresh there is nothing to ask: GitHub has stopped the old token itself.
+
+- **It is a best effort.** Nothing waits for it, and no answer depends on it. If GitHub does not answer, the sign-in has ended all the same, and the token runs out by itself, at most 8 hours after GitHub gave it. The one exception is a token with no end, which GitHub gives when the app's "Expire user authorization tokens" is off (the door refuses it): if GitHub cannot be told to stop that one, only the person can.
+- **GitHub's page does not say what happens to the refresh token.** It can live for 6 months. It works only together with the app's secret, and the door has forgotten it. The door does not claim that it is stopped.
+- **A door that is killed, or loses power, gives nothing back.** A door that is asked to stop gives back what it can within its stop time, after the requests in hand, and says how many it could not.
+- **A person can always end everything themselves**, on GitHub: Settings, Applications, Authorized GitHub Apps.
+
 ### Its limits
 
 Wherever a limit says "from one address", that is one IPv4 address, or one IPv6 /64 network, which is what a single connection is commonly given.
 
 | Limit | Number | Why |
 |---|---|---|
+| GitHub's tokens waiting to be given back | 64, sent one at a time (8 at once while the door stops), 8 seconds each, once each | They never take one of the calls that sign-ins use. One more than 64 is left to run out |
 | A request's body | 512 KiB | A tale's text is at most 200 KiB (the door's own limit), and JSON's escaping can double it. A long tale today, `docs/architecture-to-be.md` as one, weighs 32 kB as a `write_tale` request |
 | A request's headers | 16 KiB in all, at most 64 headers | A request from Claude carries a token and a few headers; 431 beyond |
 | Headers, and an idle connection | 10 seconds | A slow sender does not hold a place: the clock starts whenever the door waits for a request's headers |
@@ -453,11 +461,13 @@ Nothing about a person is written to disk (the journal is: see [On the door's di
 | GitHub's last answer on whether an account may read, by its number | Used for 10 seconds, or until GitHub's wait is over |
 | The caller's network address, with a count of requests | 1 minute |
 
+GitHub's access token can outlast its sign-in in the door's memory for a moment: while a write that has begun is still using it, and while it waits to be given back ([Signing in: its rules](#signing-in-its-rules)). The door forgets the refresh token when the sign-in ends. It does not tell GitHub to stop that one, and GitHub's page does not say whether stopping the access token does.
+
 In the person's own browser there are cookies, each for 10 minutes: one ties the consent page to that browser, and one carries each sign-in on the way to GitHub and back (at most two). A sign-in's cookie is cleared when GitHub sends the browser back with its `state`; nothing else touches it. All are only for the door, and only over HTTPS.
 
 ### What it writes down
 
-On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. Reading adds one line for each copy fetched, such as `agent-tale-mcp: fetched the journal: 17 files, 45218 bytes, 17 asked of GitHub, 635 ms`, one for a fetch that failed, and, when GitHub refuses, its status alone (`GitHub refused the journal: 404`). Writing adds `a tale was sent` or `a waiting tale was changed`, and when something fails `GitHub refused a write:` and the status, `GitHub did not answer about a write`, or `a branch with no pull request was left`. **Never a tale's name, title, slug or number, a path or the repo's name.** **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
+On standard error, one line when it starts, saying where it listens and that sign-in is required, and one line per request: method, path (no query) and status, such as `agent-tale-mcp: POST /mcp 401`. Signing in adds lines such as `agent-tale-mcp: sign-in: a listed account signed in`, `… an account that is not on the list was refused`, `GitHub did not answer`, and the name of GitHub's error when it is one of GitHub's known ones. Reading adds one line for each copy fetched, such as `agent-tale-mcp: fetched the journal: 17 files, 45218 bytes, 17 asked of GitHub, 635 ms`, one for a fetch that failed, and, when GitHub refuses, its status alone (`GitHub refused the journal: 404`). Writing adds `a tale was sent` or `a waiting tale was changed`, and when something fails `GitHub refused a write:` and the status, `GitHub did not answer about a write`, or `a branch with no pull request was left`. Giving tokens back adds a line only when something is wrong: `GitHub did not take a token back:` and the status or `no answer` (401 means the app's client secret is wrong), `the queue of tokens to give back is full: one was not given back`, and at a stop `3 tokens were not given back`, with the number. **Never a tale's name, title, slug or number, a path or the repo's name.** **Never a header, a token, a body, a query, a code, a cookie, a secret or a GitHub login.** Never an address unless `AGENT_TALE_DOOR_LOG_ADDRESSES=yes`: an address is personal data (Thailand's PDPA). Turning it on means the log holds who reached the door and when, so it must be kept and deleted like any other personal data, and said so in the journal's privacy note. A setting's value is never printed, even when it is wrong.
 
 ### Its chip
 
