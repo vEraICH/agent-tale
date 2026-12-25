@@ -18,6 +18,8 @@ done and pushed (2026-12-25). Next: rust-07d3 (give GitHub's tokens back when a 
   file at the branch's base commit. Keep both.
 - A title becomes a commit message: whatever GitHub reads in one (`[skip ci]` and its four kin) goes through
   `harmless` too.
+- **Never write those bracketed words in a commit message or a pull request's description of your own:** the message of
+  `b7687f6`, which described the fix, switched CI off on #103 (no check run at all). Say "the skip-CI phrases".
 - Not proven: anything against the real GitHub, above all what it does with a word joiner after `@`, `#`, `<`.
 - **VRA Lab's `agent-tale.yaml` still has `extra:`**: the engine in `develop` refuses it (rust-16), so a door built
   from `develop` cannot read or write the journal until it goes. Its theme also lacks `theme.yaml`.
