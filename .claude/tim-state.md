@@ -5,8 +5,8 @@
 
 ## Current focus
 
-**rust-07d2: a tale arrives as a pull request.** Branch `feat/rust-07d2-write`, a pull request into `develop`; waiting
-on Merlin's review. Next: rust-07d3 (give GitHub's tokens back when a sign-in ends), after its brief.
+**rust-07d2: a tale arrives as a pull request.** Branch `feat/rust-07d2-write`, #103 into `develop`; Merlin's review of it
+done and pushed (2026-12-25). Next: rust-07d3 (give GitHub's tokens back when a sign-in ends), after its brief.
 
 ## This session (2026-12-24)
 
@@ -16,6 +16,8 @@ on Merlin's review. Next: rust-07d3 (give GitHub's tokens back when a sign-in en
   `TalePath`, one function for each thing done. `writing_tests::Rig::only_allowed` is the exact list.
 - `compose_again` cannot see a published tale that changed where the revision covers it: the remote door compares the
   file at the branch's base commit. Keep both.
+- A title becomes a commit message: whatever GitHub reads in one (`[skip ci]` and its four kin) goes through
+  `harmless` too.
 - Not proven: anything against the real GitHub, above all what it does with a word joiner after `@`, `#`, `<`.
 - **VRA Lab's `agent-tale.yaml` still has `extra:`**: the engine in `develop` refuses it (rust-16), so a door built
   from `develop` cannot read or write the journal until it goes. Its theme also lacks `theme.yaml`.

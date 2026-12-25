@@ -1,7 +1,7 @@
 //! What the pull request says of a waiting tale (rust-07d2): its title, and a description that
 //! holds the whole text, so that the owner can read it where they merge it. A tale must not act
-//! through either: nothing in them notifies anyone, closes anything or hides words. The tale's
-//! file is never touched by any of this.
+//! through either: nothing in them notifies anyone, closes anything, skips the journal's checks or
+//! is read as HTML. The tale's file is never touched by any of this.
 
 use agent_tale_core::{Frontmatter, RevisionKind, body_of};
 
@@ -76,8 +76,19 @@ impl Kind {
     }
 }
 
+/// What follows a `[` in the words that make GitHub skip the workflows of a commit that holds
+/// them anywhere in its message.
+const SKIPS: [&str; 5] = [
+    "skip ci]",
+    "ci skip]",
+    "no ci]",
+    "skip actions]",
+    "actions skip]",
+];
+
 /// `text` with nothing in it that GitHub would act on: no name is notified, no issue is closed or
-/// marked, and no HTML is read, so no words are hidden from whoever approves.
+/// marked, no workflow is skipped, and no HTML is read. That does not show every word: a link
+/// definition, such as `[//]: # (words)`, still shows nothing. The tale's file is what counts.
 pub fn harmless(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     for (i, c) in text.char_indices() {
@@ -87,6 +98,13 @@ pub fn harmless(text: &str) -> String {
         let digit = after.starts_with(|c: char| c.is_ascii_digit());
         let join = match c {
             '@' | '<' => true,
+            // Only these: a `[` of a link or a footnote is left.
+            '[' => SKIPS.iter().any(|skip| {
+                after
+                    .as_bytes()
+                    .get(..skip.len())
+                    .is_some_and(|a| a.eq_ignore_ascii_case(skip.as_bytes()))
+            }),
             '#' => digit,
             '-' => before.len() >= 3 && before[before.len() - 3..].eq_ignore_ascii_case(b"gh-"),
             // `&#64;` is read as `@`, so no entity is left whole.
@@ -291,6 +309,36 @@ mod tests {
         // A heading, a `#` in prose and an `&` on its own are left.
         let plain = "# Heading\n\nC# and A & B, well-and-truly, e-mail";
         assert_eq!(harmless(plain), plain);
+    }
+
+    #[test]
+    fn nothing_in_a_description_can_skip_the_checks() {
+        for skip in [
+            "[skip ci]",
+            "[ci skip]",
+            "[no ci]",
+            "[skip actions]",
+            "[actions skip]",
+            "[Skip CI]",
+            "[CI Skip]",
+            "[No Ci]",
+            "[SKIP ACTIONS]",
+            "[Actions Skip]",
+        ] {
+            let said = format!("How {skip} works");
+            let out = harmless(&said);
+            assert_eq!(out, said.replacen('[', &format!("[{JOINER}"), 1), "{skip}");
+        }
+        for left in [
+            "[skip this]",
+            "[skip ci",
+            "[a link](https://example.com)",
+            "[^1]",
+            "[[harbour]]",
+            "[ก]",
+        ] {
+            assert_eq!(harmless(left), left);
+        }
     }
 
     #[test]

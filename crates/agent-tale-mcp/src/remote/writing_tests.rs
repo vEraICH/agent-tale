@@ -1418,6 +1418,26 @@ fn the_limits_on_writing() {
         .unwrap_or(0);
     assert!(seconds > 3000, "{refused}");
 
+    // A change is a write: it uses up the same five a minute.
+    let rig = rig_with(&files(), Limits::DEFAULT);
+    let number = Rig::sent(&rig.write("Changed often", "x"));
+    for i in 0..4 {
+        let changed = rig.change(&rig.ann, number, json!({ "body": format!("y {i}") }));
+        assert_eq!(changed["isError"], false, "{changed}");
+    }
+    for refused in [
+        rig.change(&rig.ann, number, json!({ "body": "z" })),
+        rig.write("One more", "x"),
+    ] {
+        assert_eq!(Rig::code(&refused), "too-many-writes", "{refused}");
+    }
+    let pull = only(rig.pulls());
+    assert!(
+        rig.on_branch(&pull.branch, "tales/changed-often.md")
+            .ends_with("\ny 3\n"),
+        "the refused change wrote nothing"
+    );
+
     // Twenty waiting for the whole journal.
     let rig = rig_with(&files(), many());
     for i in 0..20 {
@@ -1589,6 +1609,55 @@ fn a_write_that_waits_too_long_for_its_turn_is_not_begun() {
     assert_eq!(Rig::code(&results[0]), "", "{}", results[0]);
     assert_eq!(Rig::code(&results[1]), "try-again", "{}", results[1]);
     assert_eq!(rig.pulls().len(), 1);
+    rig.only_allowed();
+}
+
+#[test]
+fn a_title_cannot_switch_off_the_journal_s_checks() {
+    const SKIPS: [&str; 5] = [
+        "[skip ci]",
+        "[ci skip]",
+        "[no ci]",
+        "[skip actions]",
+        "[actions skip]",
+    ];
+    let rig = rig();
+    let without_one = |branch: &str| {
+        let pull = only(rig.pulls());
+        for text in [pull.title, pull.body, rig.message_of(branch)] {
+            let small = text.to_lowercase();
+            for skip in SKIPS {
+                assert!(!small.contains(skip), "{skip}: {text}");
+            }
+        }
+    };
+    let title = "How [skip ci] works";
+    let body = "All five: [skip ci] [CI Skip] [no ci] [Skip Actions] [actions skip].";
+    let number = Rig::sent(&rig.write(title, body));
+    let pull = only(rig.pulls());
+    assert_eq!(pull.title, "New tale: How [\u{2060}skip ci] works");
+    without_one(&pull.branch);
+
+    let waiting = rig.call(&rig.ann, "list_waiting", json!({}));
+    assert_eq!(
+        waiting["structuredContent"]["waiting"][0]["title"], title,
+        "{waiting}"
+    );
+    let path = "tales/how-skip-ci-works.md";
+    let file = rig.on_branch(&pull.branch, path);
+    assert!(file.contains(&format!("title: \"{title}\"")), "{file}");
+    assert!(file.ends_with(&format!("{body}\n")), "{file}");
+
+    // A change writes a second commit, under the new title.
+    let second = "Then [No CI] and [Actions Skip]";
+    let changed = rig.change(&rig.ann, number, json!({ "title": second }));
+    assert_eq!(changed["isError"], false, "{changed}");
+    assert_eq!(
+        rig.message_of(&pull.branch),
+        "New tale: Then [\u{2060}No CI] and [\u{2060}Actions Skip]"
+    );
+    without_one(&pull.branch);
+    assert!(rig.on_branch(&pull.branch, path).contains(second));
     rig.only_allowed();
 }
 

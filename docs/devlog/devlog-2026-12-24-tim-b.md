@@ -32,6 +32,12 @@ also compares the published file with the one at the commit the branch started f
 A test that accepts either answer tests nothing. My first test for "moved on" passed because it allowed `Ok`; written
 with one exact outcome for each revision, it showed me what composing again can see and what it cannot.
 
+## After Merlin's review
+
+A tale's title becomes the commit message, and `[skip ci]` in a commit message stops GitHub from running the checks. I
+had looked for what GitHub does with a description and not for what it does with a commit message. The joiner now goes
+after that `[` too. The review also found that nothing tested that a change counts against the write limit.
+
 ## What is not proven
 
 Nothing here has spoken to the real GitHub. The stand-in answers as GitHub's documents say, and the tests check the
